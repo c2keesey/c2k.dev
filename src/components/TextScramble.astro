@@ -16,13 +16,13 @@ const Tag = tag;
   data-text={text}
   data-delay={delay}
   data-always={always.toString()}
->{Array.from(text).map(c => c === ' ' ? ' ' : '–').join('')}</Tag>
+>{Array.from(text).map(c => c === ' ' ? ' ' : '~').join('')}</Tag>
 
 <script>
-  // Hex-heavy charset a la Charm — reads as "data being decoded"
-  const chars = '0123456789abcdefABCDEF~!@#$%^&*()+=_';
+  // Tidal charset — hex meets ocean current
+  const chars = '0123456789abcdefABCDEF~≈∿-_+=';
   const seen = new Set<string>();
-  const IDLE_CHAR = '–';
+  const IDLE_CHAR = '~';
 
   function setIdle(el: HTMLElement) {
     const target = el.dataset.text || '';
