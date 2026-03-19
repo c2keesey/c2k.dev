@@ -1,0 +1,231 @@
+---
+// Living mycelium network — ambient bioluminescent background
+// Grows organically from seed nodes, responds to mouse proximity
+---
+
+<canvas id="mycelium-canvas" aria-hidden="true"></canvas>
+
+<script>
+  function initMycelium() {
+    const canvas = document.getElementById('mycelium-canvas') as HTMLCanvasElement;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let w = 0, h = 0;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let alive = true;
+
+    function resize() {
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // --- Node system ---
+    interface MyceliumNode {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      r: number;
+      ci: number;       // color index
+      phase: number;     // pulse phase offset
+      speed: number;     // pulse speed
+      born: number;
+      flash: number;     // timestamp of last bioluminescent flash
+    }
+
+    const nodes: MyceliumNode[] = [];
+    const MAX_NODES = 55;
+    const CONN_DIST = 150;
+    const CONN_DIST_SQ = CONN_DIST * CONN_DIST;
+
+    // Bioluminescent palette: [r, g, b]
+    const PAL: [number, number, number][] = [
+      [155, 109, 255],  // violet
+      [77, 232, 194],   // cyan
+      [212, 168, 67],   // amber
+    ];
+
+    function spawn(x: number, y: number, t: number) {
+      if (nodes.length >= MAX_NODES) return;
+      nodes.push({
+        x: Math.max(0, Math.min(w, x)),
+        y: Math.max(0, Math.min(h, y)),
+        vx: (Math.random() - 0.5) * 0.1,
+        vy: (Math.random() - 0.5) * 0.1,
+        r: 1.2 + Math.random() * 1.5,
+        ci: Math.floor(Math.random() * 3),
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.0008 + Math.random() * 0.0015,
+        born: t,
+        flash: 0,
+      });
+    }
+
+    // Seed the network
+    const seedCount = Math.min(35, Math.floor((w * h) / 25000));
+    for (let i = 0; i < seedCount; i++) {
+      spawn(Math.random() * w, Math.random() * h, 0);
+    }
+
+    // Growth — new nodes bud from existing ones
+    let lastGrow = 0;
+
+    function grow(t: number) {
+      if (t - lastGrow < 3500 || nodes.length >= MAX_NODES) return;
+      lastGrow = t;
+      const parent = nodes[Math.floor(Math.random() * nodes.length)];
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 40 + Math.random() * 90;
+      spawn(
+        parent.x + Math.cos(angle) * dist,
+        parent.y + Math.sin(angle) * dist,
+        t
+      );
+    }
+
+    // Random bioluminescent flashes
+    let lastFlash = 0;
+
+    function triggerFlash(t: number) {
+      if (t - lastFlash < 2000 || nodes.length === 0) return;
+      if (Math.random() > 0.3) return; // don't flash every time
+      lastFlash = t;
+      const n = nodes[Math.floor(Math.random() * nodes.length)];
+      n.flash = t;
+    }
+
+    // Mouse proximity tracking
+    let mx = -9999, my = -9999;
+    document.addEventListener('mousemove', (e) => { mx = e.clientX; my = e.clientY; });
+    document.addEventListener('mouseleave', () => { mx = -9999; my = -9999; });
+
+    function frame(t: number) {
+      if (!alive) return;
+      ctx.clearRect(0, 0, w, h);
+
+      grow(t);
+      triggerFlash(t);
+
+      // Update positions
+      for (const n of nodes) {
+        n.x += n.vx;
+        n.y += n.vy;
+        // Wrap around edges softly
+        if (n.x < -30) n.x = w + 30;
+        if (n.x > w + 30) n.x = -30;
+        if (n.y < -30) n.y = h + 30;
+        if (n.y > h + 30) n.y = -30;
+      }
+
+      // --- Draw connections ---
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        const fadeA = Math.min((t - a.born) / 3000, 1);
+        if (fadeA < 0.01) continue;
+
+        for (let j = i + 1; j < nodes.length; j++) {
+          const b = nodes[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const dsq = dx * dx + dy * dy;
+
+          if (dsq < CONN_DIST_SQ) {
+            const fadeB = Math.min((t - b.born) / 3000, 1);
+            const dist = Math.sqrt(dsq);
+            const strength = (1 - dist / CONN_DIST);
+            const alpha = strength * 0.05 * Math.min(fadeA, fadeB);
+
+            // Nutrient flow effect — color shifts along the line
+            const flowPhase = Math.sin(t * 0.0005 + i * 0.3) * 0.5 + 0.5;
+            const ci = flowPhase > 0.5 ? a.ci : b.ci;
+            const [r, g, bb] = PAL[ci];
+
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+
+            // Slightly curved connections for organic feel
+            const mx_ = (a.x + b.x) / 2 + (Math.sin(t * 0.0003 + i) * 8);
+            const my_ = (a.y + b.y) / 2 + (Math.cos(t * 0.0003 + j) * 8);
+            ctx.quadraticCurveTo(mx_, my_, b.x, b.y);
+
+            ctx.strokeStyle = `rgba(${r},${g},${bb},${alpha})`;
+            ctx.lineWidth = 0.6;
+            ctx.stroke();
+          }
+        }
+      }
+
+      // --- Draw nodes ---
+      for (const n of nodes) {
+        const age = Math.min((t - n.born) / 3000, 1);
+        if (age < 0.01) continue;
+
+        const pulse = 0.5 + 0.5 * Math.sin(t * n.speed + n.phase);
+
+        // Flash brightness (decays over 800ms)
+        const flashAge = t - n.flash;
+        const flashBoost = n.flash > 0 && flashAge < 800
+          ? (1 - flashAge / 800) * 0.25
+          : 0;
+
+        // Mouse proximity
+        const mdx = n.x - mx;
+        const mdy = n.y - my;
+        const mdist = Math.sqrt(mdx * mdx + mdy * mdy);
+        const proximity = mdist < 180 ? (1 - mdist / 180) * 0.12 : 0;
+
+        const [r, g, b] = PAL[n.ci];
+        const baseGlow = 0.03 + pulse * 0.025;
+        const baseDot = 0.06 + pulse * 0.05;
+        const glowA = age * (baseGlow + flashBoost * 0.5 + proximity);
+        const dotA = age * (baseDot + flashBoost + proximity * 1.5);
+
+        // Outer glow
+        const glowR = n.r * (4 + flashBoost * 8 + proximity * 4);
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, glowR, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${r},${g},${b},${glowA})`;
+        ctx.fill();
+
+        // Core dot
+        const dotR = n.r * (1 + flashBoost * 0.5);
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, dotR, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${r},${g},${b},${dotA})`;
+        ctx.fill();
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+
+    // Cleanup on Astro page transition
+    document.addEventListener('astro:before-swap', () => {
+      alive = false;
+    }, { once: true });
+  }
+
+  initMycelium();
+</script>
+
+<style>
+  #mycelium-canvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 0;
+  }
+</style>

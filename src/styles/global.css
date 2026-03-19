@@ -12,6 +12,17 @@
   --gradient: linear-gradient(135deg, var(--purple), var(--accent));
   --gradient-text: linear-gradient(90deg, var(--purple), #7b8fff, var(--accent));
 
+  /* Organic glow tokens */
+  --glow-violet: rgba(155, 109, 255, 0.35);
+  --glow-cyan: rgba(77, 232, 194, 0.35);
+  --glow-amber: rgba(212, 168, 67, 0.25);
+  --glow-violet-soft: rgba(155, 109, 255, 0.12);
+  --glow-cyan-soft: rgba(77, 232, 194, 0.12);
+
+  /* Organic easing */
+  --ease-grow: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-organic: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
 }
@@ -24,11 +35,6 @@
 
 html {
   background: var(--bg);
-  background-image:
-    radial-gradient(ellipse at 15% 50%, rgba(77, 232, 194, 0.025) 0%, transparent 50%),
-    radial-gradient(ellipse at 75% 15%, rgba(155, 109, 255, 0.035) 0%, transparent 40%),
-    radial-gradient(ellipse at 50% 85%, rgba(212, 168, 67, 0.015) 0%, transparent 45%);
-  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -45,6 +51,17 @@ a {
 }
 
 ::selection {
-  background: var(--purple);
-  color: white;
+  background: var(--accent);
+  color: #0a0b0a;
+}
+
+/* Organic breathing animation — shared utility */
+@keyframes breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 6px var(--glow-cyan-soft), 0 0 20px transparent; }
+  50% { box-shadow: 0 0 10px var(--glow-cyan), 0 0 30px var(--glow-cyan-soft); }
 }

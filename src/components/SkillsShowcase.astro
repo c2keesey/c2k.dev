@@ -258,8 +258,20 @@
   .skills-terminal {
     background: #0d0d0f;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 14px;
     overflow: hidden;
+    transition: border-color 0.4s, box-shadow 0.4s;
+    animation: skills-breathe 8s ease-in-out infinite;
+  }
+
+  .skills-terminal:hover {
+    border-color: rgba(155, 109, 255, 0.25);
+    box-shadow: 0 0 25px rgba(155, 109, 255, 0.05), 0 0 50px rgba(77, 232, 194, 0.02);
+  }
+
+  @keyframes skills-breathe {
+    0%, 100% { border-color: var(--border); }
+    50% { border-color: rgba(77, 232, 194, 0.1); }
   }
 
   .skills-chrome {
