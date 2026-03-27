@@ -1181,15 +1181,18 @@ const edgeMidpoints = edges.map(edge => {
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    margin-left: auto;
+    position: absolute;
+    right: 200px;
+    top: 50%;
+    transform: translateY(-50%);
     padding: 0.2rem 0.6rem;
     background: rgba(168, 85, 247, 0.08);
     border: 1px solid rgba(168, 85, 247, 0.2);
     border-radius: 4px;
     cursor: pointer;
     transition: all 0.2s ease-out;
-    position: relative;
     overflow: hidden;
+    z-index: 15;
   }
   .dashboard-play-btn:hover {
     background: rgba(168, 85, 247, 0.15);
