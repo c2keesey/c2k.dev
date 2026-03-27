@@ -182,6 +182,10 @@ const edgeMidpoints = edges.map(edge => {
     <span class="dashboard-label">PROJECT NETWORK</span>
     <span class="dashboard-status">{statusText}</span>
     <span class="dashboard-sync" id="dashboard-sync">SYNC —</span>
+    <button class="dashboard-play-btn" id="dashboard-play-btn" title="Wire Puzzle">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><polygon points="2,1 11,6 2,11" fill="currentColor"/></svg>
+      PLAY
+    </button>
   </div>
 
   <!-- Resource HUD -->
@@ -1086,6 +1090,16 @@ const edgeMidpoints = edges.map(edge => {
     setInterval(updateSync, 5000);
   }
 
+  // Wire puzzle launch button
+  const playBtn = document.getElementById('dashboard-play-btn');
+  if (playBtn) {
+    playBtn.addEventListener('click', () => {
+      if (typeof (window as any).__openWirePuzzle === 'function') {
+        (window as any).__openWirePuzzle();
+      }
+    });
+  }
+
   initDashboard();
 </script>
 
@@ -1159,6 +1173,29 @@ const edgeMidpoints = edges.map(edge => {
     font-size: 0.45rem;
     color: rgba(255, 255, 255, 0.12);
     letter-spacing: 0.08em;
+  }
+
+  .dashboard-play-btn {
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    letter-spacing: 0.1em;
+    padding: 4px 10px;
+    background: rgba(168, 85, 247, 0.06);
+    border: 1px solid rgba(168, 85, 247, 0.15);
+    color: rgba(168, 85, 247, 0.6);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.2s ease;
+    margin-left: 8px;
+  }
+
+  .dashboard-play-btn:hover {
+    background: rgba(168, 85, 247, 0.12);
+    border-color: rgba(168, 85, 247, 0.35);
+    color: rgba(168, 85, 247, 0.9);
+    transform: translateY(-1px);
   }
 
   /* ── SVG edges ── */

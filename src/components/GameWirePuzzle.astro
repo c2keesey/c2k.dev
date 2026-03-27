@@ -1,0 +1,1252 @@
+---
+// Wire Puzzle: Reconnect scrambled network edges to their correct node pairs
+// Self-contained game component with canvas rendering
+---
+
+<div class="wire-puzzle-overlay" id="wire-puzzle-overlay">
+  <div class="wire-puzzle-game" id="wire-puzzle-game">
+    <!-- HUD -->
+    <div class="wp-hud">
+      <div class="wp-hud-left">
+        <span class="wp-title">WIRE PUZZLE</span>
+        <span class="wp-subtitle">RECONNECT THE NETWORK</span>
+      </div>
+      <div class="wp-hud-center">
+        <div class="wp-stat">
+          <span class="wp-stat-label">TIME</span>
+          <span class="wp-stat-value" id="wp-timer">0:00</span>
+        </div>
+        <div class="wp-stat">
+          <span class="wp-stat-label">MOVES</span>
+          <span class="wp-stat-value" id="wp-moves">0</span>
+        </div>
+        <div class="wp-stat">
+          <span class="wp-stat-label">ERRORS</span>
+          <span class="wp-stat-value" id="wp-errors">0</span>
+        </div>
+        <div class="wp-stat">
+          <span class="wp-stat-label">PLACED</span>
+          <span class="wp-stat-value" id="wp-placed">0/15</span>
+        </div>
+      </div>
+      <div class="wp-hud-right">
+        <button class="wp-btn wp-hint-btn" id="wp-hint-btn" title="Hint (Space)">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5"/><text x="8" y="12" text-anchor="middle" fill="currentColor" font-size="11" font-family="var(--font-mono)">?</text></svg>
+          HINT
+        </button>
+        <button class="wp-btn wp-close-btn" id="wp-close-btn">ESC</button>
+      </div>
+    </div>
+
+    <!-- Difficulty selector (pre-game) -->
+    <div class="wp-start-screen" id="wp-start-screen">
+      <div class="wp-start-content">
+        <div class="wp-start-title">WIRE PUZZLE</div>
+        <div class="wp-start-desc">The network edges are scrambled. Reconnect every wire to restore the system.</div>
+        <div class="wp-start-instructions">
+          <div class="wp-instruction"><span class="wp-inst-num">1</span> Select an edge from the sidebar</div>
+          <div class="wp-instruction"><span class="wp-inst-num">2</span> Click the two correct endpoint nodes</div>
+          <div class="wp-instruction"><span class="wp-inst-num">3</span> Correct = locks green. Wrong = try again.</div>
+        </div>
+        <div class="wp-difficulty-select">
+          <button class="wp-diff-btn" data-difficulty="easy">
+            <span class="wp-diff-name">EASY</span>
+            <span class="wp-diff-desc">Labels + descriptions</span>
+          </button>
+          <button class="wp-diff-btn wp-diff-selected" data-difficulty="medium">
+            <span class="wp-diff-name">MEDIUM</span>
+            <span class="wp-diff-desc">Labels only</span>
+          </button>
+          <button class="wp-diff-btn" data-difficulty="hard">
+            <span class="wp-diff-name">HARD</span>
+            <span class="wp-diff-desc">No labels — pure memory</span>
+          </button>
+        </div>
+        <button class="wp-start-btn" id="wp-start-btn">START</button>
+      </div>
+    </div>
+
+    <!-- Sidebar: edges to place -->
+    <div class="wp-sidebar" id="wp-sidebar">
+      <div class="wp-sidebar-title">WIRES TO PLACE</div>
+      <div class="wp-edge-list" id="wp-edge-list"></div>
+    </div>
+
+    <!-- Canvas -->
+    <canvas class="wp-canvas" id="wp-canvas"></canvas>
+
+    <!-- Win overlay -->
+    <div class="wp-win-overlay" id="wp-win-overlay">
+      <div class="wp-win-content">
+        <div class="wp-win-title">NETWORK RESTORED</div>
+        <div class="wp-win-stars" id="wp-win-stars"></div>
+        <div class="wp-win-stats" id="wp-win-stats"></div>
+        <button class="wp-btn wp-play-again" id="wp-play-again">PLAY AGAIN</button>
+        <button class="wp-btn wp-close-game" id="wp-close-game">CLOSE</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function initWirePuzzle() {
+  // ── Data ──
+  const projects = [
+    { id: 'maia', name: 'MAIA', color: '6, 182, 212', desc: 'AI geospatial platform', x: 14, y: 16 },
+    { id: 'c2k', name: 'c2k.page', color: '168, 85, 247', desc: 'This website', x: 36, y: 42 },
+    { id: 'dotfiles', name: 'Dotfiles', color: '168, 85, 247', desc: 'Dev environment system', x: 48, y: 14 },
+    { id: 'spotify', name: 'Spotify Macro', color: '34, 197, 94', desc: 'Stream Deck automations', x: 10, y: 72 },
+    { id: 'secretgate', name: 'Secret Gate', color: '239, 68, 68', desc: 'Human-in-the-loop gate', x: 76, y: 20 },
+    { id: 'flux', name: 'Flux Gauntlet', color: '249, 115, 22', desc: 'LED wearable', x: 28, y: 82 },
+    { id: 'corne', name: 'Corne', color: '6, 182, 212', desc: '42-key split keyboard', x: 56, y: 54 },
+    { id: 'lightning', name: 'Lightning Cloud', color: '200, 210, 255', desc: 'Procedural lightning', x: 68, y: 78 },
+    { id: 'techdigest', name: 'Tech Digest', color: '139, 92, 246', desc: 'Daily release digest', x: 90, y: 36 },
+    { id: 'propeller', name: 'Propeller Scrape', color: '249, 115, 22', desc: 'Concert ticket monitor', x: 88, y: 50 },
+  ];
+
+  const correctEdges = [
+    { from: 'maia', to: 'dotfiles', label: 'primary workspace' },
+    { from: 'maia', to: 'c2k', label: 'showcase piece' },
+    { from: 'c2k', to: 'dotfiles', label: 'co-hosted on optiplex' },
+    { from: 'c2k', to: 'corne', label: 'interactive keymap' },
+    { from: 'dotfiles', to: 'corne', label: 'keyboard config' },
+    { from: 'dotfiles', to: 'secretgate', label: 'claude code plugin' },
+    { from: 'dotfiles', to: 'propeller', label: 'cron on optiplex' },
+    { from: 'corne', to: 'flux', label: 'hand-soldered' },
+    { from: 'corne', to: 'lightning', label: 'hand-soldered' },
+    { from: 'flux', to: 'lightning', label: 'ESP32 + FastLED' },
+    { from: 'corne', to: 'spotify', label: 'hotkey macros' },
+    { from: 'spotify', to: 'propeller', label: 'background automation' },
+    { from: 'secretgate', to: 'propeller', label: 'telegram bots' },
+    { from: 'techdigest', to: 'secretgate', label: 'telegram bots' },
+    { from: 'techdigest', to: 'dotfiles', label: 'cron on optiplex' },
+  ];
+
+  const nodeMap = new Map(projects.map(p => [p.id, p]));
+
+  function parseColor(c: string): [number, number, number] {
+    return c.split(',').map(Number) as [number, number, number];
+  }
+
+  function blendColors(a: string, b: string): string {
+    const [ar, ag, ab] = parseColor(a);
+    const [br, bg, bb] = parseColor(b);
+    return `${Math.round((ar+br)/2)}, ${Math.round((ag+bg)/2)}, ${Math.round((ab+bb)/2)}`;
+  }
+
+  // ── DOM refs ──
+  const overlay = document.getElementById('wire-puzzle-overlay')!;
+  const canvas = document.getElementById('wp-canvas') as HTMLCanvasElement;
+  const ctx = canvas.getContext('2d')!;
+  const timerEl = document.getElementById('wp-timer')!;
+  const movesEl = document.getElementById('wp-moves')!;
+  const errorsEl = document.getElementById('wp-errors')!;
+  const placedEl = document.getElementById('wp-placed')!;
+  const startScreen = document.getElementById('wp-start-screen')!;
+  const startBtn = document.getElementById('wp-start-btn')!;
+  const closeBtn = document.getElementById('wp-close-btn')!;
+  const hintBtn = document.getElementById('wp-hint-btn')!;
+  const sidebar = document.getElementById('wp-sidebar')!;
+  const edgeList = document.getElementById('wp-edge-list')!;
+  const winOverlay = document.getElementById('wp-win-overlay')!;
+  const winStars = document.getElementById('wp-win-stars')!;
+  const winStats = document.getElementById('wp-win-stats')!;
+  const playAgainBtn = document.getElementById('wp-play-again')!;
+  const closeGameBtn = document.getElementById('wp-close-game')!;
+
+  // ── State ──
+  let difficulty: 'easy' | 'medium' | 'hard' = 'medium';
+  let gameActive = false;
+  let startTime = 0;
+  let moves = 0;
+  let errors = 0;
+  let placedCount = 0;
+  let timerInterval: number | null = null;
+  let animFrame: number | null = null;
+
+  // Edge placement state
+  interface GameEdge {
+    index: number;         // original index in correctEdges
+    label: string;
+    correctFrom: string;
+    correctTo: string;
+    placed: boolean;       // correctly placed
+    selected: boolean;     // currently selected for placement
+    wrongAnim: number;     // >0 means doing a wrong-shake animation
+    snapAnim: number;      // >0 means doing a correct-snap animation
+  }
+
+  let gameEdges: GameEdge[] = [];
+  let selectedEdgeIdx: number = -1;
+  let firstNode: string | null = null;  // first endpoint clicked
+  let hoverNode: string | null = null;
+  let dragLine: { x: number; y: number } | null = null;
+
+  // Node hover description
+  let hoverNodeDesc: string | null = null;
+
+  // Hint state
+  let hintActive = false;
+  let hintEdgeIdx = -1;
+  let hintTimer: number | null = null;
+
+  // Win animation
+  let winAnimPhase = 0;
+  let winAnimStart = 0;
+
+  // Snap particles
+  interface SnapParticle {
+    x: number; y: number; vx: number; vy: number;
+    r: number; g: number; b: number;
+    life: number; maxLife: number; size: number;
+  }
+  let snapParticles: SnapParticle[] = [];
+
+  function emitSnapParticles(x1: number, y1: number, x2: number, y2: number, color: string) {
+    const [r, g, b] = parseColor(color);
+    const count = 20;
+    for (let i = 0; i < count; i++) {
+      const t = Math.random();
+      const px = x1 + (x2 - x1) * t;
+      const py = y1 + (y2 - y1) * t;
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 0.5 + Math.random() * 2;
+      snapParticles.push({
+        x: px, y: py,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        r, g, b,
+        life: 1, maxLife: 0.5 + Math.random() * 0.5,
+        size: 1 + Math.random() * 2,
+      });
+    }
+  }
+
+  // ── Coordinate system ──
+  const SIDEBAR_WIDTH = 220;
+  const HUD_HEIGHT = 52;
+  const PADDING = 30;
+
+  function nodeToCanvas(node: { x: number; y: number }): { x: number; y: number } {
+    const cw = canvas.width / (window.devicePixelRatio || 1);
+    const ch = canvas.height / (window.devicePixelRatio || 1);
+    const areaW = cw - SIDEBAR_WIDTH - PADDING * 2;
+    const areaH = ch - HUD_HEIGHT - PADDING * 2;
+    return {
+      x: SIDEBAR_WIDTH + PADDING + (node.x / 100) * areaW,
+      y: HUD_HEIGHT + PADDING + (node.y / 100) * areaH,
+    };
+  }
+
+  function getNodeAtPos(mx: number, my: number): string | null {
+    const hitRadius = 30;
+    for (const p of projects) {
+      const pos = nodeToCanvas(p);
+      const dx = mx - pos.x;
+      const dy = my - pos.y;
+      if (dx * dx + dy * dy < hitRadius * hitRadius) return p.id;
+    }
+    return null;
+  }
+
+  // ── Resize ──
+  function resizeCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = overlay.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    canvas.style.width = rect.width + 'px';
+    canvas.style.height = rect.height + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  // ── Difficulty ──
+  document.querySelectorAll('.wp-diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.wp-diff-btn').forEach(b => b.classList.remove('wp-diff-selected'));
+      btn.classList.add('wp-diff-selected');
+      difficulty = (btn as HTMLElement).dataset.difficulty as 'easy' | 'medium' | 'hard';
+    });
+  });
+
+  // ── Start game ──
+  function startGame() {
+    startScreen.style.display = 'none';
+    sidebar.style.display = 'flex';
+    winOverlay.style.display = 'none';
+    gameActive = true;
+    startTime = Date.now();
+    moves = 0;
+    errors = 0;
+    placedCount = 0;
+    selectedEdgeIdx = -1;
+    firstNode = null;
+    hoverNode = null;
+    dragLine = null;
+    hintActive = false;
+    hintEdgeIdx = -1;
+
+    // Create shuffled game edges
+    gameEdges = correctEdges.map((e, i) => ({
+      index: i,
+      label: e.label,
+      correctFrom: e.from,
+      correctTo: e.to,
+      placed: false,
+      selected: false,
+      wrongAnim: 0,
+      snapAnim: 0,
+    }));
+
+    // Shuffle order for sidebar
+    for (let i = gameEdges.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [gameEdges[i], gameEdges[j]] = [gameEdges[j], gameEdges[i]];
+    }
+
+    updateHUD();
+
+    // Auto-select first edge
+    selectEdge(0);
+
+    if (timerInterval) clearInterval(timerInterval);
+    timerInterval = window.setInterval(updateTimer, 100);
+
+    resizeCanvas();
+    if (animFrame) cancelAnimationFrame(animFrame);
+    renderLoop();
+  }
+
+  // ── Sidebar ──
+  function updateSidebar() {
+    edgeList.innerHTML = '';
+    gameEdges.forEach((edge, i) => {
+      const el = document.createElement('div');
+      el.className = 'wp-edge-item' + (edge.placed ? ' placed' : '') + (edge.selected ? ' selected' : '');
+
+      if (edge.placed) {
+        const fromN = nodeMap.get(edge.correctFrom)!;
+        const toN = nodeMap.get(edge.correctTo)!;
+        const blended = blendColors(fromN.color, toN.color);
+        el.style.setProperty('--edge-placed-color', blended);
+      }
+
+      const labelText = difficulty === 'hard' ? `WIRE ${edge.index + 1}` : edge.label;
+      el.innerHTML = `
+        <span class="wp-edge-label">${labelText}</span>
+        ${edge.placed ? '<span class="wp-edge-check">&#10003;</span>' : ''}
+      `;
+
+      if (!edge.placed) {
+        el.addEventListener('click', () => selectEdge(i));
+      }
+      edgeList.appendChild(el);
+    });
+  }
+
+  function selectEdge(idx: number) {
+    if (!gameActive || gameEdges[idx].placed) return;
+    // Deselect previous
+    gameEdges.forEach(e => e.selected = false);
+    gameEdges[idx].selected = true;
+    selectedEdgeIdx = idx;
+    firstNode = null;
+    dragLine = null;
+    updateSidebar();
+  }
+
+  // ── Node click ──
+  function handleNodeClick(nodeId: string) {
+    if (!gameActive || selectedEdgeIdx < 0) return;
+    const edge = gameEdges[selectedEdgeIdx];
+    if (edge.placed) return;
+
+    if (!firstNode) {
+      firstNode = nodeId;
+      return;
+    }
+
+    if (firstNode === nodeId) {
+      // Clicked same node twice, reset
+      firstNode = null;
+      dragLine = null;
+      return;
+    }
+
+    const secondNode = nodeId;
+    moves++;
+
+    // Check correctness (order doesn't matter)
+    const correct =
+      (firstNode === edge.correctFrom && secondNode === edge.correctTo) ||
+      (firstNode === edge.correctTo && secondNode === edge.correctFrom);
+
+    if (correct) {
+      edge.placed = true;
+      edge.selected = false;
+      edge.snapAnim = 1.0;
+      placedCount++;
+
+      // Emit particles along the edge
+      const fromN = nodeMap.get(edge.correctFrom)!;
+      const toN = nodeMap.get(edge.correctTo)!;
+      const a = nodeToCanvas(fromN);
+      const b = nodeToCanvas(toN);
+      emitSnapParticles(a.x, a.y, b.x, b.y, blendColors(fromN.color, toN.color));
+
+      selectedEdgeIdx = -1;
+      firstNode = null;
+      dragLine = null;
+
+      // Auto-select next unplaced
+      if (placedCount < correctEdges.length) {
+        const nextIdx = gameEdges.findIndex(e => !e.placed);
+        if (nextIdx >= 0) selectEdge(nextIdx);
+      }
+
+      updateSidebar();
+
+      if (placedCount === correctEdges.length) {
+        winGame();
+      }
+    } else {
+      errors++;
+      edge.wrongAnim = 1.0;
+      firstNode = null;
+      dragLine = null;
+    }
+
+    updateHUD();
+  }
+
+  // ── HUD ──
+  function updateHUD() {
+    movesEl.textContent = String(moves);
+    errorsEl.textContent = String(errors);
+    placedEl.textContent = `${placedCount}/${correctEdges.length}`;
+  }
+
+  function updateTimer() {
+    if (!gameActive) return;
+    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+    const m = Math.floor(elapsed / 60);
+    const s = elapsed % 60;
+    timerEl.textContent = `${m}:${s.toString().padStart(2, '0')}`;
+  }
+
+  // ── Hint ──
+  function activateHint() {
+    if (!gameActive || hintActive) return;
+    // Find an unplaced edge
+    const unplaced = gameEdges.filter(e => !e.placed);
+    if (unplaced.length === 0) return;
+    const target = unplaced[Math.floor(Math.random() * unplaced.length)];
+    hintEdgeIdx = gameEdges.indexOf(target);
+    hintActive = true;
+    if (hintTimer) clearTimeout(hintTimer);
+    hintTimer = window.setTimeout(() => {
+      hintActive = false;
+      hintEdgeIdx = -1;
+    }, 2000);
+  }
+
+  // ── Win ──
+  function winGame() {
+    gameActive = false;
+    if (timerInterval) clearInterval(timerInterval);
+
+    winAnimStart = Date.now();
+    winAnimPhase = 1;
+
+    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+
+    // Star rating
+    let starCount = 1;
+    if (errors === 0 && elapsed < 120) starCount = 3;
+    else if (errors <= 3 && elapsed < 180) starCount = 2;
+
+    // Delay showing overlay to let win animation play
+    setTimeout(() => {
+      winOverlay.style.display = 'flex';
+      winStars.innerHTML = Array.from({ length: 3 }, (_, i) =>
+        `<span class="wp-star ${i < starCount ? 'earned' : ''}">${i < starCount ? '&#9733;' : '&#9734;'}</span>`
+      ).join('');
+
+      const m = Math.floor(elapsed / 60);
+      const s = elapsed % 60;
+      winStats.innerHTML = `
+        <div class="wp-win-stat"><span>Time</span><span>${m}:${s.toString().padStart(2, '0')}</span></div>
+        <div class="wp-win-stat"><span>Moves</span><span>${moves}</span></div>
+        <div class="wp-win-stat"><span>Errors</span><span>${errors}</span></div>
+      `;
+    }, 2500);
+  }
+
+  // ── Rendering ──
+  function renderLoop() {
+    render();
+    animFrame = requestAnimationFrame(renderLoop);
+  }
+
+  function render() {
+    const cw = canvas.width / (window.devicePixelRatio || 1);
+    const ch = canvas.height / (window.devicePixelRatio || 1);
+    ctx.clearRect(0, 0, cw, ch);
+
+    const now = Date.now();
+    const t = now * 0.001;
+
+    // ── Background grid ──
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.015)';
+    ctx.lineWidth = 0.5;
+    const gridStep = 40;
+    for (let x = SIDEBAR_WIDTH; x < cw; x += gridStep) {
+      ctx.beginPath(); ctx.moveTo(x, HUD_HEIGHT); ctx.lineTo(x, ch); ctx.stroke();
+    }
+    for (let y = HUD_HEIGHT; y < ch; y += gridStep) {
+      ctx.beginPath(); ctx.moveTo(SIDEBAR_WIDTH, y); ctx.lineTo(cw, y); ctx.stroke();
+    }
+
+    // ── Placed edges ──
+    gameEdges.forEach(edge => {
+      if (!edge.placed) return;
+      const fromN = nodeMap.get(edge.correctFrom)!;
+      const toN = nodeMap.get(edge.correctTo)!;
+      const a = nodeToCanvas(fromN);
+      const b = nodeToCanvas(toN);
+      const blended = blendColors(fromN.color, toN.color);
+
+      // Snap animation
+      if (edge.snapAnim > 0) {
+        edge.snapAnim = Math.max(0, edge.snapAnim - 0.02);
+        const scale = 1 + edge.snapAnim * 0.5;
+        const glow = edge.snapAnim * 20;
+        ctx.save();
+        ctx.shadowColor = `rgba(${blended}, 0.8)`;
+        ctx.shadowBlur = glow;
+        ctx.strokeStyle = `rgba(${blended}, ${0.6 + edge.snapAnim * 0.4})`;
+        ctx.lineWidth = 2 * scale;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.strokeStyle = `rgba(${blended}, 0.6)`;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+
+      // Edge label
+      if (difficulty !== 'hard') {
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2;
+        ctx.font = '9px var(--font-mono, monospace)';
+        ctx.fillStyle = `rgba(${blended}, 0.5)`;
+        ctx.textAlign = 'center';
+        ctx.fillText(edge.label, mx, my - 4);
+      }
+    });
+
+    // ── Wrong animation edges (flash red) ──
+    gameEdges.forEach(edge => {
+      if (edge.wrongAnim <= 0 || edge.placed) return;
+      edge.wrongAnim = Math.max(0, edge.wrongAnim - 0.03);
+      const flash = Math.sin(edge.wrongAnim * Math.PI * 6) * 0.5 + 0.5;
+      // Draw a red X at center of canvas area
+      const centerX = SIDEBAR_WIDTH + (cw - SIDEBAR_WIDTH) / 2;
+      const centerY = HUD_HEIGHT + (ch - HUD_HEIGHT) / 2;
+      ctx.save();
+      ctx.globalAlpha = edge.wrongAnim * flash;
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.6)';
+      ctx.lineWidth = 3;
+      const sz = 20;
+      ctx.beginPath();
+      ctx.moveTo(centerX - sz, centerY - sz); ctx.lineTo(centerX + sz, centerY + sz);
+      ctx.moveTo(centerX + sz, centerY - sz); ctx.lineTo(centerX - sz, centerY + sz);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // ── Hint highlight ──
+    if (hintActive && hintEdgeIdx >= 0) {
+      const edge = gameEdges[hintEdgeIdx];
+      if (!edge.placed) {
+        const fromN = nodeMap.get(edge.correctFrom)!;
+        const toN = nodeMap.get(edge.correctTo)!;
+        const a = nodeToCanvas(fromN);
+        const b = nodeToCanvas(toN);
+        const pulse = Math.sin(t * 4) * 0.3 + 0.7;
+        ctx.save();
+        ctx.strokeStyle = `rgba(249, 115, 22, ${pulse * 0.6})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 4]);
+        ctx.shadowColor = 'rgba(249, 115, 22, 0.5)';
+        ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+    }
+
+    // ── Drag line preview ──
+    if (firstNode && dragLine) {
+      const fromN = nodeMap.get(firstNode)!;
+      const a = nodeToCanvas(fromN);
+      const pulse = Math.sin(t * 6) * 0.2 + 0.8;
+      ctx.save();
+      ctx.strokeStyle = `rgba(168, 85, 247, ${pulse * 0.7})`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.shadowColor = 'rgba(168, 85, 247, 0.4)';
+      ctx.shadowBlur = 8;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(dragLine.x, dragLine.y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // ── Win animation: sequential edge light-up ──
+    if (winAnimPhase > 0) {
+      const elapsed = (now - winAnimStart) / 1000;
+      const edgesPerSec = 8;
+      const litCount = Math.min(correctEdges.length, Math.floor(elapsed * edgesPerSec));
+
+      for (let i = 0; i < litCount; i++) {
+        const edge = gameEdges[i];
+        const fromN = nodeMap.get(edge.correctFrom)!;
+        const toN = nodeMap.get(edge.correctTo)!;
+        const a = nodeToCanvas(fromN);
+        const b = nodeToCanvas(toN);
+        const blended = blendColors(fromN.color, toN.color);
+        const age = elapsed - i / edgesPerSec;
+        const brightness = Math.min(1, age * 3);
+
+        ctx.save();
+        ctx.strokeStyle = `rgba(${blended}, ${brightness})`;
+        ctx.lineWidth = 3;
+        ctx.shadowColor = `rgba(${blended}, ${brightness * 0.8})`;
+        ctx.shadowBlur = 15;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        ctx.restore();
+      }
+
+      if (litCount >= correctEdges.length && elapsed > correctEdges.length / edgesPerSec + 0.5) {
+        winAnimPhase = 0;
+      }
+    }
+
+    // ── Snap particles ──
+    for (let i = snapParticles.length - 1; i >= 0; i--) {
+      const sp = snapParticles[i];
+      sp.x += sp.vx;
+      sp.y += sp.vy;
+      sp.vy += 0.02; // gravity
+      sp.life -= 0.02 / sp.maxLife;
+      if (sp.life <= 0) {
+        snapParticles.splice(i, 1);
+        continue;
+      }
+      ctx.fillStyle = `rgba(${sp.r}, ${sp.g}, ${sp.b}, ${sp.life * 0.8})`;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.size * sp.life, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // ── Nodes ──
+    projects.forEach(p => {
+      const pos = nodeToCanvas(p);
+      const [r, g, b] = parseColor(p.color);
+      const isHover = hoverNode === p.id;
+      const isFirst = firstNode === p.id;
+      const nodeRadius = 22;
+
+      // Node glow
+      if (isHover || isFirst) {
+        ctx.save();
+        ctx.shadowColor = `rgba(${p.color}, 0.5)`;
+        ctx.shadowBlur = 20;
+        ctx.fillStyle = `rgba(${p.color}, 0.1)`;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, nodeRadius + 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Win pulse
+      if (winAnimPhase > 0) {
+        const elapsed = (now - winAnimStart) / 1000;
+        const pulse = Math.sin(elapsed * 3 + projects.indexOf(p) * 0.5) * 0.3 + 0.7;
+        ctx.save();
+        ctx.shadowColor = `rgba(${p.color}, ${pulse * 0.6})`;
+        ctx.shadowBlur = 15;
+        ctx.fillStyle = `rgba(${p.color}, ${pulse * 0.15})`;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, nodeRadius + 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Node background
+      ctx.fillStyle = 'rgba(20, 20, 22, 0.85)';
+      ctx.strokeStyle = isFirst ? `rgba(${p.color}, 0.8)` : isHover ? `rgba(${p.color}, 0.5)` : 'rgba(255, 255, 255, 0.06)';
+      ctx.lineWidth = isFirst ? 2 : 1;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, nodeRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Status dot
+      const dotColor = `rgb(${p.color})`;
+      const dotPulse = Math.sin(t * 2 + projects.indexOf(p)) * 0.3 + 0.7;
+      ctx.fillStyle = dotColor;
+      ctx.globalAlpha = dotPulse;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y - 6, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Name
+      ctx.font = 'bold 9px var(--font-mono, monospace)';
+      ctx.fillStyle = '#e4e4e7';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.name, pos.x, pos.y + 5);
+
+      // Description on hover (easy mode)
+      if (isHover && difficulty === 'easy') {
+        ctx.font = '8px var(--font-mono, monospace)';
+        ctx.fillStyle = 'rgba(228, 228, 231, 0.5)';
+        ctx.fillText(p.desc, pos.x, pos.y + nodeRadius + 14);
+      }
+    });
+
+    // ── Instruction text at bottom ──
+    if (gameActive && selectedEdgeIdx >= 0) {
+      const edge = gameEdges[selectedEdgeIdx];
+      const labelText = difficulty === 'hard' ? `WIRE ${edge.index + 1}` : edge.label;
+      const centerX = SIDEBAR_WIDTH + (cw - SIDEBAR_WIDTH) / 2;
+
+      if (!firstNode) {
+        ctx.font = '11px var(--font-mono, monospace)';
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.5)';
+        ctx.textAlign = 'center';
+        ctx.fillText(`[ ${labelText.toUpperCase()} ]  click first endpoint`, centerX, ch - 20);
+      } else {
+        const fromName = nodeMap.get(firstNode)!.name;
+        ctx.font = '11px var(--font-mono, monospace)';
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.6)';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${fromName} --> ???  click second endpoint`, centerX, ch - 20);
+      }
+    }
+  }
+
+  // ── Mouse events ──
+  canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    hoverNode = getNodeAtPos(mx, my);
+    canvas.style.cursor = hoverNode ? 'pointer' : 'default';
+
+    if (firstNode) {
+      dragLine = { x: mx, y: my };
+    }
+  });
+
+  canvas.addEventListener('click', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const nodeId = getNodeAtPos(mx, my);
+    if (nodeId) handleNodeClick(nodeId);
+  });
+
+  canvas.addEventListener('mouseleave', () => {
+    hoverNode = null;
+    dragLine = null;
+  });
+
+  // ── Keyboard ──
+  document.addEventListener('keydown', (e) => {
+    if (!overlay.classList.contains('active')) return;
+
+    if (e.key === 'Escape') {
+      closeGame();
+    }
+    if (e.key === ' ' || e.code === 'Space') {
+      e.preventDefault();
+      activateHint();
+    }
+  });
+
+  // ── Buttons ──
+  startBtn.addEventListener('click', startGame);
+  closeBtn.addEventListener('click', closeGame);
+  hintBtn.addEventListener('click', activateHint);
+  playAgainBtn.addEventListener('click', () => {
+    winOverlay.style.display = 'none';
+    winAnimPhase = 0;
+    startGame();
+  });
+  closeGameBtn.addEventListener('click', closeGame);
+
+  // ── Open / Close ──
+  function openGame() {
+    overlay.classList.add('active');
+    startScreen.style.display = 'flex';
+    sidebar.style.display = 'none';
+    winOverlay.style.display = 'none';
+    gameActive = false;
+    winAnimPhase = 0;
+    resizeCanvas();
+  }
+
+  function closeGame() {
+    overlay.classList.remove('active');
+    gameActive = false;
+    winAnimPhase = 0;
+    if (timerInterval) clearInterval(timerInterval);
+    if (animFrame) cancelAnimationFrame(animFrame);
+    animFrame = null;
+    document.body.style.overflow = '';
+  }
+
+  // ── Resize handler ──
+  window.addEventListener('resize', () => {
+    if (overlay.classList.contains('active')) resizeCanvas();
+  });
+
+  // ── Expose open function ──
+  (window as any).__openWirePuzzle = openGame;
+}
+
+// Initialize when DOM is ready
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initWirePuzzle);
+} else {
+  initWirePuzzle();
+}
+</script>
+
+<style>
+  .wire-puzzle-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    background: #0a0a0b;
+  }
+
+  .wire-puzzle-overlay.active {
+    display: block;
+  }
+
+  .wire-puzzle-game {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* ── HUD ── */
+  .wp-hud {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    background: rgba(20, 20, 22, 0.9);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    z-index: 10;
+    font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  }
+
+  .wp-hud-left {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .wp-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #e4e4e7;
+    letter-spacing: 0.08em;
+  }
+
+  .wp-subtitle {
+    font-size: 8px;
+    color: #71717a;
+    letter-spacing: 0.12em;
+  }
+
+  .wp-hud-center {
+    display: flex;
+    gap: 24px;
+  }
+
+  .wp-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+  }
+
+  .wp-stat-label {
+    font-size: 8px;
+    color: #71717a;
+    letter-spacing: 0.1em;
+  }
+
+  .wp-stat-value {
+    font-size: 14px;
+    font-weight: 700;
+    color: #e4e4e7;
+  }
+
+  .wp-hud-right {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .wp-btn {
+    font-family: var(--font-mono, 'JetBrains Mono', monospace);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    padding: 6px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.03);
+    color: #a1a1aa;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .wp-btn:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #e4e4e7;
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+
+  .wp-hint-btn svg {
+    opacity: 0.6;
+  }
+
+  /* ── Canvas ── */
+  .wp-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ── Sidebar ── */
+  .wp-sidebar {
+    display: none;
+    flex-direction: column;
+    position: absolute;
+    left: 0;
+    top: 52px;
+    bottom: 0;
+    width: 220px;
+    background: rgba(20, 20, 22, 0.85);
+    backdrop-filter: blur(8px);
+    border-right: 1px solid rgba(255, 255, 255, 0.04);
+    z-index: 5;
+    overflow-y: auto;
+    font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  }
+
+  .wp-sidebar-title {
+    font-size: 9px;
+    color: #71717a;
+    letter-spacing: 0.12em;
+    padding: 12px 14px 8px;
+  }
+
+  .wp-edge-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 8px 12px;
+  }
+
+  .wp-edge-item {
+    padding: 8px 10px;
+    font-size: 10px;
+    color: #a1a1aa;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.15s ease;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .wp-edge-item:hover:not(.placed) {
+    background: rgba(255, 255, 255, 0.03);
+    color: #e4e4e7;
+  }
+
+  .wp-edge-item.selected {
+    background: rgba(168, 85, 247, 0.08);
+    border-color: rgba(168, 85, 247, 0.3);
+    color: #e4e4e7;
+  }
+
+  .wp-edge-item.placed {
+    cursor: default;
+    color: rgba(var(--edge-placed-color, 34, 197, 94), 0.6);
+    opacity: 0.7;
+  }
+
+  .wp-edge-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .wp-edge-check {
+    color: rgba(34, 197, 94, 0.8);
+    font-size: 12px;
+  }
+
+  /* ── Start Screen ── */
+  .wp-start-screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    background: rgba(10, 10, 11, 0.95);
+    backdrop-filter: blur(12px);
+  }
+
+  .wp-start-content {
+    text-align: center;
+    font-family: var(--font-mono, 'JetBrains Mono', monospace);
+    max-width: 480px;
+  }
+
+  .wp-start-title {
+    font-size: 28px;
+    font-weight: 700;
+    color: #e4e4e7;
+    letter-spacing: 0.15em;
+    margin-bottom: 12px;
+    background: linear-gradient(135deg, #a855f7, #f97316);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .wp-start-desc {
+    font-size: 12px;
+    color: #71717a;
+    line-height: 1.6;
+    margin-bottom: 28px;
+  }
+
+  .wp-start-instructions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 32px;
+    text-align: left;
+  }
+
+  .wp-instruction {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 11px;
+    color: #a1a1aa;
+  }
+
+  .wp-inst-num {
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(168, 85, 247, 0.1);
+    border: 1px solid rgba(168, 85, 247, 0.2);
+    color: #a855f7;
+    font-size: 10px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .wp-difficulty-select {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 28px;
+  }
+
+  .wp-diff-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 14px 20px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    color: #a1a1aa;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: var(--font-mono, 'JetBrains Mono', monospace);
+    min-width: 120px;
+  }
+
+  .wp-diff-btn:hover {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .wp-diff-btn.wp-diff-selected {
+    background: rgba(168, 85, 247, 0.08);
+    border-color: rgba(168, 85, 247, 0.3);
+    color: #e4e4e7;
+  }
+
+  .wp-diff-name {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+
+  .wp-diff-desc {
+    font-size: 8px;
+    color: #71717a;
+  }
+
+  .wp-start-btn {
+    font-family: var(--font-mono, 'JetBrains Mono', monospace);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    padding: 14px 48px;
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.15), rgba(249, 115, 22, 0.15));
+    border: 1px solid rgba(168, 85, 247, 0.3);
+    color: #e4e4e7;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .wp-start-btn:hover {
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(249, 115, 22, 0.25));
+    border-color: rgba(168, 85, 247, 0.5);
+    transform: translateY(-1px);
+  }
+
+  /* ── Win Overlay ── */
+  .wp-win-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    z-index: 30;
+    background: rgba(10, 10, 11, 0.85);
+    backdrop-filter: blur(8px);
+  }
+
+  .wp-win-content {
+    text-align: center;
+    font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  }
+
+  .wp-win-title {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    margin-bottom: 16px;
+    background: linear-gradient(135deg, #a855f7, #d946ef, #f97316);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: wp-glow 2s ease-in-out infinite;
+  }
+
+  @keyframes wp-glow {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.3); }
+  }
+
+  .wp-win-stars {
+    font-size: 36px;
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .wp-star {
+    color: #3f3f46;
+    transition: all 0.3s ease;
+  }
+
+  .wp-star.earned {
+    color: #f97316;
+    text-shadow: 0 0 12px rgba(249, 115, 22, 0.4);
+  }
+
+  .wp-win-stats {
+    display: flex;
+    gap: 24px;
+    justify-content: center;
+    margin-bottom: 28px;
+  }
+
+  .wp-win-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+    color: #71717a;
+  }
+
+  .wp-win-stat span:last-child {
+    font-size: 18px;
+    font-weight: 700;
+    color: #e4e4e7;
+  }
+
+  .wp-play-again {
+    margin-right: 8px;
+    background: rgba(168, 85, 247, 0.1) !important;
+    border-color: rgba(168, 85, 247, 0.3) !important;
+    color: #e4e4e7 !important;
+  }
+
+  .wp-play-again:hover {
+    background: rgba(168, 85, 247, 0.2) !important;
+  }
+
+  /* ── Mobile fallback ── */
+  @media (max-width: 1023px) {
+    .wire-puzzle-overlay.active {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .wire-puzzle-game {
+      display: none;
+    }
+    .wire-puzzle-overlay.active::after {
+      content: 'Play on desktop (>=1024px)';
+      font-family: var(--font-mono, 'JetBrains Mono', monospace);
+      font-size: 12px;
+      color: #71717a;
+      letter-spacing: 0.1em;
+    }
+  }
+</style>

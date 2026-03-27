@@ -11,6 +11,7 @@ import SpotifyMacroShowcase from '../components/SpotifyMacroShowcase.astro';
 import MiniProjectCard from '../components/MiniProjectCard.astro';
 import RotatingQuote from '../components/RotatingQuote.astro';
 import DesktopDashboard from '../components/DesktopDashboard.astro';
+import GameWirePuzzle from '../components/GameWirePuzzle.astro';
 import '../styles/global.css';
 ---
 
@@ -72,6 +73,8 @@ import '../styles/global.css';
       <section class="swipe-panel" data-page="/projects">
         <!-- Desktop: dashboard layout -->
         <DesktopDashboard />
+        <!-- Wire Puzzle Game -->
+        <GameWirePuzzle />
         <!-- Mobile: stacked showcases -->
         <div class="panel-content projects-mobile">
           <section class="page-header">
