@@ -182,6 +182,10 @@ const edgeMidpoints = edges.map(edge => {
     <span class="dashboard-label">PROJECT NETWORK</span>
     <span class="dashboard-status">{statusText}</span>
     <span class="dashboard-sync" id="dashboard-sync">SYNC —</span>
+    <button class="dashboard-play-btn" id="dashboard-play-btn" aria-label="Play Packet Rush">
+      <span class="play-btn-icon">▶</span>
+      <span class="play-btn-text">PACKET RUSH</span>
+    </button>
   </div>
 
   <!-- Resource HUD -->
@@ -1084,6 +1088,17 @@ const edgeMidpoints = edges.map(edge => {
     fetchActivity();
     setInterval(fetchStatus, 30000);
     setInterval(updateSync, 5000);
+
+    // Packet Rush play button
+    const playBtn = document.getElementById('dashboard-play-btn');
+    if (playBtn) {
+      playBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (typeof (window as any).__openPacketRush === 'function') {
+          (window as any).__openPacketRush();
+        }
+      });
+    }
   }
 
   initDashboard();
@@ -1131,6 +1146,7 @@ const edgeMidpoints = edges.map(edge => {
     position: absolute;
     top: 1rem;
     left: 2rem;
+    right: 2rem;
     z-index: 12;
     display: flex;
     align-items: center;
@@ -1159,6 +1175,42 @@ const edgeMidpoints = edges.map(edge => {
     font-size: 0.45rem;
     color: rgba(255, 255, 255, 0.12);
     letter-spacing: 0.08em;
+  }
+
+  .dashboard-play-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-left: auto;
+    padding: 0.2rem 0.6rem;
+    background: rgba(168, 85, 247, 0.08);
+    border: 1px solid rgba(168, 85, 247, 0.2);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s ease-out;
+    position: relative;
+    overflow: hidden;
+  }
+  .dashboard-play-btn:hover {
+    background: rgba(168, 85, 247, 0.15);
+    border-color: rgba(168, 85, 247, 0.4);
+    box-shadow: 0 0 12px rgba(168, 85, 247, 0.15);
+  }
+  .play-btn-icon {
+    font-size: 0.5rem;
+    color: rgba(168, 85, 247, 0.7);
+  }
+  .play-btn-text {
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    color: rgba(168, 85, 247, 0.6);
+    letter-spacing: 0.12em;
+  }
+  .dashboard-play-btn:hover .play-btn-text {
+    color: rgba(168, 85, 247, 0.9);
+  }
+  .dashboard-play-btn:hover .play-btn-icon {
+    color: rgba(168, 85, 247, 1);
   }
 
   /* ── SVG edges ── */

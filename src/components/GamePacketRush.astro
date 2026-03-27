@@ -1,0 +1,1309 @@
+---
+// Packet Rush — arcade runner on the project network graph
+// Player IS a data packet traveling along edges, choosing direction at intersections
+---
+
+<div class="packet-rush-overlay" id="packet-rush-overlay">
+  <canvas id="packet-rush-canvas"></canvas>
+  <div class="pr-hud">
+    <div class="pr-hud-left">
+      <div class="pr-score-label">SCORE</div>
+      <div class="pr-score" id="pr-score">0</div>
+      <div class="pr-combo" id="pr-combo"></div>
+    </div>
+    <div class="pr-hud-center">
+      <div class="pr-speed-label">SPEED</div>
+      <div class="pr-speed" id="pr-speed">1.0x</div>
+    </div>
+    <div class="pr-hud-right">
+      <div class="pr-lives" id="pr-lives">♥ ♥ ♥</div>
+    </div>
+  </div>
+  <div class="pr-node-indicator" id="pr-node-indicator"></div>
+  <div class="pr-start-screen" id="pr-start-screen">
+    <div class="pr-title">PACKET RUSH</div>
+    <div class="pr-subtitle">Navigate the network. Collect data. Avoid corruption.</div>
+    <div class="pr-controls">
+      <div class="pr-control-row"><span class="pr-key">WASD</span> or <span class="pr-key">ARROWS</span> choose direction at nodes</div>
+      <div class="pr-control-row"><span class="pr-key">SPACE</span> start / restart</div>
+      <div class="pr-control-row"><span class="pr-key">ESC</span> quit to dashboard</div>
+    </div>
+    <div class="pr-press-start" id="pr-press-start">PRESS SPACE TO START</div>
+  </div>
+  <div class="pr-game-over" id="pr-game-over" style="display:none;">
+    <div class="pr-go-title">PACKET LOST</div>
+    <div class="pr-go-score">SCORE: <span id="pr-final-score">0</span></div>
+    <div class="pr-go-best">BEST: <span id="pr-best-score">0</span></div>
+    <div class="pr-go-stats" id="pr-go-stats"></div>
+    <div class="pr-press-start">PRESS SPACE TO RETRY</div>
+  </div>
+  <button class="pr-close-btn" id="pr-close-btn" aria-label="Close game">✕</button>
+</div>
+
+<style>
+  .packet-rush-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 1000;
+    background: #0a0a0b;
+    overflow: hidden;
+  }
+  .packet-rush-overlay.active {
+    display: block;
+  }
+
+  #packet-rush-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .pr-hud {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 20px 28px;
+    pointer-events: none;
+    font-family: 'JetBrains Mono', monospace;
+    z-index: 10;
+  }
+  .pr-hud-left, .pr-hud-center, .pr-hud-right {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .pr-hud-left { align-items: flex-start; }
+  .pr-hud-right { align-items: flex-end; }
+  .pr-score-label, .pr-speed-label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: rgba(255,255,255,0.3);
+  }
+  .pr-score {
+    font-size: 32px;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 0 20px rgba(168, 85, 247, 0.5);
+  }
+  .pr-combo {
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(249, 115, 22, 0.9);
+    min-height: 18px;
+  }
+  .pr-speed {
+    font-size: 18px;
+    font-weight: 600;
+    color: rgba(168, 85, 247, 0.8);
+  }
+  .pr-lives {
+    font-size: 22px;
+    letter-spacing: 4px;
+    color: #ef4444;
+    text-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
+  }
+
+  .pr-node-indicator {
+    position: absolute;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    color: rgba(255,255,255,0.6);
+    letter-spacing: 2px;
+    pointer-events: none;
+    z-index: 10;
+    text-shadow: 0 0 12px rgba(168, 85, 247, 0.4);
+  }
+
+  .pr-start-screen, .pr-game-over {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    background: rgba(10, 10, 11, 0.85);
+    backdrop-filter: blur(8px);
+  }
+  .pr-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 48px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 8px;
+    text-shadow: 0 0 40px rgba(168, 85, 247, 0.6), 0 0 80px rgba(249, 115, 22, 0.3);
+    margin-bottom: 12px;
+  }
+  .pr-subtitle {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    color: rgba(255,255,255,0.4);
+    letter-spacing: 2px;
+    margin-bottom: 40px;
+  }
+  .pr-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 48px;
+  }
+  .pr-control-row {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: rgba(255,255,255,0.35);
+    text-align: center;
+  }
+  .pr-key {
+    display: inline-block;
+    padding: 2px 8px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 4px;
+    color: rgba(255,255,255,0.7);
+    font-size: 12px;
+  }
+  .pr-press-start {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    color: rgba(168, 85, 247, 0.9);
+    letter-spacing: 4px;
+    animation: pr-blink 1.2s ease-in-out infinite;
+  }
+  @keyframes pr-blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .pr-go-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 40px;
+    font-weight: 700;
+    color: #ef4444;
+    letter-spacing: 6px;
+    text-shadow: 0 0 30px rgba(239, 68, 68, 0.5);
+    margin-bottom: 20px;
+  }
+  .pr-go-score, .pr-go-best {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 20px;
+    color: rgba(255,255,255,0.7);
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+  }
+  .pr-go-best {
+    color: rgba(249, 115, 22, 0.7);
+    margin-bottom: 16px;
+  }
+  .pr-go-stats {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: rgba(255,255,255,0.3);
+    margin-bottom: 32px;
+    text-align: center;
+    line-height: 1.8;
+  }
+
+  .pr-close-btn {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 36px;
+    height: 36px;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 6px;
+    background: rgba(255,255,255,0.05);
+    color: rgba(255,255,255,0.5);
+    font-size: 16px;
+    cursor: pointer;
+    z-index: 30;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .pr-close-btn:hover {
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+  }
+
+  @media (max-width: 1023px) {
+    .packet-rush-overlay {
+      display: none !important;
+    }
+  }
+</style>
+
+<script>
+function initPacketRush() {
+  const overlay = document.getElementById('packet-rush-overlay') as HTMLElement;
+  const canvas = document.getElementById('packet-rush-canvas') as HTMLCanvasElement;
+  const ctx = canvas.getContext('2d')!;
+  const scoreEl = document.getElementById('pr-score')!;
+  const comboEl = document.getElementById('pr-combo')!;
+  const speedEl = document.getElementById('pr-speed')!;
+  const livesEl = document.getElementById('pr-lives')!;
+  const nodeIndicator = document.getElementById('pr-node-indicator')!;
+  const startScreen = document.getElementById('pr-start-screen')!;
+  const gameOverScreen = document.getElementById('pr-game-over')!;
+  const finalScoreEl = document.getElementById('pr-final-score')!;
+  const bestScoreEl = document.getElementById('pr-best-score')!;
+  const goStatsEl = document.getElementById('pr-go-stats')!;
+  const closeBtn = document.getElementById('pr-close-btn')!;
+
+  if (!overlay || !canvas || !ctx) return;
+
+  // ── Project data ──
+  interface Node {
+    id: string; name: string; color: string;
+    x: number; y: number; // percentage
+    px: number; py: number; // pixel coords (computed)
+  }
+
+  interface Edge {
+    from: string; to: string;
+    fromIdx: number; toIdx: number;
+    length: number; // pixel length
+  }
+
+  const nodesData = [
+    { id: 'maia', name: 'MAIA', color: '6, 182, 212', x: 14, y: 16 },
+    { id: 'c2k', name: 'c2k.page', color: '168, 85, 247', x: 36, y: 42 },
+    { id: 'dotfiles', name: 'Dotfiles', color: '168, 85, 247', x: 48, y: 14 },
+    { id: 'spotify', name: 'Spotify Macro', color: '34, 197, 94', x: 10, y: 72 },
+    { id: 'secretgate', name: 'Secret Gate', color: '239, 68, 68', x: 76, y: 20 },
+    { id: 'flux', name: 'Flux Gauntlet', color: '249, 115, 22', x: 28, y: 82 },
+    { id: 'corne', name: 'Corne', color: '6, 182, 212', x: 56, y: 54 },
+    { id: 'lightning', name: 'Lightning Cloud', color: '200, 210, 255', x: 68, y: 78 },
+    { id: 'techdigest', name: 'Tech Digest', color: '139, 92, 246', x: 90, y: 36 },
+    { id: 'propeller', name: 'Propeller Scrape', color: '249, 115, 22', x: 88, y: 50 },
+  ];
+
+  const edgesData = [
+    { from: 'maia', to: 'dotfiles' }, { from: 'maia', to: 'c2k' },
+    { from: 'c2k', to: 'dotfiles' }, { from: 'c2k', to: 'corne' },
+    { from: 'dotfiles', to: 'corne' }, { from: 'dotfiles', to: 'secretgate' },
+    { from: 'dotfiles', to: 'propeller' }, { from: 'corne', to: 'flux' },
+    { from: 'corne', to: 'lightning' }, { from: 'flux', to: 'lightning' },
+    { from: 'corne', to: 'spotify' }, { from: 'spotify', to: 'propeller' },
+    { from: 'secretgate', to: 'propeller' }, { from: 'techdigest', to: 'secretgate' },
+    { from: 'techdigest', to: 'dotfiles' },
+  ];
+
+  let nodes: Node[] = [];
+  let edges: Edge[] = [];
+  let adjacency: Map<number, { edgeIdx: number; neighborIdx: number }[]> = new Map();
+  let w = 0, h = 0, dpr = 1;
+
+  // ── Game state ──
+  type GameState = 'menu' | 'playing' | 'gameover';
+  let state: GameState = 'menu';
+  let score = 0;
+  let combo = 0;
+  let maxCombo = 0;
+  let lives = 3;
+  let speed = 1.0;
+  let baseSpeed = 180; // pixels per second
+  let totalDistance = 0;
+  let nodesVisited = 0;
+  let bestScore = parseInt(localStorage.getItem('packetRushBest') || '0');
+  let gameTime = 0;
+
+  // Player
+  let playerEdgeIdx = -1;
+  let playerT = 0; // 0..1 along edge
+  let playerDirection = 1; // 1 = from→to, -1 = to→from
+  let playerX = 0, playerY = 0;
+  let playerTrail: { x: number; y: number; age: number; color: string }[] = [];
+  let targetNodeIdx = -1;
+  let currentNodeColor = '168, 85, 247';
+  let nextNodeColor = '168, 85, 247';
+
+  // Input
+  let pendingDir: { dx: number; dy: number } | null = null;
+  let atNode = false;
+  let nodeChoiceTimer = 0;
+  const NODE_CHOICE_WINDOW = 0.6; // seconds to choose
+
+  // Direction arrows at intersections
+  let directionOptions: { nodeIdx: number; angle: number; dx: number; dy: number }[] = [];
+
+  // Collectibles
+  interface Collectible {
+    edgeIdx: number;
+    t: number;
+    type: 'data' | 'speed' | 'shield';
+    x: number; y: number;
+    collected: boolean;
+    pulsePhase: number;
+  }
+  let collectibles: Collectible[] = [];
+  let shieldActive = false;
+  let shieldTimer = 0;
+
+  // Hazards
+  interface Hazard {
+    edgeIdx: number;
+    t: number;
+    width: number; // in t-space
+    x: number; y: number;
+    type: 'corruption' | 'firewall' | 'storm';
+    pulsePhase: number;
+  }
+  let hazards: Hazard[] = [];
+
+  // Particles
+  interface Particle {
+    x: number; y: number;
+    vx: number; vy: number;
+    life: number; maxLife: number;
+    color: string; size: number;
+  }
+  let particles: Particle[] = [];
+
+  // Node pulses
+  interface NodePulse {
+    nodeIdx: number; time: number; maxTime: number;
+  }
+  let nodePulses: NodePulse[] = [];
+
+  // Screen shake
+  let shakeX = 0, shakeY = 0, shakeIntensity = 0;
+
+  // Speed lines
+  let speedLines: { x: number; y: number; len: number; alpha: number }[] = [];
+
+  // ── Resize ──
+  function resize() {
+    const rect = overlay.getBoundingClientRect();
+    w = rect.width; h = rect.height;
+    dpr = window.devicePixelRatio || 1;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Recompute pixel positions with padding
+    const padX = w * 0.06;
+    const padY = h * 0.1;
+    const innerW = w - padX * 2;
+    const innerH = h - padY * 2;
+
+    nodes = nodesData.map(n => ({
+      ...n,
+      px: padX + (n.x / 100) * innerW,
+      py: padY + (n.y / 100) * innerH,
+    }));
+
+    const nodeIdxMap = new Map<string, number>();
+    nodes.forEach((n, i) => nodeIdxMap.set(n.id, i));
+
+    edges = edgesData.map(e => {
+      const fi = nodeIdxMap.get(e.from)!;
+      const ti = nodeIdxMap.get(e.to)!;
+      const dx = nodes[ti].px - nodes[fi].px;
+      const dy = nodes[ti].py - nodes[fi].py;
+      return { from: e.from, to: e.to, fromIdx: fi, toIdx: ti, length: Math.sqrt(dx * dx + dy * dy) };
+    });
+
+    // Build adjacency
+    adjacency = new Map();
+    nodes.forEach((_, i) => adjacency.set(i, []));
+    edges.forEach((e, ei) => {
+      adjacency.get(e.fromIdx)!.push({ edgeIdx: ei, neighborIdx: e.toIdx });
+      adjacency.get(e.toIdx)!.push({ edgeIdx: ei, neighborIdx: e.fromIdx });
+    });
+
+    // Recompute collectible/hazard positions
+    collectibles.forEach(c => {
+      const e = edges[c.edgeIdx];
+      const a = nodes[e.fromIdx], b = nodes[e.toIdx];
+      c.x = a.px + (b.px - a.px) * c.t;
+      c.y = a.py + (b.py - a.py) * c.t;
+    });
+    hazards.forEach(hz => {
+      const e = edges[hz.edgeIdx];
+      const a = nodes[e.fromIdx], b = nodes[e.toIdx];
+      hz.x = a.px + (b.px - a.px) * hz.t;
+      hz.y = a.py + (b.py - a.py) * hz.t;
+    });
+  }
+
+  // ── Spawn collectibles along edges ──
+  function spawnCollectibles() {
+    collectibles = [];
+    edges.forEach((_, ei) => {
+      const count = 1 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < count; i++) {
+        const t = 0.15 + Math.random() * 0.7;
+        const type = Math.random() < 0.7 ? 'data' : (Math.random() < 0.6 ? 'speed' : 'shield');
+        const e = edges[ei];
+        const a = nodes[e.fromIdx], b = nodes[e.toIdx];
+        collectibles.push({
+          edgeIdx: ei, t, type,
+          x: a.px + (b.px - a.px) * t,
+          y: a.py + (b.py - a.py) * t,
+          collected: false,
+          pulsePhase: Math.random() * Math.PI * 2,
+        });
+      }
+    });
+  }
+
+  // ── Spawn hazards along edges ──
+  function spawnHazards() {
+    hazards = [];
+    edges.forEach((_, ei) => {
+      if (Math.random() < 0.4) {
+        const t = 0.2 + Math.random() * 0.6;
+        const type = Math.random() < 0.6 ? 'corruption' : (Math.random() < 0.5 ? 'firewall' : 'storm');
+        const e = edges[ei];
+        const a = nodes[e.fromIdx], b = nodes[e.toIdx];
+        hazards.push({
+          edgeIdx: ei, t, width: 0.06 + Math.random() * 0.04,
+          x: a.px + (b.px - a.px) * t,
+          y: a.py + (b.py - a.py) * t,
+          type,
+          pulsePhase: Math.random() * Math.PI * 2,
+        });
+      }
+    });
+  }
+
+  // ── Respawn individual collectible ──
+  function respawnCollectible(edgeIdx: number) {
+    const t = 0.15 + Math.random() * 0.7;
+    const type = Math.random() < 0.7 ? 'data' : (Math.random() < 0.6 ? 'speed' : 'shield');
+    const e = edges[edgeIdx];
+    const a = nodes[e.fromIdx], b = nodes[e.toIdx];
+    collectibles.push({
+      edgeIdx, t, type,
+      x: a.px + (b.px - a.px) * t,
+      y: a.py + (b.py - a.py) * t,
+      collected: false,
+      pulsePhase: Math.random() * Math.PI * 2,
+    });
+  }
+
+  // ── Start game ──
+  function startGame() {
+    score = 0;
+    combo = 0;
+    maxCombo = 0;
+    lives = 3;
+    speed = 1.0;
+    totalDistance = 0;
+    nodesVisited = 0;
+    gameTime = 0;
+    shieldActive = false;
+    shieldTimer = 0;
+    particles = [];
+    nodePulses = [];
+    playerTrail = [];
+    speedLines = [];
+    shakeIntensity = 0;
+    pendingDir = null;
+    atNode = false;
+
+    // Start at a random node
+    const startNodeIdx = Math.floor(Math.random() * nodes.length);
+    const startNode = nodes[startNodeIdx];
+    currentNodeColor = startNode.color;
+    playerX = startNode.px;
+    playerY = startNode.py;
+
+    // Pick a random edge from this node
+    const adj = adjacency.get(startNodeIdx)!;
+    const pick = adj[Math.floor(Math.random() * adj.length)];
+    playerEdgeIdx = pick.edgeIdx;
+    targetNodeIdx = pick.neighborIdx;
+    nextNodeColor = nodes[targetNodeIdx].color;
+
+    const edge = edges[playerEdgeIdx];
+    if (edge.fromIdx === startNodeIdx) {
+      playerDirection = 1;
+      playerT = 0;
+    } else {
+      playerDirection = -1;
+      playerT = 1;
+    }
+
+    spawnCollectibles();
+    spawnHazards();
+
+    state = 'playing';
+    startScreen.style.display = 'none';
+    gameOverScreen.style.display = 'none';
+    updateHUD();
+  }
+
+  // ── Game over ──
+  function endGame() {
+    state = 'gameover';
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem('packetRushBest', String(bestScore));
+    }
+    finalScoreEl.textContent = String(score);
+    bestScoreEl.textContent = String(bestScore);
+    goStatsEl.innerHTML = `NODES VISITED: ${nodesVisited}<br>MAX COMBO: ${maxCombo}x<br>DISTANCE: ${Math.floor(totalDistance)}px<br>TIME: ${gameTime.toFixed(1)}s`;
+    gameOverScreen.style.display = 'flex';
+  }
+
+  // ── HUD update ──
+  function updateHUD() {
+    scoreEl.textContent = String(score);
+    speedEl.textContent = speed.toFixed(1) + 'x';
+    comboEl.textContent = combo > 1 ? `${combo}x COMBO` : '';
+    let livesStr = '';
+    for (let i = 0; i < 3; i++) {
+      livesStr += i < lives ? '♥' : '♡';
+      if (i < 2) livesStr += ' ';
+    }
+    livesEl.textContent = livesStr;
+  }
+
+  // ── Emit particles ──
+  function emitParticles(x: number, y: number, color: string, count: number, spread: number = 3) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const spd = 20 + Math.random() * spread * 30;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        life: 0.4 + Math.random() * 0.4,
+        maxLife: 0.4 + Math.random() * 0.4,
+        color,
+        size: 1.5 + Math.random() * 2.5,
+      });
+    }
+  }
+
+  // ── Position along edge ──
+  function posOnEdge(edgeIdx: number, t: number): { x: number; y: number } {
+    const e = edges[edgeIdx];
+    const a = nodes[e.fromIdx], b = nodes[e.toIdx];
+    return {
+      x: a.px + (b.px - a.px) * t,
+      y: a.py + (b.py - a.py) * t,
+    };
+  }
+
+  // ── Arrive at node — choose next edge ──
+  function arriveAtNode(nodeIdx: number) {
+    nodesVisited++;
+    const node = nodes[nodeIdx];
+    currentNodeColor = node.color;
+
+    // Node pulse
+    nodePulses.push({ nodeIdx, time: 0, maxTime: 0.6 });
+    emitParticles(node.px, node.py, `rgba(${node.color}, 1)`, 12, 2);
+
+    // Score for visiting node
+    score += 10;
+
+    nodeIndicator.textContent = `→ ${node.name}`;
+
+    // Show direction options
+    const adj = adjacency.get(nodeIdx)!;
+    // Filter out the edge we just came from
+    const options = adj.filter(a => a.edgeIdx !== playerEdgeIdx);
+
+    if (options.length === 0) {
+      // Dead end (shouldn't happen with this graph, but just in case) — go back
+      const comeFrom = adj.find(a => a.edgeIdx === playerEdgeIdx)!;
+      pickNextEdge(nodeIdx, comeFrom.edgeIdx, comeFrom.neighborIdx);
+      return;
+    }
+
+    if (options.length === 1) {
+      // Only one choice — go immediately
+      pickNextEdge(nodeIdx, options[0].edgeIdx, options[0].neighborIdx);
+      return;
+    }
+
+    // Multiple choices — wait for input
+    atNode = true;
+    nodeChoiceTimer = NODE_CHOICE_WINDOW;
+    directionOptions = options.map(opt => {
+      const neighbor = nodes[opt.nodeIdx !== undefined ? opt.neighborIdx : opt.neighborIdx];
+      const dx = neighbor.px - node.px;
+      const dy = neighbor.py - node.py;
+      const len = Math.sqrt(dx * dx + dy * dy);
+      return {
+        nodeIdx: opt.neighborIdx,
+        angle: Math.atan2(dy, dx),
+        dx: dx / len,
+        dy: dy / len,
+      };
+    });
+
+    // Check if pending direction matches
+    if (pendingDir) {
+      tryChooseDirection();
+    }
+  }
+
+  function tryChooseDirection() {
+    if (!pendingDir || directionOptions.length === 0) return;
+
+    // Find best matching direction
+    let bestDot = -Infinity;
+    let bestOpt: typeof directionOptions[0] | null = null;
+    let bestAdj: { edgeIdx: number; neighborIdx: number } | null = null;
+
+    const nodeIdx = getCurrentNodeIdx();
+    if (nodeIdx < 0) return;
+    const adj = adjacency.get(nodeIdx)!.filter(a => a.edgeIdx !== playerEdgeIdx);
+
+    for (let i = 0; i < directionOptions.length; i++) {
+      const opt = directionOptions[i];
+      const dot = pendingDir.dx * opt.dx + pendingDir.dy * opt.dy;
+      if (dot > bestDot) {
+        bestDot = dot;
+        bestOpt = opt;
+        bestAdj = adj[i];
+      }
+    }
+
+    if (bestOpt && bestAdj && bestDot > 0.2) {
+      pickNextEdge(nodeIdx, bestAdj.edgeIdx, bestAdj.neighborIdx);
+      atNode = false;
+      directionOptions = [];
+      pendingDir = null;
+    }
+  }
+
+  function getCurrentNodeIdx(): number {
+    const edge = edges[playerEdgeIdx];
+    if (playerDirection === 1 && playerT >= 1) return edge.toIdx;
+    if (playerDirection === -1 && playerT <= 0) return edge.fromIdx;
+    return targetNodeIdx;
+  }
+
+  function pickNextEdge(fromNodeIdx: number, edgeIdx: number, toNodeIdx: number) {
+    playerEdgeIdx = edgeIdx;
+    targetNodeIdx = toNodeIdx;
+    nextNodeColor = nodes[toNodeIdx].color;
+    const edge = edges[edgeIdx];
+    if (edge.fromIdx === fromNodeIdx) {
+      playerDirection = 1;
+      playerT = 0;
+    } else {
+      playerDirection = -1;
+      playerT = 1;
+    }
+  }
+
+  function chooseRandomNext(nodeIdx: number) {
+    const adj = adjacency.get(nodeIdx)!;
+    const options = adj.filter(a => a.edgeIdx !== playerEdgeIdx);
+    if (options.length === 0) {
+      const comeFrom = adj.find(a => a.edgeIdx === playerEdgeIdx)!;
+      pickNextEdge(nodeIdx, comeFrom.edgeIdx, comeFrom.neighborIdx);
+    } else {
+      const pick = options[Math.floor(Math.random() * options.length)];
+      pickNextEdge(nodeIdx, pick.edgeIdx, pick.neighborIdx);
+    }
+  }
+
+  // ── Hit hazard ──
+  function hitHazard() {
+    if (shieldActive) {
+      shieldActive = false;
+      shieldTimer = 0;
+      emitParticles(playerX, playerY, 'rgba(34, 197, 94, 1)', 20, 4);
+      return;
+    }
+
+    lives--;
+    combo = 0;
+    shakeIntensity = 12;
+    emitParticles(playerX, playerY, 'rgba(239, 68, 68, 1)', 25, 5);
+    updateHUD();
+
+    if (lives <= 0) {
+      endGame();
+    }
+  }
+
+  // ── Update ──
+  let lastTime = 0;
+
+  function update(dt: number) {
+    if (state !== 'playing') return;
+
+    gameTime += dt;
+
+    // Speed ramp — faster over time
+    speed = 1.0 + gameTime * 0.02;
+    if (speed > 5.0) speed = 5.0;
+
+    const pixelsPerSec = baseSpeed * speed;
+
+    // Shake decay
+    if (shakeIntensity > 0) {
+      shakeIntensity *= Math.pow(0.05, dt);
+      shakeX = (Math.random() - 0.5) * shakeIntensity;
+      shakeY = (Math.random() - 0.5) * shakeIntensity;
+      if (shakeIntensity < 0.5) { shakeIntensity = 0; shakeX = 0; shakeY = 0; }
+    }
+
+    // Shield timer
+    if (shieldActive) {
+      shieldTimer -= dt;
+      if (shieldTimer <= 0) {
+        shieldActive = false;
+        shieldTimer = 0;
+      }
+    }
+
+    // Node choice timer
+    if (atNode) {
+      nodeChoiceTimer -= dt;
+      if (nodeChoiceTimer <= 0) {
+        // Time's up — random choice
+        const nodeIdx = getCurrentNodeIdx();
+        chooseRandomNext(nodeIdx);
+        atNode = false;
+        directionOptions = [];
+      }
+    }
+
+    // Move player along edge
+    if (!atNode) {
+      const edge = edges[playerEdgeIdx];
+      const tPerSec = pixelsPerSec / edge.length;
+      const oldT = playerT;
+      playerT += tPerSec * dt * playerDirection;
+      totalDistance += pixelsPerSec * dt;
+
+      // Check collectibles on this edge
+      collectibles.forEach((c, ci) => {
+        if (c.collected || c.edgeIdx !== playerEdgeIdx) return;
+        const dist = Math.abs(playerT - c.t);
+        if (dist < 0.05) {
+          c.collected = true;
+          if (c.type === 'data') {
+            const comboMult = Math.min(combo + 1, 10);
+            score += 25 * comboMult;
+            combo++;
+            if (combo > maxCombo) maxCombo = combo;
+            emitParticles(c.x, c.y, 'rgba(168, 85, 247, 1)', 8, 2);
+          } else if (c.type === 'speed') {
+            score += 50;
+            emitParticles(c.x, c.y, 'rgba(249, 115, 22, 1)', 10, 3);
+          } else if (c.type === 'shield') {
+            shieldActive = true;
+            shieldTimer = 5;
+            emitParticles(c.x, c.y, 'rgba(34, 197, 94, 1)', 10, 3);
+          }
+          updateHUD();
+          // Schedule respawn on a random edge
+          setTimeout(() => {
+            respawnCollectible(Math.floor(Math.random() * edges.length));
+          }, 2000 + Math.random() * 3000);
+        }
+      });
+
+      // Check hazards on this edge
+      hazards.forEach(hz => {
+        if (hz.edgeIdx !== playerEdgeIdx) return;
+        if (Math.abs(playerT - hz.t) < hz.width) {
+          hitHazard();
+          // Move hazard so we don't re-trigger
+          hz.t = -1;
+          // Respawn later
+          setTimeout(() => {
+            const ei = Math.floor(Math.random() * edges.length);
+            const e = edges[ei];
+            const a = nodes[e.fromIdx], b = nodes[e.toIdx];
+            hz.edgeIdx = ei;
+            hz.t = 0.2 + Math.random() * 0.6;
+            hz.x = a.px + (b.px - a.px) * hz.t;
+            hz.y = a.py + (b.py - a.py) * hz.t;
+          }, 3000 + Math.random() * 2000);
+        }
+      });
+
+      // Arrive at node?
+      if (playerT >= 1 || playerT <= 0) {
+        playerT = Math.max(0, Math.min(1, playerT));
+        const arriveNodeIdx = playerDirection === 1 ? edge.toIdx : edge.fromIdx;
+        arriveAtNode(arriveNodeIdx);
+      }
+    }
+
+    // Compute player position
+    const pos = posOnEdge(playerEdgeIdx, playerT);
+    playerX = pos.x;
+    playerY = pos.y;
+
+    // Trail
+    playerTrail.unshift({ x: playerX, y: playerY, age: 0, color: nextNodeColor });
+    playerTrail.forEach(p => p.age += dt);
+    while (playerTrail.length > 0 && playerTrail[playerTrail.length - 1].age > 0.5) {
+      playerTrail.pop();
+    }
+    if (playerTrail.length > 50) playerTrail.length = 50;
+
+    // Update particles
+    particles.forEach(p => {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.95;
+      p.vy *= 0.95;
+      p.life -= dt;
+    });
+    particles = particles.filter(p => p.life > 0);
+
+    // Update node pulses
+    nodePulses.forEach(p => p.time += dt);
+    nodePulses = nodePulses.filter(p => p.time < p.maxTime);
+
+    // Speed lines at high speed
+    if (speed > 1.5) {
+      for (let i = 0; i < Math.floor(speed); i++) {
+        speedLines.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          len: 20 + Math.random() * 40 * speed,
+          alpha: 0.1 + Math.random() * 0.15,
+        });
+      }
+    }
+    speedLines = speedLines.filter(() => Math.random() > 0.15);
+    if (speedLines.length > 60) speedLines.length = 60;
+
+    // Spawn more hazards as game progresses
+    if (Math.random() < 0.001 * speed) {
+      const ei = Math.floor(Math.random() * edges.length);
+      const e = edges[ei];
+      const a = nodes[e.fromIdx], b = nodes[e.toIdx];
+      const t = 0.2 + Math.random() * 0.6;
+      hazards.push({
+        edgeIdx: ei, t, width: 0.05 + Math.random() * 0.03,
+        x: a.px + (b.px - a.px) * t,
+        y: a.py + (b.py - a.py) * t,
+        type: Math.random() < 0.5 ? 'corruption' : (Math.random() < 0.5 ? 'firewall' : 'storm'),
+        pulsePhase: Math.random() * Math.PI * 2,
+      });
+    }
+
+    updateHUD();
+  }
+
+  // ── Draw ──
+  function draw(time: number) {
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.translate(shakeX, shakeY);
+
+    // Background
+    ctx.fillStyle = '#0a0a0b';
+    ctx.fillRect(-10, -10, w + 20, h + 20);
+
+    // Dot grid
+    const gridSpacing = 40;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+    for (let gx = gridSpacing / 2; gx < w; gx += gridSpacing) {
+      for (let gy = gridSpacing / 2; gy < h; gy += gridSpacing) {
+        ctx.fillRect(gx, gy, 1, 1);
+      }
+    }
+
+    // Radial vignette
+    const grad = ctx.createRadialGradient(w / 2, h / 2, w * 0.2, w / 2, h / 2, w * 0.7);
+    grad.addColorStop(0, 'rgba(10, 10, 11, 0)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0.4)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(-10, -10, w + 20, h + 20);
+
+    // Speed lines
+    if (state === 'playing') {
+      ctx.strokeStyle = 'rgba(168, 85, 247, 0.12)';
+      ctx.lineWidth = 1;
+      speedLines.forEach(sl => {
+        ctx.globalAlpha = sl.alpha;
+        ctx.beginPath();
+        ctx.moveTo(sl.x, sl.y);
+        ctx.lineTo(sl.x + sl.len * 0.3, sl.y - sl.len);
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    // Draw edges
+    edges.forEach((e, i) => {
+      const a = nodes[e.fromIdx], b = nodes[e.toIdx];
+      const isPlayerEdge = i === playerEdgeIdx;
+
+      // Base edge
+      ctx.strokeStyle = isPlayerEdge ? 'rgba(168, 85, 247, 0.25)' : 'rgba(255, 255, 255, 0.06)';
+      ctx.lineWidth = isPlayerEdge ? 2.5 : 1.5;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(a.px, a.py);
+      ctx.lineTo(b.px, b.py);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Glow for active edge
+      if (isPlayerEdge && state === 'playing') {
+        ctx.strokeStyle = `rgba(${nextNodeColor}, 0.12)`;
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(a.px, a.py);
+        ctx.lineTo(b.px, b.py);
+        ctx.stroke();
+      }
+    });
+
+    // Draw hazards
+    hazards.forEach(hz => {
+      if (hz.t < 0) return;
+      const e = edges[hz.edgeIdx];
+      const a = nodes[e.fromIdx], b = nodes[e.toIdx];
+      const x = a.px + (b.px - a.px) * hz.t;
+      const y = a.py + (b.py - a.py) * hz.t;
+      const pulse = Math.sin(time * 0.005 + hz.pulsePhase) * 0.3 + 0.7;
+      const size = 10 + pulse * 4;
+
+      if (hz.type === 'corruption') {
+        ctx.fillStyle = `rgba(239, 68, 68, ${0.15 * pulse})`;
+        ctx.beginPath();
+        ctx.arc(x, y, size + 6, 0, Math.PI * 2);
+        ctx.fill();
+        // Glitch rectangles
+        ctx.fillStyle = `rgba(239, 68, 68, ${0.5 * pulse})`;
+        for (let i = 0; i < 3; i++) {
+          const gx = x + (Math.random() - 0.5) * size * 1.5;
+          const gy = y + (Math.random() - 0.5) * size;
+          ctx.fillRect(gx, gy, 4 + Math.random() * 8, 2);
+        }
+        ctx.fillStyle = `rgba(239, 68, 68, ${0.8 * pulse})`;
+        ctx.font = '10px JetBrains Mono';
+        ctx.textAlign = 'center';
+        ctx.fillText('ERR', x, y + 3);
+      } else if (hz.type === 'firewall') {
+        ctx.strokeStyle = `rgba(249, 115, 22, ${0.6 * pulse})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x - size, y - size);
+        ctx.lineTo(x + size, y - size);
+        ctx.lineTo(x + size, y + size);
+        ctx.lineTo(x - size, y + size);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.fillStyle = `rgba(249, 115, 22, ${0.08 * pulse})`;
+        ctx.fill();
+        ctx.fillStyle = `rgba(249, 115, 22, ${0.7 * pulse})`;
+        ctx.font = '8px JetBrains Mono';
+        ctx.textAlign = 'center';
+        ctx.fillText('FW', x, y + 3);
+      } else {
+        // Storm — swirling particles
+        ctx.fillStyle = `rgba(200, 100, 255, ${0.1 * pulse})`;
+        ctx.beginPath();
+        ctx.arc(x, y, size + 8, 0, Math.PI * 2);
+        ctx.fill();
+        for (let i = 0; i < 5; i++) {
+          const angle = (time * 0.003) + (i / 5) * Math.PI * 2;
+          const r = size * 0.6;
+          const sx = x + Math.cos(angle) * r;
+          const sy = y + Math.sin(angle) * r;
+          ctx.fillStyle = `rgba(200, 100, 255, ${0.6 * pulse})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    });
+
+    // Draw collectibles
+    collectibles.forEach(c => {
+      if (c.collected) return;
+      const pulse = Math.sin(time * 0.004 + c.pulsePhase) * 0.3 + 0.7;
+      const e = edges[c.edgeIdx];
+      const a = nodes[e.fromIdx], b = nodes[e.toIdx];
+      const x = a.px + (b.px - a.px) * c.t;
+      const y = a.py + (b.py - a.py) * c.t;
+
+      if (c.type === 'data') {
+        // Purple diamond
+        ctx.fillStyle = `rgba(168, 85, 247, ${0.15 * pulse})`;
+        ctx.beginPath();
+        ctx.arc(x, y, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = `rgba(168, 85, 247, ${0.7 + pulse * 0.3})`;
+        ctx.fillRect(-3.5, -3.5, 7, 7);
+        ctx.restore();
+      } else if (c.type === 'speed') {
+        // Orange bolt
+        ctx.fillStyle = `rgba(249, 115, 22, ${0.15 * pulse})`;
+        ctx.beginPath();
+        ctx.arc(x, y, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(249, 115, 22, ${0.8 + pulse * 0.2})`;
+        ctx.font = 'bold 14px JetBrains Mono';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('⚡', x, y);
+      } else {
+        // Green shield
+        ctx.fillStyle = `rgba(34, 197, 94, ${0.15 * pulse})`;
+        ctx.beginPath();
+        ctx.arc(x, y, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(34, 197, 94, ${0.8 + pulse * 0.2})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    });
+
+    // Draw node pulses
+    nodePulses.forEach(p => {
+      const node = nodes[p.nodeIdx];
+      const t = p.time / p.maxTime;
+      const radius = 20 + t * 50;
+      const alpha = (1 - t) * 0.4;
+      ctx.strokeStyle = `rgba(${node.color}, ${alpha})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(node.px, node.py, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+
+    // Draw nodes
+    nodes.forEach((node, i) => {
+      const isTarget = i === targetNodeIdx && state === 'playing';
+      const pulse = Math.sin(time * 0.002 + i) * 0.2 + 0.8;
+
+      // Outer glow
+      const glowRadius = isTarget ? 18 : 12;
+      const glowAlpha = isTarget ? 0.2 * pulse : 0.08;
+      const grd = ctx.createRadialGradient(node.px, node.py, 0, node.px, node.py, glowRadius);
+      grd.addColorStop(0, `rgba(${node.color}, ${glowAlpha})`);
+      grd.addColorStop(1, `rgba(${node.color}, 0)`);
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.arc(node.px, node.py, glowRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Core dot
+      const coreSize = isTarget ? 5 : 3.5;
+      ctx.fillStyle = `rgba(${node.color}, ${isTarget ? 0.9 : 0.5})`;
+      ctx.beginPath();
+      ctx.arc(node.px, node.py, coreSize, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Label
+      ctx.fillStyle = `rgba(${node.color}, ${isTarget ? 0.7 : 0.25})`;
+      ctx.font = `${isTarget ? '11' : '9'}px JetBrains Mono`;
+      ctx.textAlign = 'center';
+      ctx.fillText(node.name, node.px, node.py - (isTarget ? 14 : 10));
+    });
+
+    // Direction indicators at node
+    if (atNode && state === 'playing') {
+      const nodeIdx = getCurrentNodeIdx();
+      const node = nodes[nodeIdx];
+      const timerFrac = nodeChoiceTimer / NODE_CHOICE_WINDOW;
+
+      // Timer ring
+      ctx.strokeStyle = `rgba(168, 85, 247, ${0.5 * timerFrac})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(node.px, node.py, 28, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * timerFrac);
+      ctx.stroke();
+
+      // Direction arrows
+      directionOptions.forEach(opt => {
+        const neighbor = nodes[opt.nodeIdx];
+        const dist = 35;
+        const ax = node.px + opt.dx * dist;
+        const ay = node.py + opt.dy * dist;
+
+        // Arrow background
+        ctx.fillStyle = `rgba(${neighbor.color}, 0.15)`;
+        ctx.beginPath();
+        ctx.arc(ax, ay, 12, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Arrow
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(opt.angle);
+        ctx.fillStyle = `rgba(${neighbor.color}, 0.8)`;
+        ctx.beginPath();
+        ctx.moveTo(6, 0);
+        ctx.lineTo(-3, -4);
+        ctx.lineTo(-3, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    // Draw player trail
+    if (state === 'playing') {
+      for (let i = playerTrail.length - 1; i >= 0; i--) {
+        const t = playerTrail[i];
+        const alpha = (1 - t.age / 0.5) * 0.6;
+        const size = (1 - t.age / 0.5) * 4;
+        ctx.fillStyle = `rgba(${t.color}, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Player glow
+      const playerGlow = ctx.createRadialGradient(playerX, playerY, 0, playerX, playerY, 20);
+      playerGlow.addColorStop(0, `rgba(${nextNodeColor}, 0.4)`);
+      playerGlow.addColorStop(0.5, `rgba(${nextNodeColor}, 0.1)`);
+      playerGlow.addColorStop(1, `rgba(${nextNodeColor}, 0)`);
+      ctx.fillStyle = playerGlow;
+      ctx.beginPath();
+      ctx.arc(playerX, playerY, 20, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Player core
+      ctx.fillStyle = '#fff';
+      ctx.shadowColor = `rgba(${nextNodeColor}, 0.8)`;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(playerX, playerY, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Shield indicator
+      if (shieldActive) {
+        ctx.strokeStyle = `rgba(34, 197, 94, ${0.5 + Math.sin(time * 0.008) * 0.3})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(playerX, playerY, 12, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // Particles
+    particles.forEach(p => {
+      const alpha = p.life / p.maxLife;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  // ── Game loop ──
+  let animId = 0;
+  let running = false;
+
+  function gameLoop(timestamp: number) {
+    if (!running) return;
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05); // cap at 50ms
+    lastTime = timestamp;
+
+    update(dt);
+    draw(timestamp);
+
+    animId = requestAnimationFrame(gameLoop);
+  }
+
+  // ── Input ──
+  function handleKeyDown(e: KeyboardEvent) {
+    if (!overlay.classList.contains('active')) return;
+
+    if (e.key === 'Escape') {
+      closeGame();
+      return;
+    }
+
+    if (e.key === ' ' || e.key === 'Space') {
+      e.preventDefault();
+      if (state === 'menu' || state === 'gameover') {
+        startGame();
+      }
+      return;
+    }
+
+    if (state !== 'playing') return;
+
+    let dx = 0, dy = 0;
+    switch (e.key) {
+      case 'ArrowUp': case 'w': case 'W': dy = -1; break;
+      case 'ArrowDown': case 's': case 'S': dy = 1; break;
+      case 'ArrowLeft': case 'a': case 'A': dx = -1; break;
+      case 'ArrowRight': case 'd': case 'D': dx = 1; break;
+      default: return;
+    }
+    e.preventDefault();
+    pendingDir = { dx, dy };
+
+    if (atNode) {
+      tryChooseDirection();
+    }
+  }
+
+  // ── Open/Close ──
+  function openGame() {
+    overlay.classList.add('active');
+    resize();
+    running = true;
+    lastTime = performance.now();
+    state = 'menu';
+    startScreen.style.display = 'flex';
+    gameOverScreen.style.display = 'none';
+    animId = requestAnimationFrame(gameLoop);
+
+    // Draw the graph in menu state
+    spawnCollectibles();
+  }
+
+  function closeGame() {
+    overlay.classList.remove('active');
+    running = false;
+    cancelAnimationFrame(animId);
+    state = 'menu';
+  }
+
+  // ── Event listeners ──
+  document.addEventListener('keydown', handleKeyDown);
+  closeBtn.addEventListener('click', closeGame);
+  window.addEventListener('resize', () => {
+    if (overlay.classList.contains('active')) resize();
+  });
+
+  // Expose open function globally
+  (window as any).__openPacketRush = openGame;
+}
+
+// Initialize
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initPacketRush);
+} else {
+  initPacketRush();
+}
+</script>
