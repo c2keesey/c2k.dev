@@ -294,6 +294,9 @@ const edgeMidpoints = edges.map(edge => {
     </div>
   ))}
 
+  <!-- Game HUD (populated by engine) -->
+  <div class="game-hud-container" id="game-hud-container"></div>
+
   <!-- Focus overlay for full showcase view (state 3) -->
   <div class="dashboard-focus-overlay" id="dashboard-focus-overlay">
     <div class="dashboard-focus-backdrop" id="dashboard-focus-backdrop"></div>
@@ -304,6 +307,8 @@ const edgeMidpoints = edges.map(edge => {
 </div>
 
 <script>
+  import { createGameEngine, type GameEngine } from '../game/engine';
+
   function initDashboard() {
     const dashboard = document.querySelector('.dashboard') as HTMLElement;
     if (!dashboard) return;
@@ -333,6 +338,22 @@ const edgeMidpoints = edges.map(edge => {
     let focusedProjectId: string | null = null;
     let focusedShowcase: HTMLElement | null = null;
     let focusedShowcaseParent: HTMLElement | null = null;
+
+    // ── Game engine ──
+    const gameHudContainer = document.getElementById('game-hud-container')!;
+    const gameNodeInfos = Array.from(nodes).map(n => {
+      const x = parseFloat(n.style.left) || 0;
+      const y = parseFloat(n.style.top) || 0;
+      const colorStr = n.style.getPropertyValue('--node-color').trim();
+      const parts = colorStr.split(',').map(Number);
+      return {
+        id: n.dataset.project || '',
+        x, y, px: 0, py: 0,
+        r: parts[0] || 168, g: parts[1] || 85, b: parts[2] || 247,
+        el: n,
+      };
+    });
+    let gameEngine: GameEngine | null = null;
 
     function highlightNode(node: HTMLElement) {
       const projectId = node.dataset.project || '';
@@ -440,19 +461,20 @@ const edgeMidpoints = edges.map(edge => {
 
     nodes.forEach(node => {
       node.addEventListener('mouseenter', () => {
+        if (gameEngine) gameEngine.handleNodeHover(node.dataset.project || '');
         if (expandedNode || focusedProjectId) return;
         highlightNode(node);
       });
       node.addEventListener('mouseleave', () => {
+        if (gameEngine) gameEngine.handleNodeHover(null);
         if (expandedNode || focusedProjectId) return;
         clearHighlights();
       });
     });
 
-    // ── Click: three-state progression ──
-    // State 1 (compact) → click → State 2 (expanded inline)
-    // State 2 (expanded) → click → State 3 (focus overlay with full showcase)
-    // State 3 → click off / Escape → State 1
+    // ── Click: three-state progression (game-aware) ──
+    // Game engine gets first crack at clicks during active gameplay.
+    // During WAVE_CLEAR/AMBIENT, falls through to normal 3-state model.
 
     nodes.forEach(node => {
       node.addEventListener('click', (e) => {
@@ -460,6 +482,11 @@ const edgeMidpoints = edges.map(edge => {
         if (focusedProjectId) return; // State 3 active, ignore node clicks
 
         const projectId = node.dataset.project || '';
+
+        // Let game engine handle click if it wants to
+        if (gameEngine && gameEngine.handleNodeClick(projectId)) {
+          return; // game consumed the click
+        }
 
         if (expandedNode === node) {
           // State 2 → State 3
@@ -865,6 +892,12 @@ const edgeMidpoints = edges.map(edge => {
       function drawMesh() {
         mctx.lineWidth = 0.5;
 
+        // Blend mesh color toward red based on game health
+        const shift = gameEngine ? gameEngine.getMeshColorShift() : 0;
+        const mr = Math.round(168 + (239 - 168) * shift);
+        const mg = Math.round(85 + (68 - 85) * shift);
+        const mb = Math.round(247 + (68 - 247) * shift);
+
         for (let i = 0; i < meshTris.length; i++) {
           const heat = triHeat[i];
           if (heat < 0.003) continue; // skip invisible triangles
@@ -879,9 +912,9 @@ const edgeMidpoints = edges.map(edge => {
           mctx.lineTo(bx, by);
           mctx.lineTo(cx, cy);
           mctx.closePath();
-          mctx.fillStyle = `rgba(168,85,247,${(heat * 0.09).toFixed(4)})`;
+          mctx.fillStyle = `rgba(${mr},${mg},${mb},${(heat * 0.09).toFixed(4)})`;
           mctx.fill();
-          mctx.strokeStyle = `rgba(168,85,247,${(heat * 0.14).toFixed(4)})`;
+          mctx.strokeStyle = `rgba(${mr},${mg},${mb},${(heat * 0.14).toFixed(4)})`;
           mctx.stroke();
         }
       }
@@ -944,6 +977,21 @@ const edgeMidpoints = edges.map(edge => {
 
         mctx.clearRect(0, 0, mw, mh);
 
+        // Inject game heat sources into mesh
+        if (gameEngine) {
+          for (const hs of gameEngine.getHeatSources()) {
+            const radiusSq = hs.radius * hs.radius;
+            for (let i = 0; i < triHeat.length; i++) {
+              const dx = triHomeCX[i] - hs.x, dy = triHomeCY[i] - hs.y;
+              const dSq = dx * dx + dy * dy;
+              if (dSq > radiusSq) continue;
+              const prox = 1 - Math.sqrt(dSq) / hs.radius;
+              const target = prox * prox * hs.intensity;
+              if (target > triHeat[i]) triHeat[i] = target;
+            }
+          }
+        }
+
         computeDisplaced(now);
         updateMeshHeat(dt);
         drawStars(now);
@@ -951,10 +999,21 @@ const edgeMidpoints = edges.map(edge => {
         updateParticles(dt, now);
         drawParticles();
 
+        // Game layer — renders above flow particles, below DOM nodes
+        if (gameEngine) {
+          gameEngine.update(dt, now);
+          gameEngine.draw(mctx);
+        }
+
         requestAnimationFrame(render);
       }
 
       initMesh();
+
+      // ── Init game engine ──
+      gameEngine = createGameEngine(gameNodeInfos, gameHudContainer, dashboard);
+      gameEngine.resize(mw, mh);
+
       requestAnimationFrame(render);
 
       dashboard.addEventListener('mousemove', (e) => {
@@ -963,7 +1022,10 @@ const edgeMidpoints = edges.map(edge => {
         mouseY = e.clientY - rect.top;
       });
       dashboard.addEventListener('mouseleave', () => { mouseX = -1000; mouseY = -1000; });
-      window.addEventListener('resize', () => { initMesh(); });
+      window.addEventListener('resize', () => {
+        initMesh();
+        if (gameEngine) gameEngine.resize(mw, mh);
+      });
     }
 
     // ── Live sync counter ──
@@ -1746,6 +1808,317 @@ const edgeMidpoints = edges.map(edge => {
   }
   .resource-hud.offline .hud-value {
     color: rgba(255, 255, 255, 0.08);
+  }
+
+  /* ── Tower Defense Game Styles ── */
+
+  /* Tower state on nodes */
+  .dashboard-node.tower-active {
+    box-shadow: 0 0 12px 2px rgba(var(--node-color), 0.25), inset 0 0 6px rgba(var(--node-color), 0.05);
+    animation: tower-pulse calc(var(--pulse-rate) * 0.5) ease-in-out infinite alternate;
+  }
+  .dashboard-node.tower-level-2 {
+    box-shadow: 0 0 18px 3px rgba(var(--node-color), 0.35), inset 0 0 8px rgba(var(--node-color), 0.08);
+  }
+  .dashboard-node.tower-level-3 {
+    box-shadow: 0 0 24px 4px rgba(var(--node-color), 0.45), inset 0 0 10px rgba(var(--node-color), 0.1);
+  }
+  .dashboard-node.tower-targeting {
+    filter: brightness(1.6);
+    transition: filter 0.05s;
+  }
+  .dashboard-node.tower-selected {
+    outline: 1px solid rgba(var(--node-color), 0.5);
+    outline-offset: 4px;
+  }
+
+  @keyframes tower-pulse {
+    from { box-shadow: 0 0 12px 2px rgba(var(--node-color), 0.15); }
+    to { box-shadow: 0 0 18px 4px rgba(var(--node-color), 0.3); }
+  }
+
+  /* Level pips */
+  .dashboard-node.tower-active::after {
+    content: '●';
+    position: absolute;
+    bottom: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.35rem;
+    color: rgba(var(--node-color), 0.5);
+    letter-spacing: 3px;
+    pointer-events: none;
+  }
+  .dashboard-node.tower-level-2::after { content: '● ●'; }
+  .dashboard-node.tower-level-3::after { content: '● ● ●'; color: rgba(var(--node-color), 0.8); }
+
+  /* Screen shake */
+  @keyframes screen-shake {
+    0%, 100% { transform: translate(0, 0); }
+    10% { transform: translate(-3px, 1px); }
+    30% { transform: translate(2px, -2px); }
+    50% { transform: translate(-1px, 2px); }
+    70% { transform: translate(3px, -1px); }
+    90% { transform: translate(-2px, -1px); }
+  }
+  .dashboard.screen-shake {
+    animation: screen-shake 0.15s linear;
+  }
+
+  /* Game HUD container */
+  .game-hud-container {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 12;
+    pointer-events: none;
+  }
+
+  .game-hud-container :global(.game-hud) {
+    display: none;
+    pointer-events: none;
+  }
+  .game-hud-container :global(.game-hud.visible) {
+    display: block;
+  }
+
+  .game-hud-container :global(.game-hud-top) {
+    position: absolute;
+    top: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 1.5rem;
+    align-items: center;
+  }
+  .game-hud-container :global(.game-hud-wave) {
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    color: rgba(168, 85, 247, 0.5);
+    letter-spacing: 0.15em;
+  }
+  .game-hud-container :global(.game-hud-hostiles) {
+    font-family: var(--font-mono);
+    font-size: 0.4rem;
+    color: rgba(239, 68, 68, 0.4);
+    letter-spacing: 0.1em;
+  }
+
+  .game-hud-container :global(.game-hud-bottom) {
+    position: absolute;
+    bottom: 1rem;
+    left: 2rem;
+    right: 2rem;
+    display: flex;
+    justify-content: center;
+    gap: 2.5rem;
+    align-items: center;
+  }
+  .game-hud-container :global(.game-hud-item) {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .game-hud-container :global(.game-hud-label) {
+    font-family: var(--font-mono);
+    font-size: 0.4rem;
+    color: rgba(255, 255, 255, 0.2);
+    letter-spacing: 0.1em;
+  }
+  .game-hud-container :global(.game-hud-bar) {
+    width: 80px;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .game-hud-container :global(.game-hud-bar-fill) {
+    height: 100%;
+    width: 100%;
+    background: rgba(34, 197, 94, 0.7);
+    transition: width 0.3s ease, background 0.3s ease;
+    border-radius: 2px;
+  }
+  .game-hud-container :global(.game-hud-value) {
+    font-family: var(--font-mono);
+    font-size: 0.45rem;
+    color: rgba(255, 255, 255, 0.35);
+    letter-spacing: 0.05em;
+    min-width: 30px;
+  }
+  .game-hud-container :global(.game-hud-energy) {
+    color: rgba(168, 85, 247, 0.5);
+  }
+  .game-hud-container :global(.game-hud-score) {
+    color: rgba(249, 115, 22, 0.5);
+  }
+
+  /* Tower tooltip */
+  .dashboard :global(.tower-tooltip) {
+    position: absolute;
+    z-index: 14;
+    padding: 8px 12px;
+    background: rgba(20, 20, 22, 0.85);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 6px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    min-width: 140px;
+  }
+  .dashboard :global(.tower-tooltip.visible) {
+    opacity: 1;
+  }
+  .dashboard :global(.tt-name) {
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    color: rgba(255, 255, 255, 0.6);
+    letter-spacing: 0.08em;
+    margin-bottom: 2px;
+  }
+  .dashboard :global(.tt-type) {
+    font-family: var(--font-mono);
+    font-size: 0.38rem;
+    color: rgba(168, 85, 247, 0.5);
+    letter-spacing: 0.1em;
+    margin-bottom: 4px;
+  }
+  .dashboard :global(.tt-level) {
+    font-family: var(--font-mono);
+    font-size: 0.35rem;
+    color: rgba(255, 255, 255, 0.3);
+    letter-spacing: 0.08em;
+  }
+  .dashboard :global(.tt-stats) {
+    font-family: var(--font-mono);
+    font-size: 0.35rem;
+    color: rgba(255, 255, 255, 0.25);
+    letter-spacing: 0.05em;
+    margin-top: 3px;
+  }
+  .dashboard :global(.tt-cost) {
+    font-family: var(--font-mono);
+    font-size: 0.38rem;
+    letter-spacing: 0.08em;
+    margin-top: 4px;
+  }
+
+  /* Wave announce */
+  .dashboard :global(.wave-announce) {
+    position: absolute;
+    top: 45%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 15;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  .dashboard :global(.wave-announce.visible) {
+    opacity: 1;
+  }
+  .dashboard :global(.wave-announce-text) {
+    font-family: var(--font-mono);
+    font-size: 1.2rem;
+    color: rgba(168, 85, 247, 0.4);
+    letter-spacing: 0.3em;
+    text-shadow: 0 0 30px rgba(168, 85, 247, 0.15);
+  }
+
+  /* Defend prompt */
+  .dashboard :global(.defend-prompt) {
+    position: absolute;
+    bottom: 3.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 13;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+  .dashboard :global(.defend-prompt.visible) {
+    opacity: 1;
+  }
+  .dashboard :global(.defend-prompt-text) {
+    font-family: var(--font-mono);
+    font-size: 0.42rem;
+    color: rgba(168, 85, 247, 0.35);
+    letter-spacing: 0.15em;
+    animation: prompt-blink 2s ease-in-out infinite;
+  }
+  .dashboard :global(.defend-prompt.compact .defend-prompt-text)::before {
+    content: '[ ';
+  }
+  .dashboard :global(.defend-prompt.compact .defend-prompt-text)::after {
+    content: ' ]';
+  }
+  @keyframes prompt-blink {
+    0%, 100% { opacity: 0.35; }
+    50% { opacity: 0.7; }
+  }
+
+  /* Game over card */
+  .dashboard :global(.game-over-card) {
+    position: absolute;
+    bottom: 2rem;
+    left: 2rem;
+    z-index: 15;
+    padding: 16px 20px;
+    background: rgba(20, 20, 22, 0.9);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(239, 68, 68, 0.15);
+    border-radius: 8px;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    pointer-events: none;
+  }
+  .dashboard :global(.game-over-card.visible) {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+  .dashboard :global(.go-title) {
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    color: rgba(239, 68, 68, 0.7);
+    letter-spacing: 0.15em;
+    margin-bottom: 10px;
+  }
+  .dashboard :global(.go-row) {
+    display: flex;
+    justify-content: space-between;
+    gap: 2rem;
+    margin-bottom: 3px;
+  }
+  .dashboard :global(.go-label) {
+    font-family: var(--font-mono);
+    font-size: 0.38rem;
+    color: rgba(255, 255, 255, 0.2);
+    letter-spacing: 0.1em;
+  }
+  .dashboard :global(.go-value) {
+    font-family: var(--font-mono);
+    font-size: 0.42rem;
+    color: rgba(255, 255, 255, 0.5);
+    letter-spacing: 0.05em;
+  }
+  .dashboard :global(.go-new-high) {
+    font-family: var(--font-mono);
+    font-size: 0.35rem;
+    color: rgba(249, 115, 22, 0.6);
+    letter-spacing: 0.1em;
+    margin-top: 6px;
+    display: none;
+  }
+  .dashboard :global(.go-hint) {
+    font-family: var(--font-mono);
+    font-size: 0.32rem;
+    color: rgba(255, 255, 255, 0.15);
+    letter-spacing: 0.1em;
+    margin-top: 10px;
   }
 
 </style>
