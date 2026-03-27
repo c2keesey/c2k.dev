@@ -1,0 +1,1243 @@
+---
+// System Crisis — Whack-a-mole meets pandemic on the project network graph
+// Self-contained game component with canvas rendering
+---
+
+<div class="game-crisis-wrapper" id="game-crisis-wrapper">
+  <!-- Game Canvas -->
+  <canvas class="game-canvas" id="game-canvas"></canvas>
+
+  <!-- HUD Overlay -->
+  <div class="game-hud" id="game-hud">
+    <div class="game-hud-left">
+      <div class="game-hud-row">
+        <span class="game-hud-label">SYSTEM HEALTH</span>
+        <div class="game-health-bar">
+          <div class="game-health-fill" id="game-health-fill"></div>
+        </div>
+        <span class="game-health-value" id="game-health-value">100%</span>
+      </div>
+      <div class="game-hud-row">
+        <span class="game-hud-label">STATUS</span>
+        <span class="game-hud-status" id="game-hud-status">10/10 NOMINAL</span>
+      </div>
+    </div>
+    <div class="game-hud-right">
+      <div class="game-hud-row">
+        <span class="game-hud-label">SCORE</span>
+        <span class="game-hud-score" id="game-hud-score">0</span>
+      </div>
+      <div class="game-hud-row">
+        <span class="game-hud-label">TIME</span>
+        <span class="game-hud-time" id="game-hud-time">0:00</span>
+      </div>
+      <div class="game-hud-row">
+        <span class="game-hud-label">REPAIRED</span>
+        <span class="game-hud-repaired" id="game-hud-repaired">0</span>
+      </div>
+    </div>
+    <div class="game-hud-center">
+      <div class="game-hud-row game-hud-resources">
+        <span class="game-hud-label">CPU</span>
+        <div class="game-resource-bar"><div class="game-resource-fill" id="game-cpu-fill" style="--bar-color: 168, 85, 247;"></div></div>
+        <span class="game-hud-label" style="margin-left:12px;">MEM</span>
+        <div class="game-resource-bar"><div class="game-resource-fill" id="game-mem-fill" style="--bar-color: 139, 92, 246;"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Power-up indicators -->
+  <div class="game-powerup-legend" id="game-powerup-legend">
+    <span class="powerup-item powerup-patch">&#9632; PATCH</span>
+    <span class="powerup-item powerup-firewall">&#9632; FIREWALL</span>
+    <span class="powerup-item powerup-reboot">&#9632; REBOOT</span>
+  </div>
+
+  <!-- Start Screen -->
+  <div class="game-start-screen" id="game-start-screen">
+    <div class="game-start-content">
+      <div class="game-start-title">SYSTEM CRISIS</div>
+      <div class="game-start-subtitle">Nodes are going critical. Click to repair before failures cascade.</div>
+      <div class="game-start-instructions">
+        <div class="game-instruction"><span class="gi-key">CLICK</span> advisory node = instant repair (+10)</div>
+        <div class="game-instruction"><span class="gi-key">HOLD</span> critical node for 0.5s = repair (+25)</div>
+        <div class="game-instruction"><span class="gi-key">MISS</span> a critical node = cascade to neighbors</div>
+      </div>
+      <button class="game-start-btn" id="game-start-btn">INITIALIZE</button>
+    </div>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div class="game-over-screen" id="game-over-screen">
+    <div class="game-over-content">
+      <div class="game-over-title">SYSTEM FAILURE</div>
+      <div class="game-over-stats" id="game-over-stats"></div>
+      <button class="game-restart-btn" id="game-restart-btn">REBOOT SYSTEMS</button>
+      <button class="game-exit-btn" id="game-exit-btn">EXIT</button>
+    </div>
+  </div>
+
+  <!-- Exit button -->
+  <button class="game-exit-corner" id="game-exit-corner" title="Exit game">ESC</button>
+</div>
+
+<script>
+function initGameCrisis() {
+  const wrapper = document.getElementById('game-crisis-wrapper');
+  const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
+  if (!wrapper || !canvas) return;
+
+  const ctx = canvas.getContext('2d')!;
+  const dpr = window.devicePixelRatio || 1;
+
+  // ── Node & Edge Data ──
+  interface GameNode {
+    id: string; name: string; color: string;
+    x: number; y: number; // percentage positions
+    px: number; py: number; // pixel positions (computed on resize)
+    state: 'online' | 'advisory' | 'critical' | 'offline';
+    stateTimer: number; // time in current infected state
+    advisoryDuration: number; // how long before going critical
+    criticalDuration: number; // how long before going offline
+    pulsePhase: number;
+    repairProgress: number; // for hold-to-repair on critical
+    powerup: null | 'patch' | 'firewall' | 'reboot';
+    powerupTimer: number;
+    firewallTimer: number;
+    particleBurst: { x: number; y: number; vx: number; vy: number; life: number; r: number; g: number; b: number }[];
+    shakeOffset: number;
+    shakePhase: number;
+  }
+
+  interface GameEdge { from: number; to: number; }
+
+  const nodeData = [
+    { id: 'maia', name: 'MAIA', color: '6, 182, 212', x: 14, y: 16 },
+    { id: 'c2k', name: 'c2k.page', color: '168, 85, 247', x: 36, y: 42 },
+    { id: 'dotfiles', name: 'Dotfiles', color: '168, 85, 247', x: 48, y: 14 },
+    { id: 'spotify', name: 'Spotify Macro', color: '34, 197, 94', x: 10, y: 72 },
+    { id: 'secretgate', name: 'Secret Gate', color: '239, 68, 68', x: 76, y: 20 },
+    { id: 'flux', name: 'Flux Gauntlet', color: '249, 115, 22', x: 28, y: 82 },
+    { id: 'corne', name: 'Corne', color: '6, 182, 212', x: 56, y: 54 },
+    { id: 'lightning', name: 'Lightning Cloud', color: '200, 210, 255', x: 68, y: 78 },
+    { id: 'techdigest', name: 'Tech Digest', color: '139, 92, 246', x: 90, y: 36 },
+    { id: 'propeller', name: 'Propeller Scrape', color: '249, 115, 22', x: 88, y: 50 },
+  ];
+
+  const edgeData = [
+    { from: 'maia', to: 'dotfiles' }, { from: 'maia', to: 'c2k' },
+    { from: 'c2k', to: 'dotfiles' }, { from: 'c2k', to: 'corne' },
+    { from: 'dotfiles', to: 'corne' }, { from: 'dotfiles', to: 'secretgate' },
+    { from: 'dotfiles', to: 'propeller' }, { from: 'corne', to: 'flux' },
+    { from: 'corne', to: 'lightning' }, { from: 'flux', to: 'lightning' },
+    { from: 'corne', to: 'spotify' }, { from: 'spotify', to: 'propeller' },
+    { from: 'secretgate', to: 'propeller' }, { from: 'techdigest', to: 'secretgate' },
+    { from: 'techdigest', to: 'dotfiles' },
+  ];
+
+  const idToIndex: Record<string, number> = {};
+  nodeData.forEach((n, i) => { idToIndex[n.id] = i; });
+
+  const edges: GameEdge[] = edgeData.map(e => ({
+    from: idToIndex[e.from], to: idToIndex[e.to]
+  }));
+
+  // Adjacency
+  const adjacency: number[][] = nodeData.map(() => []);
+  edges.forEach(e => {
+    adjacency[e.from].push(e.to);
+    adjacency[e.to].push(e.from);
+  });
+
+  // ── Game State ──
+  let nodes: GameNode[] = [];
+  let gameRunning = false;
+  let gameTime = 0;
+  let score = 0;
+  let repaired = 0;
+  let health = 100;
+  let difficulty = 1;
+  let infectionInterval = 4.0;
+  let nextInfectionTimer = 2.0;
+  let nextPowerupTimer = 8.0;
+  let mouseX = -1000, mouseY = -1000;
+  let mouseDown = false;
+  let holdingNode: number | null = null;
+  let holdTime = 0;
+  let screenShake = 0;
+  let animFrame = 0;
+  let lastTime = 0;
+  let cw = 0, ch = 0;
+
+  // Score popup particles
+  interface ScorePopup { x: number; y: number; text: string; life: number; color: string; }
+  let scorePopups: ScorePopup[] = [];
+
+  // ── DOM References ──
+  const startScreen = document.getElementById('game-start-screen')!;
+  const overScreen = document.getElementById('game-over-screen')!;
+  const startBtn = document.getElementById('game-start-btn')!;
+  const restartBtn = document.getElementById('game-restart-btn')!;
+  const exitBtn = document.getElementById('game-exit-btn')!;
+  const exitCorner = document.getElementById('game-exit-corner')!;
+  const healthFill = document.getElementById('game-health-fill')!;
+  const healthValue = document.getElementById('game-health-value')!;
+  const hudStatus = document.getElementById('game-hud-status')!;
+  const hudScore = document.getElementById('game-hud-score')!;
+  const hudTime = document.getElementById('game-hud-time')!;
+  const hudRepaired = document.getElementById('game-hud-repaired')!;
+  const cpuFill = document.getElementById('game-cpu-fill')!;
+  const memFill = document.getElementById('game-mem-fill')!;
+  const overStats = document.getElementById('game-over-stats')!;
+  const hud = document.getElementById('game-hud')!;
+  const powerupLegend = document.getElementById('game-powerup-legend')!;
+
+  function resize() {
+    const rect = wrapper!.getBoundingClientRect();
+    cw = rect.width; ch = rect.height;
+    canvas.width = cw * dpr; canvas.height = ch * dpr;
+    canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Recompute pixel positions
+    nodes.forEach(n => {
+      n.px = (n.x / 100) * cw;
+      n.py = (n.y / 100) * ch;
+    });
+  }
+
+  function createNodes(): GameNode[] {
+    return nodeData.map(d => ({
+      id: d.id, name: d.name, color: d.color,
+      x: d.x, y: d.y,
+      px: (d.x / 100) * cw, py: (d.y / 100) * ch,
+      state: 'online' as const,
+      stateTimer: 0,
+      advisoryDuration: 3.0,
+      criticalDuration: 3.0,
+      pulsePhase: Math.random() * Math.PI * 2,
+      repairProgress: 0,
+      powerup: null,
+      powerupTimer: 0,
+      firewallTimer: 0,
+      particleBurst: [],
+      shakeOffset: 0,
+      shakePhase: Math.random() * Math.PI * 2,
+    }));
+  }
+
+  function resetGame() {
+    nodes = createNodes();
+    gameTime = 0;
+    score = 0;
+    repaired = 0;
+    health = 100;
+    difficulty = 1;
+    infectionInterval = 4.0;
+    nextInfectionTimer = 2.5;
+    nextPowerupTimer = 10.0;
+    holdingNode = null;
+    holdTime = 0;
+    screenShake = 0;
+    scorePopups = [];
+  }
+
+  // ── Color helpers ──
+  function parseRGB(c: string): [number, number, number] {
+    const parts = c.split(',').map(s => parseInt(s.trim()));
+    return [parts[0], parts[1], parts[2]];
+  }
+
+  function stateColor(state: string): string {
+    switch (state) {
+      case 'online': return 'rgba(34, 197, 94, 1)';
+      case 'advisory': return 'rgba(250, 204, 21, 1)';
+      case 'critical': return 'rgba(239, 68, 68, 1)';
+      case 'offline': return 'rgba(60, 60, 70, 1)';
+      default: return 'rgba(100,100,100,1)';
+    }
+  }
+
+  function stateGlow(state: string): string {
+    switch (state) {
+      case 'online': return 'rgba(34, 197, 94, 0.3)';
+      case 'advisory': return 'rgba(250, 204, 21, 0.4)';
+      case 'critical': return 'rgba(239, 68, 68, 0.5)';
+      case 'offline': return 'rgba(30, 30, 35, 0.2)';
+      default: return 'rgba(100,100,100,0.2)';
+    }
+  }
+
+  // ── Hit detection ──
+  function nodeAt(mx: number, my: number): number | null {
+    // Node cards are roughly 130x55 centered on (px, py)
+    const hw = 72, hh = 32;
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const n = nodes[i];
+      if (mx >= n.px - hw && mx <= n.px + hw && my >= n.py - hh && my <= n.py + hh) {
+        return i;
+      }
+    }
+    return null;
+  }
+
+  // ── Infection logic ──
+  function infectRandom() {
+    const candidates = nodes.filter(n => n.state === 'online' && n.firewallTimer <= 0);
+    if (candidates.length === 0) return;
+    const pick = candidates[Math.floor(Math.random() * candidates.length)];
+    pick.state = 'advisory';
+    pick.stateTimer = 0;
+    pick.advisoryDuration = Math.max(1.5, 3.0 - difficulty * 0.15);
+    pick.criticalDuration = Math.max(1.8, 3.0 - difficulty * 0.12);
+  }
+
+  function cascadeFrom(idx: number) {
+    adjacency[idx].forEach(ni => {
+      const neighbor = nodes[ni];
+      if (neighbor.state === 'online' && neighbor.firewallTimer <= 0) {
+        neighbor.state = 'advisory';
+        neighbor.stateTimer = 0;
+        neighbor.advisoryDuration = Math.max(1.5, 3.0 - difficulty * 0.15);
+        neighbor.criticalDuration = Math.max(1.8, 3.0 - difficulty * 0.12);
+      }
+    });
+    screenShake = 0.4;
+  }
+
+  function repairNode(idx: number, fromPowerup = false) {
+    const n = nodes[idx];
+    const wasState = n.state;
+    n.state = 'online';
+    n.stateTimer = 0;
+    n.repairProgress = 0;
+
+    if (!fromPowerup) {
+      if (wasState === 'advisory') {
+        score += 10;
+        scorePopups.push({ x: n.px, y: n.py - 30, text: '+10', life: 1.0, color: 'rgba(34, 197, 94, 1)' });
+      } else if (wasState === 'critical') {
+        score += 25;
+        scorePopups.push({ x: n.px, y: n.py - 30, text: '+25', life: 1.0, color: 'rgba(250, 204, 21, 1)' });
+      }
+      repaired++;
+    }
+
+    // Particle burst
+    const [r, g, b] = parseRGB(n.color);
+    for (let i = 0; i < 12; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 40 + Math.random() * 80;
+      n.particleBurst.push({
+        x: n.px, y: n.py,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 1.0,
+        r, g, b
+      });
+    }
+  }
+
+  // ── Power-up logic ──
+  function spawnPowerup() {
+    const types: ('patch' | 'firewall' | 'reboot')[] = ['patch', 'firewall', 'reboot'];
+    // Only spawn reboot if there are offline nodes
+    const hasOffline = nodes.some(n => n.state === 'offline');
+    const available = hasOffline ? types : types.filter(t => t !== 'reboot');
+    const type = available[Math.floor(Math.random() * available.length)];
+
+    // Place on a node that doesn't already have a powerup
+    const candidates = nodes.filter(n => !n.powerup && n.state !== 'offline');
+    if (candidates.length === 0) return;
+    const pick = candidates[Math.floor(Math.random() * candidates.length)];
+    pick.powerup = type;
+    pick.powerupTimer = 8.0; // disappears after 8s
+  }
+
+  function activatePowerup(idx: number) {
+    const n = nodes[idx];
+    if (!n.powerup) return;
+
+    const type = n.powerup;
+    n.powerup = null;
+    n.powerupTimer = 0;
+
+    switch (type) {
+      case 'patch':
+        // Repair all advisory nodes
+        nodes.forEach((nd, i) => {
+          if (nd.state === 'advisory') {
+            repairNode(i, true);
+          }
+        });
+        score += 50;
+        scorePopups.push({ x: n.px, y: n.py - 30, text: 'PATCH +50', life: 1.5, color: 'rgba(56, 189, 248, 1)' });
+        break;
+      case 'firewall':
+        n.firewallTimer = 10.0;
+        scorePopups.push({ x: n.px, y: n.py - 30, text: 'FIREWALL', life: 1.5, color: 'rgba(249, 115, 22, 1)' });
+        break;
+      case 'reboot': {
+        const offlineNodes = nodes.filter(nd => nd.state === 'offline');
+        if (offlineNodes.length > 0) {
+          const pick = offlineNodes[Math.floor(Math.random() * offlineNodes.length)];
+          const oi = nodes.indexOf(pick);
+          pick.state = 'online';
+          pick.stateTimer = 0;
+          score += 30;
+          scorePopups.push({ x: pick.px, y: pick.py - 30, text: 'REBOOT +30', life: 1.5, color: 'rgba(34, 197, 94, 1)' });
+          // Burst on rebooted node
+          const [r, g, b] = parseRGB(pick.color);
+          for (let i = 0; i < 16; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 50 + Math.random() * 90;
+            pick.particleBurst.push({
+              x: pick.px, y: pick.py,
+              vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+              life: 1.0, r, g, b
+            });
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  // ── Input ──
+  canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    mouseX = e.clientX - rect.left;
+    mouseY = e.clientY - rect.top;
+  });
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (!gameRunning) return;
+    mouseDown = true;
+    const rect = canvas.getBoundingClientRect();
+    mouseX = e.clientX - rect.left;
+    mouseY = e.clientY - rect.top;
+
+    const idx = nodeAt(mouseX, mouseY);
+    if (idx !== null) {
+      const n = nodes[idx];
+      // Check powerup first
+      if (n.powerup) {
+        activatePowerup(idx);
+        return;
+      }
+      if (n.state === 'advisory') {
+        repairNode(idx);
+      } else if (n.state === 'critical') {
+        holdingNode = idx;
+        holdTime = 0;
+      }
+    }
+  });
+
+  canvas.addEventListener('mouseup', () => {
+    mouseDown = false;
+    holdingNode = null;
+    holdTime = 0;
+    // Reset repair progress on all critical nodes
+    nodes.forEach(n => { if (n.state === 'critical') n.repairProgress = 0; });
+  });
+
+  canvas.addEventListener('mouseleave', () => {
+    mouseX = -1000; mouseY = -1000;
+  });
+
+  // ── Update ──
+  function update(dt: number) {
+    if (!gameRunning) return;
+
+    gameTime += dt;
+    difficulty = 1 + gameTime / 20; // ramps every 20s
+
+    // Infection spawning
+    nextInfectionTimer -= dt;
+    if (nextInfectionTimer <= 0) {
+      infectRandom();
+      // More infections at higher difficulty
+      const extra = Math.floor(difficulty / 3);
+      for (let i = 0; i < extra; i++) {
+        if (Math.random() < 0.5) infectRandom();
+      }
+      infectionInterval = Math.max(1.0, 4.0 - difficulty * 0.3);
+      nextInfectionTimer = infectionInterval * (0.7 + Math.random() * 0.6);
+    }
+
+    // Powerup spawning
+    nextPowerupTimer -= dt;
+    if (nextPowerupTimer <= 0) {
+      spawnPowerup();
+      nextPowerupTimer = 12 + Math.random() * 8 - difficulty * 0.5;
+      if (nextPowerupTimer < 6) nextPowerupTimer = 6;
+    }
+
+    // Update node states
+    let offlineCount = 0;
+    let criticalCount = 0;
+    let advisoryCount = 0;
+
+    nodes.forEach((n, i) => {
+      // Firewall countdown
+      if (n.firewallTimer > 0) n.firewallTimer -= dt;
+
+      // Powerup countdown
+      if (n.powerup && n.powerupTimer > 0) {
+        n.powerupTimer -= dt;
+        if (n.powerupTimer <= 0) {
+          n.powerup = null;
+          n.powerupTimer = 0;
+        }
+      }
+
+      if (n.state === 'advisory') {
+        n.stateTimer += dt;
+        advisoryCount++;
+        if (n.stateTimer >= n.advisoryDuration) {
+          n.state = 'critical';
+          n.stateTimer = 0;
+        }
+      } else if (n.state === 'critical') {
+        n.stateTimer += dt;
+        criticalCount++;
+        if (n.stateTimer >= n.criticalDuration) {
+          n.state = 'offline';
+          n.stateTimer = 0;
+          cascadeFrom(i);
+        }
+      } else if (n.state === 'offline') {
+        offlineCount++;
+      }
+
+      // Pulse phase
+      n.pulsePhase += dt * (n.state === 'critical' ? 8 : n.state === 'advisory' ? 4 : 1.5);
+
+      // Shake for critical
+      if (n.state === 'critical') {
+        n.shakePhase += dt * 30;
+        n.shakeOffset = Math.sin(n.shakePhase) * 2.5;
+      } else {
+        n.shakeOffset *= 0.9;
+      }
+
+      // Update particle bursts
+      let bi = 0;
+      while (bi < n.particleBurst.length) {
+        const p = n.particleBurst[bi];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.94;
+        p.vy *= 0.94;
+        p.life -= dt * 1.8;
+        if (p.life <= 0) {
+          n.particleBurst[bi] = n.particleBurst[n.particleBurst.length - 1];
+          n.particleBurst.pop();
+        } else {
+          bi++;
+        }
+      }
+    });
+
+    // Hold-to-repair critical nodes
+    if (mouseDown && holdingNode !== null) {
+      const n = nodes[holdingNode];
+      if (n.state === 'critical') {
+        // Verify mouse is still over the node
+        const hw = 72, hh = 32;
+        if (mouseX >= n.px - hw && mouseX <= n.px + hw && mouseY >= n.py - hh && mouseY <= n.py + hh) {
+          holdTime += dt;
+          n.repairProgress = Math.min(1, holdTime / 0.5);
+          if (holdTime >= 0.5) {
+            repairNode(holdingNode);
+            holdingNode = null;
+            holdTime = 0;
+          }
+        } else {
+          holdingNode = null;
+          holdTime = 0;
+          n.repairProgress = 0;
+        }
+      } else {
+        holdingNode = null;
+        holdTime = 0;
+      }
+    }
+
+    // Health drain
+    const drainRate = offlineCount * 5 + criticalCount * 1.5;
+    health -= drainRate * dt;
+    if (health <= 0) {
+      health = 0;
+      gameOver();
+    }
+
+    // Screen shake decay
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 2);
+
+    // Update score popups
+    let si = 0;
+    while (si < scorePopups.length) {
+      scorePopups[si].life -= dt;
+      scorePopups[si].y -= 30 * dt;
+      if (scorePopups[si].life <= 0) {
+        scorePopups.splice(si, 1);
+      } else {
+        si++;
+      }
+    }
+
+    // Update HUD
+    const nominalCount = nodes.filter(n => n.state === 'online').length;
+    healthFill.style.width = health + '%';
+    healthFill.style.background = health > 50 ? 'rgba(34, 197, 94, 0.8)' : health > 25 ? 'rgba(250, 204, 21, 0.8)' : 'rgba(239, 68, 68, 0.8)';
+    healthValue.textContent = Math.ceil(health) + '%';
+    hudStatus.textContent = `${nominalCount}/${nodes.length} NOMINAL`;
+    hudScore.textContent = String(score);
+    const mins = Math.floor(gameTime / 60);
+    const secs = Math.floor(gameTime % 60);
+    hudTime.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+    hudRepaired.textContent = String(repaired);
+
+    // Resource bars react to game state
+    const cpuPct = Math.min(100, 15 + criticalCount * 18 + offlineCount * 10 + advisoryCount * 5);
+    const memPct = Math.min(100, 20 + offlineCount * 15 + criticalCount * 8);
+    cpuFill.style.width = cpuPct + '%';
+    memFill.style.width = memPct + '%';
+  }
+
+  // ── Render ──
+  function render(time: number) {
+    ctx.clearRect(0, 0, cw, ch);
+
+    // Background
+    ctx.fillStyle = '#0a0a0b';
+    ctx.fillRect(0, 0, cw, ch);
+
+    // Subtle dot grid
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.02)';
+    const gridSize = 30;
+    for (let x = gridSize; x < cw; x += gridSize) {
+      for (let y = gridSize; y < ch; y += gridSize) {
+        ctx.fillRect(x - 0.5, y - 0.5, 1, 1);
+      }
+    }
+
+    // Apply screen shake
+    if (screenShake > 0) {
+      const sx = (Math.random() - 0.5) * screenShake * 12;
+      const sy = (Math.random() - 0.5) * screenShake * 12;
+      ctx.save();
+      ctx.translate(sx, sy);
+    }
+
+    // Red vignette based on health
+    if (health < 80) {
+      const vignetteIntensity = (80 - health) / 80;
+      const grad = ctx.createRadialGradient(cw / 2, ch / 2, cw * 0.2, cw / 2, ch / 2, cw * 0.7);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, `rgba(180, 20, 20, ${vignetteIntensity * 0.35})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+
+    // Draw edges
+    edges.forEach(e => {
+      const a = nodes[e.from];
+      const b = nodes[e.to];
+      const aInfected = a.state === 'advisory' || a.state === 'critical' || a.state === 'offline';
+      const bInfected = b.state === 'advisory' || b.state === 'critical' || b.state === 'offline';
+
+      ctx.beginPath();
+      ctx.moveTo(a.px + a.shakeOffset, a.py);
+      ctx.lineTo(b.px + b.shakeOffset, b.py);
+
+      if (aInfected || bInfected) {
+        const worstState = [a.state, b.state].includes('critical') ? 'critical'
+          : [a.state, b.state].includes('advisory') ? 'advisory' : 'offline';
+        ctx.strokeStyle = worstState === 'critical' ? 'rgba(239, 68, 68, 0.4)'
+          : worstState === 'advisory' ? 'rgba(250, 204, 21, 0.25)'
+          : 'rgba(60, 60, 70, 0.15)';
+        ctx.lineWidth = worstState === 'critical' ? 2.5 : 1.5;
+      } else {
+        ctx.strokeStyle = 'rgba(168, 85, 247, 0.12)';
+        ctx.lineWidth = 1;
+      }
+
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+
+    // Draw nodes
+    nodes.forEach((n, i) => {
+      const nx = n.px + n.shakeOffset;
+      const ny = n.py;
+
+      // Node card background
+      const cardW = 140, cardH = 56;
+      const cardX = nx - cardW / 2, cardY = ny - cardH / 2;
+
+      // Glow for infected/online states
+      const pulseAlpha = 0.15 + Math.sin(n.pulsePhase) * 0.1;
+      const glowRadius = n.state === 'critical' ? 50 : n.state === 'advisory' ? 35 : 20;
+      const glow = ctx.createRadialGradient(nx, ny, 0, nx, ny, glowRadius);
+
+      if (n.state === 'critical') {
+        glow.addColorStop(0, `rgba(239, 68, 68, ${pulseAlpha + 0.15})`);
+        glow.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      } else if (n.state === 'advisory') {
+        glow.addColorStop(0, `rgba(250, 204, 21, ${pulseAlpha})`);
+        glow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      } else if (n.state === 'online') {
+        const [r, g, b] = parseRGB(n.color);
+        glow.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${pulseAlpha * 0.5})`);
+        glow.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+      }
+      if (n.state !== 'offline') {
+        ctx.fillStyle = glow;
+        ctx.fillRect(cardX - glowRadius, cardY - glowRadius, cardW + glowRadius * 2, cardH + glowRadius * 2);
+      }
+
+      // Firewall shield ring
+      if (n.firewallTimer > 0) {
+        ctx.beginPath();
+        ctx.arc(nx, ny, 42, 0, Math.PI * 2);
+        const shieldAlpha = Math.min(1, n.firewallTimer / 2);
+        ctx.strokeStyle = `rgba(249, 115, 22, ${shieldAlpha * 0.6})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Card body
+      const bgAlpha = n.state === 'offline' ? 0.3 : 0.65;
+      ctx.fillStyle = `rgba(18, 18, 22, ${bgAlpha})`;
+      roundRect(ctx, cardX, cardY, cardW, cardH, 6);
+      ctx.fill();
+
+      // Card border
+      const borderColor = n.state === 'critical' ? 'rgba(239, 68, 68, 0.6)'
+        : n.state === 'advisory' ? 'rgba(250, 204, 21, 0.5)'
+        : n.state === 'offline' ? 'rgba(60, 60, 70, 0.3)'
+        : `rgba(${n.color}, 0.2)`;
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = n.state === 'critical' ? 2 : 1;
+      roundRect(ctx, cardX, cardY, cardW, cardH, 6);
+      ctx.stroke();
+
+      // Repair progress bar for critical nodes
+      if (n.state === 'critical' && n.repairProgress > 0) {
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.6)';
+        roundRect(ctx, cardX + 2, cardY + cardH - 5, (cardW - 4) * n.repairProgress, 3, 1.5);
+        ctx.fill();
+      }
+
+      // Status dot
+      const dotX = cardX + 12, dotY = ny - 4;
+      ctx.beginPath();
+      ctx.arc(dotX, dotY, 4, 0, Math.PI * 2);
+      ctx.fillStyle = stateColor(n.state);
+      ctx.fill();
+
+      // Node name
+      ctx.font = '600 11px "JetBrains Mono", monospace';
+      ctx.fillStyle = n.state === 'offline' ? 'rgba(100, 100, 110, 0.6)' : 'rgba(240, 240, 245, 0.9)';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(n.name, dotX + 10, dotY);
+
+      // Status label below name
+      ctx.font = '500 9px "JetBrains Mono", monospace';
+      const statusLabel = n.state === 'online' ? 'ONLINE'
+        : n.state === 'advisory' ? 'ADVISORY'
+        : n.state === 'critical' ? 'CRITICAL'
+        : 'OFFLINE';
+      ctx.fillStyle = stateColor(n.state);
+      ctx.fillText(statusLabel, cardX + 12, ny + 10);
+
+      // Powerup icon
+      if (n.powerup) {
+        const puColor = n.powerup === 'patch' ? 'rgba(56, 189, 248, 0.9)'
+          : n.powerup === 'firewall' ? 'rgba(249, 115, 22, 0.9)'
+          : 'rgba(34, 197, 94, 0.9)';
+        const puLabel = n.powerup === 'patch' ? 'P' : n.powerup === 'firewall' ? 'F' : 'R';
+
+        // Pulsing background
+        const puPulse = 0.6 + Math.sin(time * 0.004) * 0.3;
+        ctx.beginPath();
+        ctx.arc(cardX + cardW - 16, cardY + 14, 10, 0, Math.PI * 2);
+        ctx.fillStyle = n.powerup === 'patch' ? `rgba(56, 189, 248, ${puPulse * 0.3})`
+          : n.powerup === 'firewall' ? `rgba(249, 115, 22, ${puPulse * 0.3})`
+          : `rgba(34, 197, 94, ${puPulse * 0.3})`;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(cardX + cardW - 16, cardY + 14, 8, 0, Math.PI * 2);
+        ctx.fillStyle = puColor;
+        ctx.fill();
+
+        ctx.font = 'bold 9px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#0a0a0b';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(puLabel, cardX + cardW - 16, cardY + 14);
+        ctx.textAlign = 'left';
+      }
+
+      // Particle bursts
+      n.particleBurst.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2 * p.life, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${p.r}, ${p.g}, ${p.b}, ${p.life * 0.8})`;
+        ctx.fill();
+      });
+    });
+
+    // Score popups
+    scorePopups.forEach(sp => {
+      ctx.font = 'bold 14px "JetBrains Mono", monospace';
+      ctx.fillStyle = sp.color.replace(', 1)', `, ${sp.life})`);
+      ctx.textAlign = 'center';
+      ctx.fillText(sp.text, sp.x, sp.y);
+      ctx.textAlign = 'left';
+    });
+
+    // Cursor hint — show hold indicator when hovering critical node
+    if (gameRunning) {
+      const hoverIdx = nodeAt(mouseX, mouseY);
+      if (hoverIdx !== null) {
+        const hn = nodes[hoverIdx];
+        if (hn.state === 'critical' && !mouseDown) {
+          ctx.font = '500 9px "JetBrains Mono", monospace';
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.7)';
+          ctx.textAlign = 'center';
+          ctx.fillText('HOLD TO REPAIR', hn.px, hn.py + 38);
+          ctx.textAlign = 'left';
+        } else if (hn.state === 'advisory') {
+          canvas.style.cursor = 'pointer';
+        }
+      }
+      canvas.style.cursor = hoverIdx !== null && (nodes[hoverIdx].state !== 'online' && nodes[hoverIdx].state !== 'offline') ? 'pointer' : 'default';
+    }
+
+    if (screenShake > 0) ctx.restore();
+  }
+
+  function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.lineTo(x + w - r, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r);
+    c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r);
+    c.quadraticCurveTo(x, y, x + r, y);
+    c.closePath();
+  }
+
+  // ── Game loop ──
+  function gameLoop(ts: number) {
+    if (!lastTime) lastTime = ts;
+    const dt = Math.min(0.1, (ts - lastTime) / 1000);
+    lastTime = ts;
+
+    update(dt);
+    render(ts);
+
+    animFrame = requestAnimationFrame(gameLoop);
+  }
+
+  function startGame() {
+    startScreen.style.display = 'none';
+    overScreen.style.display = 'none';
+    hud.style.display = 'flex';
+    powerupLegend.style.display = 'flex';
+    exitCorner.style.display = 'block';
+    resetGame();
+    resize();
+    gameRunning = true;
+    lastTime = 0;
+    if (!animFrame) animFrame = requestAnimationFrame(gameLoop);
+  }
+
+  function gameOver() {
+    gameRunning = false;
+    overScreen.style.display = 'flex';
+    const mins = Math.floor(gameTime / 60);
+    const secs = Math.floor(gameTime % 60);
+    overStats.innerHTML = `
+      <div class="go-stat"><span class="go-label">SCORE</span><span class="go-value">${score}</span></div>
+      <div class="go-stat"><span class="go-label">TIME SURVIVED</span><span class="go-value">${mins}:${secs.toString().padStart(2, '0')}</span></div>
+      <div class="go-stat"><span class="go-label">NODES REPAIRED</span><span class="go-value">${repaired}</span></div>
+    `;
+  }
+
+  function exitGame() {
+    gameRunning = false;
+    if (animFrame) {
+      cancelAnimationFrame(animFrame);
+      animFrame = 0;
+    }
+    wrapper!.style.display = 'none';
+    hud.style.display = 'none';
+    powerupLegend.style.display = 'none';
+    exitCorner.style.display = 'none';
+    // Show dashboard again
+    const dashboard = document.querySelector('.dashboard') as HTMLElement;
+    if (dashboard) dashboard.style.display = '';
+    // Dispatch event so other code knows game exited
+    window.dispatchEvent(new CustomEvent('game-crisis-exit'));
+  }
+
+  // ── Event bindings ──
+  startBtn.addEventListener('click', startGame);
+  restartBtn.addEventListener('click', startGame);
+  exitBtn.addEventListener('click', exitGame);
+  exitCorner.addEventListener('click', exitGame);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && wrapper!.style.display !== 'none') {
+      exitGame();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (wrapper!.style.display !== 'none') resize();
+  });
+
+  // Listen for launch event
+  window.addEventListener('game-crisis-launch', () => {
+    wrapper!.style.display = 'block';
+    const dashboard = document.querySelector('.dashboard') as HTMLElement;
+    if (dashboard) dashboard.style.display = 'none';
+    startScreen.style.display = 'flex';
+    overScreen.style.display = 'none';
+    hud.style.display = 'none';
+    powerupLegend.style.display = 'none';
+    exitCorner.style.display = 'block';
+    resize();
+    // Start render loop for background even on start screen
+    resetGame();
+    lastTime = 0;
+    gameRunning = false;
+    if (!animFrame) animFrame = requestAnimationFrame(gameLoop);
+  });
+
+  // Initial state: hidden
+  wrapper!.style.display = 'none';
+}
+
+// Init on load
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initGameCrisis);
+} else {
+  initGameCrisis();
+}
+</script>
+
+<style>
+  .game-crisis-wrapper {
+    position: absolute;
+    inset: 0;
+    z-index: 100;
+    background: #0a0a0b;
+    overflow: hidden;
+  }
+
+  .game-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* HUD */
+  .game-hud {
+    display: none;
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    padding: 12px 20px;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 10;
+    font-family: 'JetBrains Mono', monospace;
+    background: linear-gradient(to bottom, rgba(10, 10, 11, 0.8) 0%, transparent 100%);
+  }
+
+  .game-hud-left, .game-hud-right, .game-hud-center {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .game-hud-right {
+    text-align: right;
+    align-items: flex-end;
+  }
+
+  .game-hud-center {
+    align-items: center;
+  }
+
+  .game-hud-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .game-hud-label {
+    font-size: 9px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.4);
+    letter-spacing: 0.05em;
+  }
+
+  .game-health-bar {
+    width: 180px;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .game-health-fill {
+    height: 100%;
+    width: 100%;
+    background: rgba(34, 197, 94, 0.8);
+    border-radius: 4px;
+    transition: width 0.3s ease, background 0.5s ease;
+  }
+
+  .game-health-value {
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.7);
+    min-width: 36px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .game-hud-status {
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(168, 85, 247, 0.8);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .game-hud-score, .game-hud-time, .game-hud-repaired {
+    font-size: 13px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.85);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .game-hud-resources {
+    gap: 6px;
+  }
+
+  .game-resource-bar {
+    width: 80px;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .game-resource-fill {
+    height: 100%;
+    width: 15%;
+    background: rgba(var(--bar-color), 0.7);
+    border-radius: 3px;
+    transition: width 0.4s ease;
+  }
+
+  /* Powerup Legend */
+  .game-powerup-legend {
+    display: none;
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    gap: 16px;
+    z-index: 10;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    pointer-events: none;
+  }
+
+  .powerup-item {
+    color: rgba(255, 255, 255, 0.35);
+  }
+  .powerup-patch { color: rgba(56, 189, 248, 0.6); }
+  .powerup-firewall { color: rgba(249, 115, 22, 0.6); }
+  .powerup-reboot { color: rgba(34, 197, 94, 0.6); }
+
+  /* Start Screen */
+  .game-start-screen, .game-over-screen {
+    display: flex;
+    position: absolute;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    background: rgba(10, 10, 11, 0.85);
+    backdrop-filter: blur(8px);
+  }
+
+  .game-start-content, .game-over-content {
+    text-align: center;
+    max-width: 420px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .game-start-title, .game-over-title {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: 0.15em;
+    margin-bottom: 12px;
+    background: linear-gradient(135deg, rgba(168, 85, 247, 1), rgba(249, 115, 22, 1));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .game-start-subtitle {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.5);
+    line-height: 1.6;
+    margin-bottom: 24px;
+  }
+
+  .game-start-instructions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 28px;
+  }
+
+  .game-instruction {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .gi-key {
+    display: inline-block;
+    padding: 2px 8px;
+    background: rgba(168, 85, 247, 0.15);
+    color: rgba(168, 85, 247, 0.8);
+    border-radius: 3px;
+    font-weight: 600;
+    font-size: 10px;
+    min-width: 42px;
+  }
+
+  .game-start-btn, .game-restart-btn, .game-exit-btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    padding: 10px 28px;
+    border: 1px solid rgba(168, 85, 247, 0.4);
+    background: rgba(168, 85, 247, 0.1);
+    color: rgba(168, 85, 247, 0.9);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .game-start-btn:hover, .game-restart-btn:hover {
+    background: rgba(168, 85, 247, 0.2);
+    border-color: rgba(168, 85, 247, 0.6);
+    color: rgba(168, 85, 247, 1);
+  }
+
+  .game-exit-btn {
+    margin-left: 12px;
+    border-color: rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.03);
+    color: rgba(255, 255, 255, 0.5);
+  }
+
+  .game-exit-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  /* Game Over */
+  .game-over-screen {
+    display: none;
+  }
+
+  .game-over-title {
+    color: rgba(239, 68, 68, 0.9);
+    background: linear-gradient(135deg, rgba(239, 68, 68, 1), rgba(250, 204, 21, 1));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  :global(.go-stat) {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  :global(.go-label) {
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.4);
+    letter-spacing: 0.05em;
+  }
+
+  :global(.go-value) {
+    font-size: 14px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.9);
+  }
+
+  #game-over-stats {
+    margin: 20px 0 28px;
+  }
+
+  /* Exit corner button */
+  .game-exit-corner {
+    display: none;
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    z-index: 25;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 4px 10px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.4);
+    border-radius: 4px;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: all 0.2s ease;
+  }
+
+  .game-exit-corner:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  /* Mobile fallback */
+  @media (max-width: 1023px) {
+    .game-crisis-wrapper {
+      display: none !important;
+    }
+  }
+</style>
