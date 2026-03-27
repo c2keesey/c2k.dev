@@ -1,0 +1,1496 @@
+---
+// Network Conquest: Turn-based strategy game on the project network
+// Player captures nodes, AI opponent fights back. Capture all 10 to win.
+---
+
+<div class="game-conquest" id="game-conquest">
+  <canvas id="conquest-canvas"></canvas>
+
+  <!-- HUD overlay -->
+  <div class="conquest-hud" id="conquest-hud">
+    <div class="hud-left">
+      <span class="hud-title">NETWORK CONQUEST</span>
+      <span class="hud-turn" id="conquest-turn">TURN 1</span>
+    </div>
+    <div class="hud-center" id="conquest-phase">SELECT YOUR HQ</div>
+    <div class="hud-right">
+      <div class="hud-score">
+        <span class="score-player"><span class="score-dot player-dot"></span>YOU: <span id="conquest-player-nodes">0</span></span>
+        <span class="score-neutral">NEUTRAL: <span id="conquest-neutral-nodes">10</span></span>
+        <span class="score-ai"><span class="score-dot ai-dot"></span>AI: <span id="conquest-ai-nodes">0</span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Action panel -->
+  <div class="conquest-actions" id="conquest-actions">
+    <button class="conquest-btn" id="conquest-end-turn" disabled>END TURN</button>
+    <button class="conquest-btn conquest-btn-secondary" id="conquest-quit">QUIT</button>
+  </div>
+
+  <!-- Ability legend -->
+  <div class="conquest-legend" id="conquest-legend">
+    <div class="legend-title">NODE ABILITIES</div>
+    <div class="legend-item"><span class="legend-name">MAIA</span><span class="legend-desc">+1 process/turn</span></div>
+    <div class="legend-item"><span class="legend-name">Dotfiles</span><span class="legend-desc">Adjacent +1 defense</span></div>
+    <div class="legend-item"><span class="legend-name">Secret Gate</span><span class="legend-desc">50% block attacks</span></div>
+    <div class="legend-item"><span class="legend-name">Lightning</span><span class="legend-desc">Splash damage</span></div>
+    <div class="legend-item"><span class="legend-name">Spotify</span><span class="legend-desc">Adjacent +0.5 proc</span></div>
+  </div>
+
+  <!-- Victory/Defeat overlay -->
+  <div class="conquest-overlay" id="conquest-overlay">
+    <div class="overlay-content">
+      <div class="overlay-title" id="conquest-result-title">VICTORY</div>
+      <div class="overlay-sub" id="conquest-result-sub">Network captured in 12 turns</div>
+      <button class="conquest-btn" id="conquest-replay">PLAY AGAIN</button>
+      <button class="conquest-btn conquest-btn-secondary" id="conquest-exit">EXIT</button>
+    </div>
+  </div>
+
+  <!-- Message toast -->
+  <div class="conquest-toast" id="conquest-toast"></div>
+
+  <!-- Mobile message -->
+  <div class="conquest-mobile-msg" id="conquest-mobile-msg">
+    <div class="mobile-msg-text">NETWORK CONQUEST requires desktop (1024px+)</div>
+    <button class="conquest-btn conquest-btn-secondary" onclick="document.getElementById('game-conquest').classList.remove('active')">BACK</button>
+  </div>
+</div>
+
+<style>
+  .game-conquest {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: #0a0a0b;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .game-conquest.active {
+    display: block;
+  }
+  #conquest-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* HUD */
+  .conquest-hud {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 24px;
+    background: linear-gradient(180deg, rgba(10,10,11,0.95) 0%, rgba(10,10,11,0) 100%);
+    pointer-events: none;
+    z-index: 10;
+  }
+  .hud-left, .hud-right {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .hud-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: rgba(168, 85, 247, 0.8);
+  }
+  .hud-turn {
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: rgba(255,255,255,0.4);
+  }
+  .hud-center {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    color: rgba(255,255,255,0.7);
+    text-align: center;
+  }
+  .hud-score {
+    display: flex;
+    gap: 16px;
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+  .score-player { color: rgba(168, 85, 247, 0.9); }
+  .score-neutral { color: rgba(255,255,255,0.3); }
+  .score-ai { color: rgba(239, 68, 68, 0.9); }
+  .score-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+  .player-dot { background: rgb(168, 85, 247); }
+  .ai-dot { background: rgb(239, 68, 68); }
+
+  /* Actions panel */
+  .conquest-actions {
+    position: absolute;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 12px;
+    z-index: 10;
+  }
+  .conquest-btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    padding: 10px 28px;
+    border: 1px solid rgba(168, 85, 247, 0.4);
+    background: rgba(168, 85, 247, 0.12);
+    color: rgba(168, 85, 247, 0.9);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    backdrop-filter: blur(12px);
+  }
+  .conquest-btn:hover:not(:disabled) {
+    background: rgba(168, 85, 247, 0.25);
+    border-color: rgba(168, 85, 247, 0.7);
+  }
+  .conquest-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+  .conquest-btn-secondary {
+    border-color: rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.05);
+    color: rgba(255,255,255,0.5);
+  }
+  .conquest-btn-secondary:hover {
+    background: rgba(255,255,255,0.1) !important;
+    border-color: rgba(255,255,255,0.3) !important;
+  }
+
+  /* Legend */
+  .conquest-legend {
+    position: absolute;
+    bottom: 24px;
+    left: 24px;
+    z-index: 10;
+    background: rgba(20,20,25,0.75);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px;
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .legend-title {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: rgba(255,255,255,0.3);
+    margin-bottom: 2px;
+  }
+  .legend-item {
+    display: flex;
+    gap: 8px;
+    font-size: 9px;
+    letter-spacing: 0.5px;
+  }
+  .legend-name {
+    color: rgba(255,255,255,0.6);
+    min-width: 80px;
+    font-weight: 600;
+  }
+  .legend-desc {
+    color: rgba(255,255,255,0.3);
+  }
+
+  /* Victory/Defeat overlay */
+  .conquest-overlay {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    background: rgba(10,10,11,0.85);
+    backdrop-filter: blur(8px);
+  }
+  .conquest-overlay.active {
+    display: flex;
+  }
+  .overlay-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+  .overlay-title {
+    font-size: 36px;
+    font-weight: 800;
+    letter-spacing: 6px;
+  }
+  .overlay-sub {
+    font-size: 12px;
+    color: rgba(255,255,255,0.4);
+    letter-spacing: 1px;
+  }
+
+  /* Toast */
+  .conquest-toast {
+    position: absolute;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-20px);
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: rgba(255,255,255,0.7);
+    background: rgba(20,20,25,0.85);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 6px;
+    padding: 8px 20px;
+    z-index: 15;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  .conquest-toast.visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Mobile fallback */
+  .conquest-mobile-msg {
+    display: none;
+  }
+  @media (max-width: 1023px) {
+    .conquest-hud, .conquest-actions, .conquest-legend, #conquest-canvas {
+      display: none !important;
+    }
+    .conquest-mobile-msg {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 16px;
+    }
+    .mobile-msg-text {
+      font-size: 12px;
+      letter-spacing: 1.5px;
+      color: rgba(255,255,255,0.4);
+      text-align: center;
+    }
+  }
+</style>
+
+<script>
+(function() {
+  // ============================================================
+  // NETWORK CONQUEST - Full game engine
+  // ============================================================
+
+  const PLAYER = 'player';
+  const AI = 'ai';
+  const NEUTRAL = 'neutral';
+  const PURPLE = { r: 168, g: 85, b: 247 };
+  const RED = { r: 239, g: 68, b: 68 };
+  const GRAY = { r: 80, g: 80, b: 90 };
+  const BG = '#0a0a0b';
+
+  interface GameNode {
+    id: string;
+    name: string;
+    x: number; // 0-100 percentage
+    y: number;
+    owner: string;
+    processes: number;
+    color: { r: number; g: number; b: number };
+    ability: string | null;
+    abilityDesc: string | null;
+    screenX: number;
+    screenY: number;
+    radius: number;
+    pulsePhase: number;
+    flashTimer: number;
+    flashColor: { r: number; g: number; b: number } | null;
+  }
+
+  interface GameEdge {
+    from: string;
+    to: string;
+  }
+
+  interface Particle {
+    sx: number; sy: number; // start
+    x: number; y: number;   // current
+    tx: number; ty: number; // target
+    progress: number;
+    speed: number;
+    color: { r: number; g: number; b: number };
+    size: number;
+  }
+
+  interface BattleEffect {
+    x: number; y: number;
+    timer: number;
+    maxTime: number;
+    particles: { dx: number; dy: number; color: { r: number; g: number; b: number }; speed: number }[];
+  }
+
+  // Project data
+  const projectData = [
+    { id: 'maia', name: 'MAIA', x: 14, y: 16 },
+    { id: 'c2k', name: 'c2k.page', x: 36, y: 42 },
+    { id: 'dotfiles', name: 'Dotfiles', x: 48, y: 14 },
+    { id: 'spotify', name: 'Spotify Macro', x: 10, y: 72 },
+    { id: 'secretgate', name: 'Secret Gate', x: 76, y: 20 },
+    { id: 'flux', name: 'Flux Gauntlet', x: 28, y: 82 },
+    { id: 'corne', name: 'Corne', x: 56, y: 54 },
+    { id: 'lightning', name: 'Lightning Cloud', x: 68, y: 78 },
+    { id: 'techdigest', name: 'Tech Digest', x: 90, y: 36 },
+    { id: 'propeller', name: 'Propeller Scrape', x: 88, y: 50 },
+  ];
+
+  const edgeData: GameEdge[] = [
+    { from: 'maia', to: 'dotfiles' }, { from: 'maia', to: 'c2k' },
+    { from: 'c2k', to: 'dotfiles' }, { from: 'c2k', to: 'corne' },
+    { from: 'dotfiles', to: 'corne' }, { from: 'dotfiles', to: 'secretgate' },
+    { from: 'dotfiles', to: 'propeller' }, { from: 'corne', to: 'flux' },
+    { from: 'corne', to: 'lightning' }, { from: 'flux', to: 'lightning' },
+    { from: 'corne', to: 'spotify' }, { from: 'spotify', to: 'propeller' },
+    { from: 'secretgate', to: 'propeller' }, { from: 'techdigest', to: 'secretgate' },
+    { from: 'techdigest', to: 'dotfiles' },
+  ];
+
+  // Abilities
+  const abilities: Record<string, { desc: string }> = {
+    maia: { desc: '+1 proc/turn' },
+    dotfiles: { desc: 'Adjacent +1 def' },
+    secretgate: { desc: '50% block' },
+    lightning: { desc: 'Splash dmg' },
+    spotify: { desc: 'Adj +0.5 proc' },
+  };
+
+  // Adjacency
+  const adjacency: Record<string, string[]> = {};
+  projectData.forEach(p => { adjacency[p.id] = []; });
+  edgeData.forEach(e => {
+    adjacency[e.from].push(e.to);
+    adjacency[e.to].push(e.from);
+  });
+
+  // Game state
+  let nodes: GameNode[] = [];
+  let particles: Particle[] = [];
+  let battleEffects: BattleEffect[] = [];
+  let gamePhase: 'pick_hq' | 'player_turn' | 'player_select_source' | 'player_select_target' | 'ai_turn' | 'animating' | 'game_over' = 'pick_hq';
+  let selectedNodeId: string | null = null;
+  let turnNumber = 1;
+  let actionsThisTurn = 0;
+  let maxActionsPerTurn = 2;
+  let animQueue: (() => Promise<void>)[] = [];
+  let isAnimating = false;
+  let hoveredNodeId: string | null = null;
+
+  // Canvas
+  let canvas: HTMLCanvasElement;
+  let ctx: CanvasRenderingContext2D;
+  let animFrame: number;
+  let lastTime = 0;
+  let gameActive = false;
+
+  // DOM elements
+  let hudTurn: HTMLElement;
+  let hudPhase: HTMLElement;
+  let hudPlayerNodes: HTMLElement;
+  let hudNeutralNodes: HTMLElement;
+  let hudAiNodes: HTMLElement;
+  let endTurnBtn: HTMLButtonElement;
+  let quitBtn: HTMLElement;
+  let overlayEl: HTMLElement;
+  let resultTitle: HTMLElement;
+  let resultSub: HTMLElement;
+  let replayBtn: HTMLElement;
+  let exitBtn: HTMLElement;
+  let toastEl: HTMLElement;
+
+  function initGame() {
+    canvas = document.getElementById('conquest-canvas') as HTMLCanvasElement;
+    ctx = canvas.getContext('2d')!;
+
+    hudTurn = document.getElementById('conquest-turn')!;
+    hudPhase = document.getElementById('conquest-phase')!;
+    hudPlayerNodes = document.getElementById('conquest-player-nodes')!;
+    hudNeutralNodes = document.getElementById('conquest-neutral-nodes')!;
+    hudAiNodes = document.getElementById('conquest-ai-nodes')!;
+    endTurnBtn = document.getElementById('conquest-end-turn') as HTMLButtonElement;
+    quitBtn = document.getElementById('conquest-quit')!;
+    overlayEl = document.getElementById('conquest-overlay')!;
+    resultTitle = document.getElementById('conquest-result-title')!;
+    resultSub = document.getElementById('conquest-result-sub')!;
+    replayBtn = document.getElementById('conquest-replay')!;
+    exitBtn = document.getElementById('conquest-exit')!;
+    toastEl = document.getElementById('conquest-toast')!;
+
+    endTurnBtn.addEventListener('click', endPlayerTurn);
+    quitBtn.addEventListener('click', closeGame);
+    replayBtn.addEventListener('click', resetGame);
+    exitBtn.addEventListener('click', closeGame);
+    canvas.addEventListener('click', handleClick);
+    canvas.addEventListener('mousemove', handleMouseMove);
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+    window.addEventListener('resize', resizeCanvas);
+  }
+
+  function startGame() {
+    const container = document.getElementById('game-conquest')!;
+    container.classList.add('active');
+    gameActive = true;
+    overlayEl.classList.remove('active');
+    resetGameState();
+    resizeCanvas();
+    lastTime = performance.now();
+    animFrame = requestAnimationFrame(gameLoop);
+  }
+
+  function resetGameState() {
+    nodes = projectData.map(p => ({
+      id: p.id,
+      name: p.name,
+      x: p.x,
+      y: p.y,
+      owner: NEUTRAL,
+      processes: 0,
+      color: { ...GRAY },
+      ability: abilities[p.id] ? p.id : null,
+      abilityDesc: abilities[p.id]?.desc || null,
+      screenX: 0,
+      screenY: 0,
+      radius: 0,
+      pulsePhase: Math.random() * Math.PI * 2,
+      flashTimer: 0,
+      flashColor: null,
+    }));
+    particles = [];
+    battleEffects = [];
+    gamePhase = 'pick_hq';
+    selectedNodeId = null;
+    turnNumber = 1;
+    actionsThisTurn = 0;
+    maxActionsPerTurn = 2;
+    animQueue = [];
+    isAnimating = false;
+    hoveredNodeId = null;
+    updateHUD();
+  }
+
+  function resetGame() {
+    overlayEl.classList.remove('active');
+    resetGameState();
+  }
+
+  function closeGame() {
+    gameActive = false;
+    const container = document.getElementById('game-conquest')!;
+    container.classList.remove('active');
+    if (animFrame) cancelAnimationFrame(animFrame);
+  }
+
+  function resizeCanvas() {
+    if (!canvas) return;
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    // Update screen positions
+    const padding = 80;
+    const w = canvas.width - padding * 2;
+    const h = canvas.height - padding * 2;
+    nodes.forEach(n => {
+      n.screenX = padding + (n.x / 100) * w;
+      n.screenY = padding + (n.y / 100) * h;
+      n.radius = Math.min(32, Math.max(22, canvas.width * 0.02));
+    });
+  }
+
+  // ============================================================
+  // RENDERING
+  // ============================================================
+
+  function gameLoop(time: number) {
+    if (!gameActive) return;
+    const dt = Math.min((time - lastTime) / 1000, 0.05);
+    lastTime = time;
+
+    update(dt);
+    render();
+    animFrame = requestAnimationFrame(gameLoop);
+  }
+
+  function update(dt: number) {
+    // Pulse animation
+    nodes.forEach(n => {
+      n.pulsePhase += dt * 2;
+      if (n.flashTimer > 0) n.flashTimer -= dt;
+    });
+
+    // Move particles
+    particles = particles.filter(p => {
+      p.progress += p.speed * dt;
+      const t = Math.min(p.progress, 1);
+      p.x = lerp(p.sx, p.tx, t);
+      p.y = lerp(p.sy, p.ty, t);
+      return p.progress < 1;
+    });
+
+    // Battle effects
+    battleEffects = battleEffects.filter(be => {
+      be.timer -= dt;
+      return be.timer > 0;
+    });
+  }
+
+  function render() {
+    ctx.fillStyle = BG;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Draw subtle grid
+    drawGrid();
+
+    // Draw edges
+    drawEdges();
+
+    // Draw battle effects
+    drawBattleEffects();
+
+    // Draw particles
+    drawParticles();
+
+    // Draw nodes
+    drawNodes();
+
+    // Vignette
+    drawVignette();
+  }
+
+  function drawVignette() {
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const r = Math.max(canvas.width, canvas.height) * 0.7;
+    const grad = ctx.createRadialGradient(cx, cy, r * 0.3, cx, cy, r);
+    grad.addColorStop(0, 'rgba(10,10,11,0)');
+    grad.addColorStop(1, 'rgba(10,10,11,0.6)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  function drawGrid() {
+    ctx.strokeStyle = 'rgba(255,255,255,0.02)';
+    ctx.lineWidth = 1;
+    const step = 40;
+    for (let x = 0; x < canvas.width; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, canvas.height);
+      ctx.stroke();
+    }
+    for (let y = 0; y < canvas.height; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(canvas.width, y);
+      ctx.stroke();
+    }
+  }
+
+  function drawEdges() {
+    edgeData.forEach(e => {
+      const a = getNode(e.from);
+      const b = getNode(e.to);
+      if (!a || !b) return;
+
+      const sameTeam = a.owner !== NEUTRAL && a.owner === b.owner;
+      const crossTeam = a.owner !== NEUTRAL && b.owner !== NEUTRAL && a.owner !== b.owner;
+
+      let color: { r: number; g: number; b: number };
+      let alpha: number;
+
+      if (sameTeam) {
+        color = a.owner === PLAYER ? PURPLE : RED;
+        alpha = 0.35;
+      } else if (crossTeam) {
+        color = { r: 255, g: 200, b: 50 };
+        alpha = 0.15;
+      } else {
+        color = GRAY;
+        alpha = 0.1;
+      }
+
+      // Highlight edges from selected node
+      if (selectedNodeId) {
+        const adj = adjacency[selectedNodeId];
+        if ((e.from === selectedNodeId && adj.includes(e.to)) ||
+            (e.to === selectedNodeId && adj.includes(e.from))) {
+          alpha = 0.6;
+          if (a.owner === PLAYER || b.owner === PLAYER) {
+            color = PURPLE;
+          }
+        }
+      }
+
+      ctx.strokeStyle = `rgba(${color.r},${color.g},${color.b},${alpha})`;
+      ctx.lineWidth = sameTeam ? 2 : 1.5;
+
+      if (!sameTeam) {
+        ctx.setLineDash([6, 4]);
+      } else {
+        ctx.setLineDash([]);
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(a.screenX, a.screenY);
+      ctx.lineTo(b.screenX, b.screenY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Animated flow dots on same-team edges
+      if (sameTeam) {
+        const t = (performance.now() / 2000) % 1;
+        const fx = lerp(a.screenX, b.screenX, t);
+        const fy = lerp(a.screenY, b.screenY, t);
+        ctx.fillStyle = `rgba(${color.r},${color.g},${color.b},0.5)`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+  }
+
+  function drawNodes() {
+    nodes.forEach(node => {
+      const isSelected = node.id === selectedNodeId;
+      const isHovered = node.id === hoveredNodeId;
+      const pulse = Math.sin(node.pulsePhase) * 0.5 + 0.5;
+
+      let color: { r: number; g: number; b: number };
+      if (node.owner === PLAYER) color = PURPLE;
+      else if (node.owner === AI) color = RED;
+      else color = GRAY;
+
+      // Flash override
+      if (node.flashTimer > 0 && node.flashColor) {
+        const ft = node.flashTimer / 0.5;
+        color = lerpColor(color, node.flashColor, ft);
+      }
+
+      const r = node.radius;
+
+      // Glow
+      const glowRadius = r + 12 + pulse * 6;
+      const glowAlpha = node.owner !== NEUTRAL ? 0.15 + pulse * 0.08 : 0.05;
+      const glow = ctx.createRadialGradient(node.screenX, node.screenY, r * 0.5, node.screenX, node.screenY, glowRadius);
+      glow.addColorStop(0, `rgba(${color.r},${color.g},${color.b},${glowAlpha})`);
+      glow.addColorStop(1, `rgba(${color.r},${color.g},${color.b},0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(node.screenX, node.screenY, glowRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Selection ring
+      if (isSelected) {
+        ctx.strokeStyle = `rgba(${PURPLE.r},${PURPLE.g},${PURPLE.b},${0.5 + pulse * 0.5})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(node.screenX, node.screenY, r + 6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Hover ring
+      if (isHovered && !isSelected) {
+        ctx.strokeStyle = `rgba(255,255,255,0.2)`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(node.screenX, node.screenY, r + 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Node body - frosted glass effect
+      const bodyAlpha = node.owner !== NEUTRAL ? 0.18 : 0.08;
+      ctx.fillStyle = `rgba(${color.r},${color.g},${color.b},${bodyAlpha})`;
+      ctx.strokeStyle = `rgba(${color.r},${color.g},${color.b},${node.owner !== NEUTRAL ? 0.5 : 0.15})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(node.screenX, node.screenY, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner highlight
+      ctx.fillStyle = `rgba(255,255,255,0.03)`;
+      ctx.beginPath();
+      ctx.arc(node.screenX, node.screenY - r * 0.15, r * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Process count (centered in node)
+      if (node.owner !== NEUTRAL) {
+        ctx.font = `bold ${Math.round(r * 0.7)}px 'JetBrains Mono', monospace`;
+        ctx.fillStyle = `rgba(255,255,255,0.9)`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(node.processes), node.screenX, node.screenY);
+      }
+
+      // Node name label
+      ctx.font = `600 ${Math.max(9, Math.round(r * 0.38))}px 'JetBrains Mono', monospace`;
+      ctx.fillStyle = `rgba(255,255,255,${node.owner !== NEUTRAL ? 0.7 : 0.35})`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(node.name, node.screenX, node.screenY + r + 6);
+
+      // Ability indicator
+      if (node.ability && node.owner !== NEUTRAL) {
+        ctx.font = `500 ${Math.max(7, Math.round(r * 0.28))}px 'JetBrains Mono', monospace`;
+        ctx.fillStyle = `rgba(${color.r},${color.g},${color.b},0.5)`;
+        ctx.fillText(node.abilityDesc || '', node.screenX, node.screenY + r + 18);
+      }
+
+      // Valid target indicator during player_select_target
+      if (gamePhase === 'player_select_target' && selectedNodeId) {
+        const adj = adjacency[selectedNodeId];
+        if (adj.includes(node.id) && node.id !== selectedNodeId) {
+          // Draw target reticle
+          const targetAlpha = 0.3 + pulse * 0.3;
+          ctx.strokeStyle = node.owner === PLAYER
+            ? `rgba(168, 85, 247, ${targetAlpha})`
+            : `rgba(255, 200, 50, ${targetAlpha})`;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.arc(node.screenX, node.screenY, r + 8, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+
+      // HQ pick phase: highlight all nodes as pickable
+      if (gamePhase === 'pick_hq') {
+        const pickAlpha = 0.15 + pulse * 0.15;
+        ctx.strokeStyle = `rgba(168, 85, 247, ${pickAlpha})`;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.arc(node.screenX, node.screenY, r + 6, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    });
+  }
+
+  function drawParticles() {
+    particles.forEach(p => {
+      // Trail
+      const trailLen = 4;
+      for (let i = trailLen; i >= 0; i--) {
+        const tt = Math.max(0, p.progress - i * 0.03);
+        const px = lerp(p.sx, p.tx, tt);
+        const py = lerp(p.sy, p.ty, tt);
+        const alpha = (1 - i / trailLen) * 0.6;
+        const size = p.size * (1 - i / trailLen * 0.5);
+        ctx.fillStyle = `rgba(${p.color.r},${p.color.g},${p.color.b},${alpha})`;
+        ctx.beginPath();
+        ctx.arc(px, py, size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Main dot
+      ctx.fillStyle = `rgba(${p.color.r},${p.color.g},${p.color.b},0.9)`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function drawBattleEffects() {
+    battleEffects.forEach(be => {
+      const t = 1 - be.timer / be.maxTime;
+      be.particles.forEach(bp => {
+        const px = be.x + bp.dx * t * bp.speed;
+        const py = be.y + bp.dy * t * bp.speed;
+        const alpha = 1 - t;
+        const size = 3 * (1 - t * 0.5);
+        ctx.fillStyle = `rgba(${bp.color.r},${bp.color.g},${bp.color.b},${alpha})`;
+        ctx.beginPath();
+        ctx.arc(px, py, size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    });
+  }
+
+  // ============================================================
+  // GAME LOGIC
+  // ============================================================
+
+  function handleClick(e: MouseEvent) {
+    if (isAnimating) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    const clickedNode = findNodeAt(mx, my);
+
+    if (gamePhase === 'pick_hq') {
+      if (clickedNode) pickHQ(clickedNode.id);
+      return;
+    }
+
+    if (gamePhase === 'player_select_source' || gamePhase === 'player_turn') {
+      if (clickedNode) {
+        if (clickedNode.owner === PLAYER && clickedNode.processes > 0) {
+          selectedNodeId = clickedNode.id;
+          gamePhase = 'player_select_target';
+          updateHUD();
+        } else if (clickedNode.owner === PLAYER) {
+          showToast('No processes to deploy');
+        }
+      } else {
+        selectedNodeId = null;
+        gamePhase = 'player_select_source';
+        updateHUD();
+      }
+      return;
+    }
+
+    if (gamePhase === 'player_select_target') {
+      if (!clickedNode) {
+        // Click empty space: deselect
+        selectedNodeId = null;
+        gamePhase = 'player_select_source';
+        updateHUD();
+        return;
+      }
+
+      if (clickedNode.id === selectedNodeId) {
+        // Click same node: deselect
+        selectedNodeId = null;
+        gamePhase = 'player_select_source';
+        updateHUD();
+        return;
+      }
+
+      // Check adjacency
+      if (!adjacency[selectedNodeId!].includes(clickedNode.id)) {
+        showToast('Not adjacent');
+        return;
+      }
+
+      // Execute action
+      if (clickedNode.owner === PLAYER) {
+        // Reinforce
+        executeReinforce(selectedNodeId!, clickedNode.id);
+      } else {
+        // Attack
+        executeAttack(selectedNodeId!, clickedNode.id, PLAYER);
+      }
+      return;
+    }
+  }
+
+  function handleMouseMove(e: MouseEvent) {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const node = findNodeAt(mx, my);
+    hoveredNodeId = node?.id || null;
+
+    // Update cursor
+    if (gamePhase === 'pick_hq' && node) {
+      canvas.style.cursor = 'pointer';
+    } else if ((gamePhase === 'player_select_source' || gamePhase === 'player_turn') && node?.owner === PLAYER && node.processes > 0) {
+      canvas.style.cursor = 'pointer';
+    } else if (gamePhase === 'player_select_target' && node && selectedNodeId && adjacency[selectedNodeId].includes(node.id)) {
+      canvas.style.cursor = 'crosshair';
+    } else {
+      canvas.style.cursor = 'default';
+    }
+  }
+
+  function findNodeAt(mx: number, my: number): GameNode | null {
+    // Check nodes in reverse so topmost is found first
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const n = nodes[i];
+      const dx = mx - n.screenX;
+      const dy = my - n.screenY;
+      if (dx * dx + dy * dy <= (n.radius + 8) * (n.radius + 8)) return n;
+    }
+    return null;
+  }
+
+  function pickHQ(nodeId: string) {
+    const playerNode = getNode(nodeId);
+    playerNode.owner = PLAYER;
+    playerNode.processes = 3;
+    playerNode.color = { ...PURPLE };
+
+    // AI picks the farthest node
+    let farthest = '';
+    let maxDist = 0;
+    nodes.forEach(n => {
+      if (n.id === nodeId) return;
+      const d = dist(playerNode, n);
+      if (d > maxDist) {
+        maxDist = d;
+        farthest = n.id;
+      }
+    });
+
+    const aiNode = getNode(farthest);
+    aiNode.owner = AI;
+    aiNode.processes = 3;
+    aiNode.color = { ...RED };
+
+    showToast(`HQ set! AI chose ${aiNode.name}`);
+
+    gamePhase = 'player_select_source';
+    selectedNodeId = null;
+    updateHUD();
+  }
+
+  function getDefenseBonus(nodeId: string): number {
+    // Dotfiles ability: adjacent owned nodes get +1 defense
+    const node = getNode(nodeId);
+    const dotfiles = getNode('dotfiles');
+    if (dotfiles.owner === node.owner) return 0; // same team, no extra defense needed
+    if (dotfiles.owner !== NEUTRAL && adjacency['dotfiles'].includes(nodeId) && dotfiles.owner === node.owner) {
+      return 1;
+    }
+    // Check if the defending node is adjacent to a friendly dotfiles
+    const adj = adjacency[nodeId];
+    for (const adjId of adj) {
+      const adjNode = getNode(adjId);
+      if (adjId === 'dotfiles' && adjNode.owner === node.owner) {
+        return 1;
+      }
+    }
+    return 0;
+  }
+
+  function executeAttack(fromId: string, toId: string, attacker: string) {
+    const from = getNode(fromId);
+    const to = getNode(toId);
+
+    if (from.processes <= 0) {
+      showToast('No processes available');
+      return;
+    }
+
+    if (to.owner === NEUTRAL) {
+      // Attack neutral: costs 1 process
+      from.processes -= 1;
+      spawnParticles(from, to, attacker === PLAYER ? PURPLE : RED, 3);
+
+      setTimeout(() => {
+        to.owner = attacker;
+        to.processes = 1;
+        to.color = attacker === PLAYER ? { ...PURPLE } : { ...RED };
+        to.flashTimer = 0.5;
+        to.flashColor = { r: 255, g: 255, b: 255 };
+        spawnBattleEffect(to, attacker === PLAYER ? PURPLE : RED);
+
+        if (attacker === PLAYER) {
+          actionsThisTurn++;
+          selectedNodeId = null;
+          checkVictory();
+          if (gamePhase !== 'game_over') {
+            gamePhase = actionsThisTurn >= maxActionsPerTurn ? 'player_turn' : 'player_select_source';
+            updateHUD();
+            if (actionsThisTurn >= maxActionsPerTurn) {
+              showToast('Max actions reached - end your turn');
+            }
+          }
+        }
+        updateHUD();
+      }, 400);
+      return;
+    }
+
+    // Attack enemy node
+    const defense = to.processes + getDefenseBonus(toId);
+
+    // Secret Gate ability: 50% block chance
+    if (toId === 'secretgate' && to.owner !== attacker && Math.random() < 0.5) {
+      from.processes -= 1;
+      spawnParticles(from, to, attacker === PLAYER ? PURPLE : RED, 2);
+      setTimeout(() => {
+        to.flashTimer = 0.5;
+        to.flashColor = { r: 50, g: 200, b: 255 };
+        showToast('SECRET GATE blocked the attack!');
+        if (attacker === PLAYER) {
+          actionsThisTurn++;
+          selectedNodeId = null;
+          gamePhase = actionsThisTurn >= maxActionsPerTurn ? 'player_turn' : 'player_select_source';
+          updateHUD();
+        }
+      }, 400);
+      return;
+    }
+
+    const cost = defense + 1;
+    if (from.processes < cost) {
+      if (attacker === PLAYER) {
+        showToast(`Need ${cost} processes (enemy has ${to.processes}${getDefenseBonus(toId) > 0 ? '+1 def' : ''})`);
+      }
+      return;
+    }
+
+    from.processes -= cost;
+    spawnParticles(from, to, attacker === PLAYER ? PURPLE : RED, Math.min(8, cost));
+
+    setTimeout(() => {
+      to.owner = attacker;
+      to.processes = 1;
+      to.color = attacker === PLAYER ? { ...PURPLE } : { ...RED };
+      to.flashTimer = 0.5;
+      to.flashColor = { r: 255, g: 255, b: 255 };
+      spawnBattleEffect(to, attacker === PLAYER ? PURPLE : RED);
+
+      // Lightning Cloud ability: splash damage to adjacent enemy
+      if (fromId === 'lightning' && getNode('lightning').owner === attacker) {
+        const splashTargets = adjacency[toId].filter(adjId => {
+          const adj = getNode(adjId);
+          return adj.owner !== NEUTRAL && adj.owner !== attacker;
+        });
+        if (splashTargets.length > 0) {
+          const splashId = splashTargets[Math.floor(Math.random() * splashTargets.length)];
+          const splashNode = getNode(splashId);
+          splashNode.processes = Math.max(0, splashNode.processes - 1);
+          splashNode.flashTimer = 0.5;
+          splashNode.flashColor = { r: 200, g: 210, b: 255 };
+          spawnBattleEffect(splashNode, { r: 200, g: 210, b: 255 });
+          showToast(`Lightning splash hit ${splashNode.name}!`);
+        }
+      }
+
+      if (attacker === PLAYER) {
+        actionsThisTurn++;
+        selectedNodeId = null;
+        checkVictory();
+        if (gamePhase !== 'game_over') {
+          gamePhase = actionsThisTurn >= maxActionsPerTurn ? 'player_turn' : 'player_select_source';
+          updateHUD();
+          if (actionsThisTurn >= maxActionsPerTurn) {
+            showToast('Max actions reached - end your turn');
+          }
+        }
+      }
+      updateHUD();
+    }, 400);
+  }
+
+  function executeReinforce(fromId: string, toId: string) {
+    const from = getNode(fromId);
+    const to = getNode(toId);
+
+    if (from.processes <= 0) {
+      showToast('No processes to move');
+      return;
+    }
+
+    const amount = Math.max(1, Math.floor(from.processes / 2));
+    from.processes -= amount;
+    spawnParticles(from, to, PURPLE, amount);
+
+    setTimeout(() => {
+      to.processes += amount;
+      actionsThisTurn++;
+      selectedNodeId = null;
+      gamePhase = actionsThisTurn >= maxActionsPerTurn ? 'player_turn' : 'player_select_source';
+      updateHUD();
+      if (actionsThisTurn >= maxActionsPerTurn) {
+        showToast('Max actions reached - end your turn');
+      }
+    }, 300);
+  }
+
+  function endPlayerTurn() {
+    if (gamePhase === 'game_over') return;
+    selectedNodeId = null;
+    gamePhase = 'ai_turn';
+    updateHUD();
+
+    setTimeout(() => {
+      aiTurn();
+    }, 600);
+  }
+
+  // ============================================================
+  // AI LOGIC
+  // ============================================================
+
+  function aiTurn() {
+    // Generate processes for AI nodes
+    generateProcesses(AI);
+
+    const aiNodes = nodes.filter(n => n.owner === AI);
+    let actions = 0;
+    const maxAiActions = 2;
+
+    function doAiAction() {
+      if (actions >= maxAiActions || gamePhase === 'game_over') {
+        // AI turn done, start new player turn
+        setTimeout(() => {
+          turnNumber++;
+          actionsThisTurn = 0;
+          generateProcesses(PLAYER);
+          gamePhase = 'player_select_source';
+          selectedNodeId = null;
+          updateHUD();
+        }, 500);
+        return;
+      }
+
+      // AI strategy: prioritize attacking neutral nodes, then weak player nodes
+      let bestAction: { from: string; to: string; type: 'attack' | 'reinforce'; score: number } | null = null;
+
+      const currentAiNodes = nodes.filter(n => n.owner === AI);
+      for (const aiNode of currentAiNodes) {
+        if (aiNode.processes <= 0) continue;
+
+        for (const adjId of adjacency[aiNode.id]) {
+          const adj = getNode(adjId);
+
+          if (adj.owner === NEUTRAL) {
+            // Value neutral captures
+            const score = 10 + (abilities[adjId] ? 5 : 0);
+            if (!bestAction || score > bestAction.score) {
+              bestAction = { from: aiNode.id, to: adjId, type: 'attack', score };
+            }
+          } else if (adj.owner === PLAYER) {
+            const defense = adj.processes + getDefenseBonus(adjId) + 1;
+            if (aiNode.processes >= defense) {
+              // Can capture player node
+              const score = 20 + (abilities[adjId] ? 8 : 0);
+              if (!bestAction || score > bestAction.score) {
+                bestAction = { from: aiNode.id, to: adjId, type: 'attack', score };
+              }
+            }
+          } else if (adj.owner === AI && aiNode.processes > 2) {
+            // Reinforce a frontline node
+            const isFrontline = adjacency[adjId].some(a => getNode(a).owner === PLAYER);
+            if (isFrontline) {
+              const score = 5;
+              if (!bestAction || score > bestAction.score) {
+                bestAction = { from: aiNode.id, to: adjId, type: 'reinforce', score };
+              }
+            }
+          }
+        }
+      }
+
+      if (bestAction) {
+        if (bestAction.type === 'attack') {
+          executeAiAttack(bestAction.from, bestAction.to, () => {
+            actions++;
+            checkVictory();
+            if (gamePhase !== 'game_over') {
+              setTimeout(doAiAction, 600);
+            }
+          });
+        } else {
+          executeAiReinforce(bestAction.from, bestAction.to, () => {
+            actions++;
+            setTimeout(doAiAction, 400);
+          });
+        }
+      } else {
+        // No good action, end AI turn
+        actions = maxAiActions;
+        doAiAction();
+      }
+    }
+
+    setTimeout(doAiAction, 400);
+  }
+
+  function executeAiAttack(fromId: string, toId: string, callback: () => void) {
+    const from = getNode(fromId);
+    const to = getNode(toId);
+
+    if (to.owner === NEUTRAL) {
+      from.processes -= 1;
+      spawnParticles(from, to, RED, 3);
+      setTimeout(() => {
+        to.owner = AI;
+        to.processes = 1;
+        to.color = { ...RED };
+        to.flashTimer = 0.5;
+        to.flashColor = { r: 255, g: 255, b: 255 };
+        spawnBattleEffect(to, RED);
+        updateHUD();
+        callback();
+      }, 400);
+    } else {
+      // Attack player node
+      const defense = to.processes + getDefenseBonus(toId);
+
+      // Secret Gate block
+      if (toId === 'secretgate' && Math.random() < 0.5) {
+        from.processes -= 1;
+        spawnParticles(from, to, RED, 2);
+        setTimeout(() => {
+          to.flashTimer = 0.5;
+          to.flashColor = { r: 50, g: 200, b: 255 };
+          showToast('Your Secret Gate blocked the AI attack!');
+          updateHUD();
+          callback();
+        }, 400);
+        return;
+      }
+
+      const cost = defense + 1;
+      from.processes -= cost;
+      spawnParticles(from, to, RED, Math.min(8, cost));
+      setTimeout(() => {
+        to.owner = AI;
+        to.processes = 1;
+        to.color = { ...RED };
+        to.flashTimer = 0.5;
+        to.flashColor = { r: 255, g: 255, b: 255 };
+        spawnBattleEffect(to, RED);
+
+        // Lightning splash for AI
+        if (fromId === 'lightning' && getNode('lightning').owner === AI) {
+          const splashTargets = adjacency[toId].filter(adjId => {
+            const adj = getNode(adjId);
+            return adj.owner === PLAYER;
+          });
+          if (splashTargets.length > 0) {
+            const splashId = splashTargets[Math.floor(Math.random() * splashTargets.length)];
+            const splashNode = getNode(splashId);
+            splashNode.processes = Math.max(0, splashNode.processes - 1);
+            splashNode.flashTimer = 0.5;
+            splashNode.flashColor = { r: 200, g: 210, b: 255 };
+            spawnBattleEffect(splashNode, { r: 200, g: 210, b: 255 });
+          }
+        }
+
+        updateHUD();
+        callback();
+      }, 400);
+    }
+  }
+
+  function executeAiReinforce(fromId: string, toId: string, callback: () => void) {
+    const from = getNode(fromId);
+    const to = getNode(toId);
+    const amount = Math.max(1, Math.floor(from.processes / 2));
+    from.processes -= amount;
+    spawnParticles(from, to, RED, amount);
+    setTimeout(() => {
+      to.processes += amount;
+      updateHUD();
+      callback();
+    }, 300);
+  }
+
+  function generateProcesses(owner: string) {
+    nodes.forEach(node => {
+      if (node.owner !== owner) return;
+
+      let gen = 1;
+
+      // MAIA: generates 2 instead of 1
+      if (node.id === 'maia') gen = 2;
+
+      // Spotify: adjacent owned nodes get +0.5
+      const adj = adjacency[node.id];
+      for (const adjId of adj) {
+        const adjNode = getNode(adjId);
+        if (adjId === 'spotify' && adjNode.owner === owner) {
+          gen += 0.5;
+          break;
+        }
+      }
+
+      node.processes += Math.floor(gen);
+      // Track fractional separately - simplified: every 2 turns the bonus kicks in
+      if (gen % 1 > 0 && turnNumber % 2 === 0) {
+        node.processes += 1;
+      }
+    });
+  }
+
+  function checkVictory() {
+    const playerCount = nodes.filter(n => n.owner === PLAYER).length;
+    const aiCount = nodes.filter(n => n.owner === AI).length;
+
+    if (playerCount === nodes.length) {
+      gamePhase = 'game_over';
+      resultTitle.textContent = 'VICTORY';
+      resultTitle.style.color = `rgb(${PURPLE.r},${PURPLE.g},${PURPLE.b})`;
+      resultSub.textContent = `Network captured in ${turnNumber} turns`;
+      overlayEl.classList.add('active');
+    } else if (aiCount === nodes.length || playerCount === 0) {
+      gamePhase = 'game_over';
+      resultTitle.textContent = 'DEFEAT';
+      resultTitle.style.color = `rgb(${RED.r},${RED.g},${RED.b})`;
+      resultSub.textContent = `Network lost after ${turnNumber} turns`;
+      overlayEl.classList.add('active');
+    }
+    updateHUD();
+  }
+
+  // ============================================================
+  // EFFECTS
+  // ============================================================
+
+  function spawnParticles(from: GameNode, to: GameNode, color: { r: number; g: number; b: number }, count: number) {
+    for (let i = 0; i < count; i++) {
+      const sx = from.screenX + (Math.random() - 0.5) * 10;
+      const sy = from.screenY + (Math.random() - 0.5) * 10;
+      particles.push({
+        sx, sy,
+        x: sx, y: sy,
+        tx: to.screenX + (Math.random() - 0.5) * 10,
+        ty: to.screenY + (Math.random() - 0.5) * 10,
+        progress: 0,
+        speed: 2.0 + Math.random() * 1.0 + i * 0.15,
+        color: { ...color },
+        size: 2.5 + Math.random() * 1.5,
+      });
+    }
+  }
+
+  function spawnBattleEffect(node: GameNode, color: { r: number; g: number; b: number }) {
+    const effect: BattleEffect = {
+      x: node.screenX,
+      y: node.screenY,
+      timer: 0.6,
+      maxTime: 0.6,
+      particles: [],
+    };
+
+    for (let i = 0; i < 20; i++) {
+      const angle = (Math.PI * 2 * i) / 20 + Math.random() * 0.3;
+      effect.particles.push({
+        dx: Math.cos(angle),
+        dy: Math.sin(angle),
+        color: { r: color.r + Math.random() * 30, g: color.g + Math.random() * 30, b: color.b + Math.random() * 30 },
+        speed: 30 + Math.random() * 40,
+      });
+    }
+
+    battleEffects.push(effect);
+  }
+
+  // ============================================================
+  // HUD
+  // ============================================================
+
+  function updateHUD() {
+    const playerCount = nodes.filter(n => n.owner === PLAYER).length;
+    const aiCount = nodes.filter(n => n.owner === AI).length;
+    const neutralCount = nodes.filter(n => n.owner === NEUTRAL).length;
+
+    hudPlayerNodes.textContent = String(playerCount);
+    hudAiNodes.textContent = String(aiCount);
+    hudNeutralNodes.textContent = String(neutralCount);
+    hudTurn.textContent = `TURN ${turnNumber}`;
+
+    switch (gamePhase) {
+      case 'pick_hq':
+        hudPhase.textContent = 'SELECT YOUR HQ';
+        endTurnBtn.disabled = true;
+        break;
+      case 'player_select_source':
+      case 'player_turn':
+        hudPhase.textContent = `YOUR TURN (${maxActionsPerTurn - actionsThisTurn} actions left)`;
+        endTurnBtn.disabled = false;
+        break;
+      case 'player_select_target':
+        hudPhase.textContent = 'SELECT TARGET';
+        endTurnBtn.disabled = false;
+        break;
+      case 'ai_turn':
+        hudPhase.textContent = 'AI THINKING...';
+        endTurnBtn.disabled = true;
+        break;
+      case 'game_over':
+        hudPhase.textContent = 'GAME OVER';
+        endTurnBtn.disabled = true;
+        break;
+    }
+  }
+
+  function showToast(msg: string) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('visible');
+    setTimeout(() => toastEl.classList.remove('visible'), 2000);
+  }
+
+  // ============================================================
+  // UTILITIES
+  // ============================================================
+
+  function getNode(id: string): GameNode {
+    return nodes.find(n => n.id === id)!;
+  }
+
+  function lerp(a: number, b: number, t: number): number {
+    return a + (b - a) * t;
+  }
+
+  function lerpColor(a: { r: number; g: number; b: number }, b: { r: number; g: number; b: number }, t: number) {
+    return {
+      r: Math.round(lerp(a.r, b.r, t)),
+      g: Math.round(lerp(a.g, b.g, t)),
+      b: Math.round(lerp(a.b, b.b, t)),
+    };
+  }
+
+  function dist(a: { screenX: number; screenY: number }, b: { screenX: number; screenY: number }): number {
+    const dx = a.screenX - b.screenX;
+    const dy = a.screenY - b.screenY;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  // ============================================================
+  // INITIALIZATION
+  // ============================================================
+
+  // Expose globally so dashboard can launch it
+  (window as any).launchNetworkConquest = () => {
+    initGame();
+    startGame();
+  };
+
+  (window as any).closeNetworkConquest = () => {
+    closeGame();
+  };
+
+  // Handle keyboard
+  document.addEventListener('keydown', (e) => {
+    if (!gameActive) return;
+    if (e.key === 'Escape') {
+      if (gamePhase === 'player_select_target') {
+        selectedNodeId = null;
+        gamePhase = 'player_select_source';
+        updateHUD();
+      } else {
+        closeGame();
+      }
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      if (gamePhase === 'player_select_source' || gamePhase === 'player_turn') {
+        endPlayerTurn();
+      }
+    }
+  });
+})();
+</script>

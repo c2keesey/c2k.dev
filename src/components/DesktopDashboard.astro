@@ -182,6 +182,9 @@ const edgeMidpoints = edges.map(edge => {
     <span class="dashboard-label">PROJECT NETWORK</span>
     <span class="dashboard-status">{statusText}</span>
     <span class="dashboard-sync" id="dashboard-sync">SYNC —</span>
+    <button class="dashboard-play-btn" id="dashboard-play-btn" title="Play Network Conquest">
+      <span class="play-icon">▶</span> PLAY
+    </button>
   </div>
 
   <!-- Resource HUD -->
@@ -317,6 +320,16 @@ const edgeMidpoints = edges.map(edge => {
     const backdrop = document.getElementById('dashboard-focus-backdrop')!;
     const focusContent = document.getElementById('dashboard-focus-content')!;
     const focusCloseBtn = document.getElementById('focus-close')!;
+
+    // Play button launches Network Conquest
+    const playBtn = document.getElementById('dashboard-play-btn');
+    if (playBtn) {
+      playBtn.addEventListener('click', () => {
+        if (typeof (window as any).launchNetworkConquest === 'function') {
+          (window as any).launchNetworkConquest();
+        }
+      });
+    }
 
     // Map project IDs to their showcase component selectors in .projects-mobile
     const showcaseSelectors: Record<string, string> = {
@@ -1159,6 +1172,31 @@ const edgeMidpoints = edges.map(edge => {
     font-size: 0.45rem;
     color: rgba(255, 255, 255, 0.12);
     letter-spacing: 0.08em;
+  }
+
+  .dashboard-play-btn {
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    padding: 0.2rem 0.6rem;
+    border: 1px solid rgba(168, 85, 247, 0.25);
+    background: rgba(168, 85, 247, 0.08);
+    color: rgba(168, 85, 247, 0.6);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .dashboard-play-btn:hover {
+    background: rgba(168, 85, 247, 0.18);
+    border-color: rgba(168, 85, 247, 0.5);
+    color: rgba(168, 85, 247, 0.9);
+  }
+  .play-icon {
+    font-size: 0.45rem;
   }
 
   /* ── SVG edges ── */
