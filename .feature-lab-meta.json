@@ -1,0 +1,6 @@
+{
+  "title": "Edge Flow Acceleration on Hover",
+  "description": "Highlighted edges rush faster (4s→1.2s) and dimmed edges nearly freeze (4s→14s) when hovering a node, making the network feel reactive like data flowing through active connections.",
+  "files_changed": ["src/components/DesktopDashboard.astro", "src/components/MobileNetworkView.astro"],
+  "viewport": "both"
+}
