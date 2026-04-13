@@ -1,0 +1,6 @@
+{
+  "title": "Status Dot Ping Ring on Expand",
+  "description": "When you click a project node (desktop) or tap a card (mobile), the status dot emits a sonar-style ring that expands outward and fades — like pinging that system to check its status.",
+  "files_changed": ["src/components/DesktopDashboard.astro", "src/components/MobileNetworkView.astro"],
+  "viewport": "both"
+}
