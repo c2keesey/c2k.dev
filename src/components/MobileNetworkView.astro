@@ -282,7 +282,7 @@ for (const edge of edges) {
         {i < projects.length - 1 && gaps[i].labels.length > 0 && (
           <div class="mn-gap" data-gap={String(i)}>
             {gaps[i].labels.map(l => (
-              <span class="mn-gap-label" style={`color: ${l.color};`} data-from={l.from} data-to={l.to}>
+              <span class="mn-gap-label" style={`color: ${l.color};`} data-from={l.from} data-to={l.to} data-text={l.text}>
                 {l.text}
               </span>
             ))}
@@ -312,6 +312,48 @@ function initMobileNetwork() {
   let focusedCard: HTMLElement | null = null;
   let focusedShowcase: HTMLElement | null = null;
   let focusedShowcaseParent: HTMLElement | null = null;
+
+  const scrambleChars = '0123456789abcdefABCDEF~!@#$%^&*()+=_';
+  const activeScrambles = new WeakSet<HTMLElement>();
+
+  function scrambleLabel(label: HTMLElement) {
+    const target = label.dataset.text || '';
+    if (!target || activeScrambles.has(label)) return;
+    activeScrambles.add(label);
+
+    const duration = 400;
+    const birthWindow = duration * 0.25;
+    const resolveWindow = duration * 0.75;
+    const birthOffsets: number[] = [];
+    const resolveOffsets: number[] = [];
+
+    for (let i = 0; i < target.length; i++) {
+      const bias = (i / target.length) * birthWindow * 0.5;
+      birthOffsets[i] = bias + Math.random() * birthWindow * 0.5;
+      resolveOffsets[i] = birthWindow + bias + Math.random() * resolveWindow * 0.4;
+    }
+
+    let start: number | null = null;
+    const step = (ts: number) => {
+      if (!start) start = ts;
+      const elapsed = ts - start;
+      let result = '';
+      for (let i = 0; i < target.length; i++) {
+        if (target[i] === ' ') { result += ' '; }
+        else if (elapsed >= resolveOffsets[i]) { result += target[i]; }
+        else if (elapsed >= birthOffsets[i]) { result += scrambleChars[Math.floor(Math.random() * scrambleChars.length)]; }
+        else { result += '\u2013'; }
+      }
+      label.textContent = result;
+      if (elapsed < duration) {
+        requestAnimationFrame(step);
+      } else {
+        label.textContent = target;
+        activeScrambles.delete(label);
+      }
+    };
+    requestAnimationFrame(step);
+  }
 
   // ── Position SVG connection lines ──
   function updateConnections() {
@@ -517,8 +559,10 @@ function initMobileNetwork() {
         const from = label.dataset.from || '';
         const to = label.dataset.to || '';
         if (from === projectId || to === projectId) {
+          const wasVisible = label.classList.contains('visible');
           label.classList.add('visible');
           label.classList.remove('dimmed');
+          if (!wasVisible) scrambleLabel(label);
           hasVisible = true;
         } else {
           label.classList.add('dimmed');
