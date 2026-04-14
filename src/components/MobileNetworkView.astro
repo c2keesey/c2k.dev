@@ -230,7 +230,7 @@ for (const edge of edges) {
             <div class="mn-card-top">
               <span class="mn-dot" data-status={p.status}></span>
               <span class="mn-name text-scramble" data-text={p.name} data-delay={String(150 + i * 50)} data-always="false">{p.name}</span>
-              <span class={`mn-status-label ${p.status.toLowerCase()}`}>{p.status}</span>
+              <span class={`mn-status-label ${p.status.toLowerCase()} text-scramble`} data-text={p.status} data-delay={String(400 + i * 70)} data-always="false">{p.status}</span>
             </div>
             <div class="mn-compact-sub">
               <span class="mn-tagline">{p.tagline}</span>

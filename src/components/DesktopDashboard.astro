@@ -291,7 +291,7 @@ const edgeMidpoints = edges.map(edge => {
       data-project={p.id}
       data-edges={JSON.stringify(nodeEdgeMap[p.id])}
     >
-      <span class={`node-status-label ${p.status.toLowerCase()}`}>{p.status}</span>
+      <span class={`node-status-label ${p.status.toLowerCase()} text-scramble`} data-text={p.status} data-delay={String(500 + i * 80)} data-always="false">{p.status}</span>
       <div class="node-compact">
         <div class="node-top-row">
           <span class="node-status-dot" data-status={p.status}></span>
