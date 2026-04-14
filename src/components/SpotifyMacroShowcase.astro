@@ -407,8 +407,9 @@
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        btns.forEach(b => b.classList.remove('sm-active'));
-        btn.classList.add('sm-active');
+        btns.forEach(b => { b.classList.remove('sm-active'); b.classList.remove('sm-icon-pulse'); });
+        btn.classList.add('sm-active', 'sm-icon-pulse');
+        btn.addEventListener('animationend', () => btn.classList.remove('sm-icon-pulse'), { once: true });
         activeAuto = (btn as HTMLElement).dataset.auto || 'flow';
         // Reset particles
         particles = [];
@@ -531,6 +532,17 @@
     font-size: 1rem;
     line-height: 1;
     color: rgba(30, 215, 96, 0.7);
+    transition: color 0.2s;
+  }
+
+  .sm-auto-card.sm-icon-pulse .sm-auto-icon {
+    animation: sm-icon-activate 0.3s cubic-bezier(.2, .8, .2, 1);
+  }
+
+  @keyframes sm-icon-activate {
+    0% { transform: scale(1); filter: brightness(1); }
+    40% { transform: scale(1.4); filter: brightness(1.8); }
+    100% { transform: scale(1); filter: brightness(1); }
   }
 
   .sm-auto-info {
