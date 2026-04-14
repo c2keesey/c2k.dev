@@ -1,0 +1,6 @@
+{
+  "title": "Edge Label Scramble-Decode on Hover/Tap",
+  "description": "Edge labels between project nodes now scramble-decode through random glyphs before resolving to their text when they appear on hover (desktop) or card tap (mobile), matching the site's data-resolving animation language.",
+  "files_changed": ["src/components/DesktopDashboard.astro", "src/components/MobileNetworkView.astro"],
+  "viewport": "both"
+}
