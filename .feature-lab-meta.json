@@ -1,0 +1,6 @@
+{
+  "title": "Edge Label Scramble on Hover/Tap",
+  "description": "Edge labels between project nodes now scramble-resolve through hex glyphs before showing their text, matching the site's data-resolving animation philosophy. Works on both desktop hover and mobile tap.",
+  "files_changed": ["src/components/DesktopDashboard.astro", "src/components/MobileNetworkView.astro"],
+  "viewport": "both"
+}
