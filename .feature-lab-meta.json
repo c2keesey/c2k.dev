@@ -1,0 +1,6 @@
+{
+  "title": "Status Label Scramble on Panel Enter",
+  "description": "Node status labels (ONLINE, DEPLOYING, STANDBY) scramble-decode when navigating to the Projects panel — like each system is running diagnostics before reporting its operational state.",
+  "files_changed": ["src/components/DesktopDashboard.astro", "src/components/MobileNetworkView.astro"],
+  "viewport": "both"
+}
