@@ -275,6 +275,7 @@ const edgeMidpoints = edges.map(edge => {
       class="edge-label"
       style={`left: ${edgeMidpoints[i].x}%; top: ${edgeMidpoints[i].y}%; --edge-color: ${edge.color};`}
       data-edge-index={String(i)}
+      data-text={edge.label}
     >
       {edge.label}
     </div>
@@ -371,6 +372,42 @@ const edgeMidpoints = edges.map(edge => {
     const edgeLabels = dashboard.querySelectorAll<HTMLElement>('.edge-label');
     const nodeEdgeMap: Record<string, number[]> = JSON.parse(dashboard.dataset.nodeEdges || '{}');
 
+    const GLYPHS = '0123456789abcdefABCDEF~!@#$%^&*+=_';
+    const scrambleTimers = new Map<HTMLElement, number>();
+
+    function scrambleLabel(el: HTMLElement) {
+      const prev = scrambleTimers.get(el);
+      if (prev) cancelAnimationFrame(prev);
+
+      const target = el.dataset.text || '';
+      const len = target.length;
+      const duration = 350;
+      const start = performance.now();
+
+      function tick(now: number) {
+        const elapsed = now - start;
+        const progress = Math.min(elapsed / duration, 1);
+        let out = '';
+        for (let i = 0; i < len; i++) {
+          const charThreshold = i / len;
+          if (progress > charThreshold + 0.4 || progress >= 1) {
+            out += target[i];
+          } else if (progress > charThreshold) {
+            out += GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+          } else {
+            out += '–';
+          }
+        }
+        el.textContent = out;
+        if (progress < 1) {
+          scrambleTimers.set(el, requestAnimationFrame(tick));
+        } else {
+          scrambleTimers.delete(el);
+        }
+      }
+      scrambleTimers.set(el, requestAnimationFrame(tick));
+    }
+
     const overlay = document.getElementById('dashboard-focus-overlay')!;
     const backdrop = document.getElementById('dashboard-focus-backdrop')!;
     const focusContent = document.getElementById('dashboard-focus-content')!;
@@ -419,7 +456,9 @@ const edgeMidpoints = edges.map(edge => {
 
       edgeLabels.forEach((label, i) => {
         if (connectedEdges.has(i)) {
+          const wasVisible = label.classList.contains('visible');
           label.classList.add('visible');
+          if (!wasVisible) scrambleLabel(label);
         } else {
           label.classList.remove('visible');
         }

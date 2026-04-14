@@ -282,7 +282,7 @@ for (const edge of edges) {
         {i < projects.length - 1 && gaps[i].labels.length > 0 && (
           <div class="mn-gap" data-gap={String(i)}>
             {gaps[i].labels.map(l => (
-              <span class="mn-gap-label" style={`color: ${l.color};`} data-from={l.from} data-to={l.to}>
+              <span class="mn-gap-label" style={`color: ${l.color};`} data-from={l.from} data-to={l.to} data-text={l.text}>
                 {l.text}
               </span>
             ))}
@@ -312,6 +312,42 @@ function initMobileNetwork() {
   let focusedCard: HTMLElement | null = null;
   let focusedShowcase: HTMLElement | null = null;
   let focusedShowcaseParent: HTMLElement | null = null;
+
+  const GLYPHS = '0123456789abcdefABCDEF~!@#$%^&*+=_';
+  const scrambleTimers = new Map<HTMLElement, number>();
+
+  function scrambleLabel(el: HTMLElement) {
+    const prev = scrambleTimers.get(el);
+    if (prev) cancelAnimationFrame(prev);
+
+    const target = el.dataset.text || '';
+    const len = target.length;
+    const duration = 350;
+    const start = performance.now();
+
+    function tick(now: number) {
+      const elapsed = now - start;
+      const progress = Math.min(elapsed / duration, 1);
+      let out = '';
+      for (let i = 0; i < len; i++) {
+        const charThreshold = i / len;
+        if (progress > charThreshold + 0.4 || progress >= 1) {
+          out += target[i];
+        } else if (progress > charThreshold) {
+          out += GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+        } else {
+          out += '–';
+        }
+      }
+      el.textContent = out;
+      if (progress < 1) {
+        scrambleTimers.set(el, requestAnimationFrame(tick));
+      } else {
+        scrambleTimers.delete(el);
+      }
+    }
+    scrambleTimers.set(el, requestAnimationFrame(tick));
+  }
 
   // ── Position SVG connection lines ──
   function updateConnections() {
@@ -517,8 +553,10 @@ function initMobileNetwork() {
         const from = label.dataset.from || '';
         const to = label.dataset.to || '';
         if (from === projectId || to === projectId) {
+          const wasVisible = label.classList.contains('visible');
           label.classList.add('visible');
           label.classList.remove('dimmed');
+          if (!wasVisible) scrambleLabel(label);
           hasVisible = true;
         } else {
           label.classList.add('dimmed');
