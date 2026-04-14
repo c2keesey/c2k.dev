@@ -532,6 +532,52 @@ import '../styles/global.css';
     statusDot.className = 'status-dot ' + className;
   }
 
+  let statusScrambleRaf = 0;
+  let lastStatusString = '';
+  function scrambleStatusText(target: string, duration = 600) {
+    if (target === lastStatusString) return;
+    lastStatusString = target;
+    cancelAnimationFrame(statusScrambleRaf);
+    const chars = '0123456789ABCDEF~╳░▒·';
+    const len = target.length;
+    const birth: number[] = [];
+    const resolve: number[] = [];
+    const bw = duration * 0.25;
+    const rw = duration * 0.75;
+    for (let i = 0; i < len; i++) {
+      const bias = (i / len) * bw * 0.6;
+      birth[i] = bias + Math.random() * bw * 0.4;
+      resolve[i] = bw + bias + Math.random() * rw * 0.3;
+    }
+    statusText.style.transition = 'none';
+    statusText.style.color = 'var(--text-quaternary)';
+    const start = performance.now();
+    function frame(ts: number) {
+      const elapsed = ts - start;
+      if (elapsed < duration) {
+        let result = '';
+        for (let i = 0; i < len; i++) {
+          if (target[i] === ' ' || target[i] === '\u00b7') {
+            result += target[i];
+          } else if (elapsed >= resolve[i]) {
+            result += target[i];
+          } else if (elapsed >= birth[i]) {
+            result += chars[Math.floor(Math.random() * chars.length)];
+          } else {
+            result += '–';
+          }
+        }
+        statusText.textContent = result;
+        statusScrambleRaf = requestAnimationFrame(frame);
+      } else {
+        statusText.textContent = target;
+        statusText.style.transition = 'color 0.15s ease-out';
+        statusText.style.color = 'var(--text-muted)';
+      }
+    }
+    statusScrambleRaf = requestAnimationFrame(frame);
+  }
+
   // Scramble a stat value from noise into the real value
   function scrambleStat(el: HTMLElement, target: string, duration = 550) {
     const digits = '0123456789';
@@ -578,7 +624,7 @@ import '../styles/global.css';
 
       if (data.status === 'offline') {
         setStatusState(STATUS_COLORS.offline, 'offline');
-        statusText.textContent = 'OPTIPLEX OFFLINE';
+        scrambleStatusText('OPTIPLEX OFFLINE');
         return;
       }
 
@@ -635,7 +681,7 @@ import '../styles/global.css';
       const maxPriority = isMobile ? 2 : 4;
       const visibleSegments = segments.filter(s => s.priority <= maxPriority);
 
-      statusText.textContent = visibleSegments.map(s => s.text).join(' \u00b7 ');
+      scrambleStatusText(visibleSegments.map(s => s.text).join(' \u00b7 '));
 
       // Populate systems widget — staggered cascade like data packets arriving
       const sysServices = document.getElementById('sys-services');
@@ -653,7 +699,7 @@ import '../styles/global.css';
       });
     } catch {
       setStatusState(STATUS_COLORS.offline, 'offline');
-      statusText.textContent = 'SIGNAL LOST';
+      scrambleStatusText('SIGNAL LOST');
     }
   }
 
