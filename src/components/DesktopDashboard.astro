@@ -275,6 +275,7 @@ const edgeMidpoints = edges.map(edge => {
       class="edge-label"
       style={`left: ${edgeMidpoints[i].x}%; top: ${edgeMidpoints[i].y}%; --edge-color: ${edge.color};`}
       data-edge-index={String(i)}
+      data-text={edge.label}
     >
       {edge.label}
     </div>
@@ -392,6 +393,29 @@ const edgeMidpoints = edges.map(edge => {
     let focusedShowcase: HTMLElement | null = null;
     let focusedShowcaseParent: HTMLElement | null = null;
 
+    const scrambleChars = '0123456789abcdefABCDEF~#$%&';
+    function scrambleLabel(el: HTMLElement) {
+      const target = el.dataset.text || '';
+      if (!target.trim()) return;
+      const duration = 350;
+      let start: number | null = null;
+      const step = (ts: number) => {
+        if (!start) start = ts;
+        const progress = Math.min((ts - start) / duration, 1);
+        let out = '';
+        for (let c = 0; c < target.length; c++) {
+          if (target[c] === ' ') out += ' ';
+          else if (progress > 0.5 + (c / Math.max(target.length, 1)) * 0.4) out += target[c];
+          else if (progress > 0.05) out += scrambleChars[Math.floor(Math.random() * scrambleChars.length)];
+          else out += '–';
+        }
+        el.textContent = out;
+        if (progress < 1) requestAnimationFrame(step);
+        else el.textContent = target;
+      };
+      requestAnimationFrame(step);
+    }
+
     function highlightNode(node: HTMLElement) {
       const projectId = node.dataset.project || '';
       const connectedEdges = new Set(nodeEdgeMap[projectId] || []);
@@ -419,6 +443,7 @@ const edgeMidpoints = edges.map(edge => {
 
       edgeLabels.forEach((label, i) => {
         if (connectedEdges.has(i)) {
+          if (!label.classList.contains('visible')) scrambleLabel(label);
           label.classList.add('visible');
         } else {
           label.classList.remove('visible');

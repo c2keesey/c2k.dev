@@ -282,7 +282,7 @@ for (const edge of edges) {
         {i < projects.length - 1 && gaps[i].labels.length > 0 && (
           <div class="mn-gap" data-gap={String(i)}>
             {gaps[i].labels.map(l => (
-              <span class="mn-gap-label" style={`color: ${l.color};`} data-from={l.from} data-to={l.to}>
+              <span class="mn-gap-label" style={`color: ${l.color};`} data-from={l.from} data-to={l.to} data-text={l.text}>
                 {l.text}
               </span>
             ))}
@@ -312,6 +312,29 @@ function initMobileNetwork() {
   let focusedCard: HTMLElement | null = null;
   let focusedShowcase: HTMLElement | null = null;
   let focusedShowcaseParent: HTMLElement | null = null;
+
+  const scrambleChars = '0123456789abcdefABCDEF~#$%&';
+  function scrambleLabel(el: HTMLElement) {
+    const target = el.dataset.text || '';
+    if (!target.trim()) return;
+    const duration = 350;
+    let start: number | null = null;
+    const step = (ts: number) => {
+      if (!start) start = ts;
+      const progress = Math.min((ts - start) / duration, 1);
+      let out = '';
+      for (let c = 0; c < target.length; c++) {
+        if (target[c] === ' ') out += ' ';
+        else if (progress > 0.5 + (c / Math.max(target.length, 1)) * 0.4) out += target[c];
+        else if (progress > 0.05) out += scrambleChars[Math.floor(Math.random() * scrambleChars.length)];
+        else out += '–';
+      }
+      el.textContent = out;
+      if (progress < 1) requestAnimationFrame(step);
+      else el.textContent = target;
+    };
+    requestAnimationFrame(step);
+  }
 
   // ── Position SVG connection lines ──
   function updateConnections() {
@@ -517,6 +540,7 @@ function initMobileNetwork() {
         const from = label.dataset.from || '';
         const to = label.dataset.to || '';
         if (from === projectId || to === projectId) {
+          if (!label.classList.contains('visible')) scrambleLabel(label);
           label.classList.add('visible');
           label.classList.remove('dimmed');
           hasVisible = true;
