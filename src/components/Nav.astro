@@ -331,12 +331,46 @@ const links = [
 </style>
 
 <script>
+  const NAV_CHARS = '0123456789abcdefABCDEF~!@#$%^&*()';
+
+  function scrambleLabel(el: HTMLElement) {
+    const target = el.textContent?.trim() || '';
+    if (!target) return;
+    const duration = 350;
+    const resolveOffsets: number[] = [];
+    for (let i = 0; i < target.length; i++) {
+      const bias = (i / target.length) * duration * 0.3;
+      resolveOffsets[i] = bias + Math.random() * duration * 0.6;
+    }
+    let start: number | null = null;
+    const step = (ts: number) => {
+      if (!start) start = ts;
+      const elapsed = ts - start;
+      let out = '';
+      for (let i = 0; i < target.length; i++) {
+        if (target[i] === ' ') { out += ' '; }
+        else if (elapsed >= resolveOffsets[i]) { out += target[i]; }
+        else { out += NAV_CHARS[Math.floor(Math.random() * NAV_CHARS.length)]; }
+      }
+      el.textContent = out;
+      if (elapsed < duration) requestAnimationFrame(step);
+      else el.textContent = target;
+    };
+    requestAnimationFrame(step);
+  }
+
+  function scrambleDesktopLink(index: number) {
+    const links = document.querySelectorAll<HTMLAnchorElement>('#nav-links .nav-link');
+    if (links[index]) scrambleLabel(links[index]);
+  }
+
   function initBottomNav() {
     const bottomNav = document.getElementById('bottom-nav');
     if (!bottomNav) return;
 
     const tabs = bottomNav.querySelectorAll<HTMLButtonElement>('.bottom-tab');
     const highlight = document.getElementById('bottom-nav-highlight') as HTMLElement;
+    let currentIdx = -1;
 
     // Pure math — no DOM measurement needed
     // Dynamically compute based on actual tab count (4 or 5)
@@ -363,10 +397,17 @@ const links = [
     }
 
     function setActiveTab(index: number) {
+      const changed = index !== currentIdx;
+      currentIdx = index;
       tabs.forEach((tab, i) => {
         tab.setAttribute('data-active', String(i === index));
       });
       moveHighlight(index);
+      if (changed) {
+        const label = tabs[index]?.querySelector('.tab-label') as HTMLElement;
+        if (label) scrambleLabel(label);
+        scrambleDesktopLink(index);
+      }
     }
 
     // Determine initial active tab from URL
@@ -377,6 +418,7 @@ const links = [
     const activeIdx = Math.max(0, pages.findIndex(p =>
       p === '/' ? path === '/' || path === '' : path.startsWith(p)
     ));
+    currentIdx = activeIdx;
 
     // Set initial state without transitions
     if (highlight) highlight.style.transition = 'none';
