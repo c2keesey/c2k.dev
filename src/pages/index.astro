@@ -691,6 +691,35 @@ import '../styles/global.css';
       // Close all other tooltips
       document.querySelectorAll('.swatch-tooltip.visible').forEach(t => t.classList.remove('visible'));
       if (!wasVisible) tooltip.classList.add('visible');
+
+      // Color cascade: ripple the swatch color through fetch-key labels
+      const swatchHex = swatch.dataset.hex || '';
+      if (!swatchHex) return;
+      const fetchKeys = document.querySelectorAll<HTMLElement>('.about-fetch .fetch-key');
+      const dividers = document.querySelectorAll<HTMLElement>('.about-fetch .fetch-divider');
+      fetchKeys.forEach((key, i) => {
+        setTimeout(() => {
+          key.style.transition = 'color 0.06s ease-out';
+          key.style.color = swatchHex;
+          setTimeout(() => {
+            key.style.transition = 'color 0.4s ease-out';
+            key.style.color = '';
+          }, 120);
+        }, i * 35);
+      });
+      dividers.forEach((div, i) => {
+        const delay = (i + 1) * 5 * 35;
+        setTimeout(() => {
+          div.style.transition = 'background 0.06s ease-out, box-shadow 0.06s ease-out';
+          div.style.background = swatchHex;
+          div.style.boxShadow = `0 0 6px ${swatchHex}40`;
+          setTimeout(() => {
+            div.style.transition = 'background 0.4s ease-out, box-shadow 0.4s ease-out';
+            div.style.background = '';
+            div.style.boxShadow = '';
+          }, 120);
+        }, delay);
+      });
     });
   });
 
