@@ -1,0 +1,6 @@
+{
+  "title": "Nav label scramble on page switch",
+  "description": "When switching panels, the active nav label (mobile bottom tab + desktop top nav) does a quick character-level scramble-decode effect, matching the site's data-resolving animation language.",
+  "files_changed": ["src/components/Nav.astro"],
+  "viewport": "both"
+}
