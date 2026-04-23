@@ -327,15 +327,22 @@ import '../styles/global.css';
 
 <script>
   // Hero scramble: decode "CHRISTOPHER CARSON KEESEY"
-  (function heroScramble() {
-    const el = document.getElementById('hero-title');
-    if (!el) return;
+  const heroEl = document.getElementById('hero-title');
+  const heroWrapper = document.querySelector<HTMLElement>('.hero-title-wrapper');
+  let heroScrambling = false;
+
+  function runHeroScramble() {
+    if (!heroEl || heroScrambling) return;
+    heroScrambling = true;
+    heroEl.classList.remove('decoding');
+    void heroEl.offsetWidth;
+    heroEl.classList.add('decoding');
 
     const chars = '0123456789ABCDEF~!@#$%^&*()+=_';
     const name = 'CHRISTOPHER CARSON KEESEY';
     const duration = 900;
 
-    el.textContent = name.replace(/[^ ]/g, '–');
+    heroEl.textContent = name.replace(/[^ ]/g, '–');
 
     const birth: number[] = [];
     const resolve: number[] = [];
@@ -349,10 +356,11 @@ import '../styles/global.css';
 
     let start: number | null = null;
     function step(ts: number) {
+      if (!heroEl) return;
       if (!start) start = ts;
       const elapsed = ts - start;
       if (elapsed < duration) {
-        el.textContent = '';
+        heroEl.textContent = '';
         const frag = document.createDocumentFragment();
         for (let i = 0; i < name.length; i++) {
           if (name[i] === ' ') {
@@ -371,14 +379,21 @@ import '../styles/global.css';
             frag.appendChild(span);
           }
         }
-        el.appendChild(frag);
+        heroEl.appendChild(frag);
         requestAnimationFrame(step);
       } else {
-        el.textContent = name;
+        heroEl.textContent = name;
+        heroScrambling = false;
+        setTimeout(() => heroEl.classList.remove('decoding'), 120);
       }
     }
     requestAnimationFrame(step);
-  })();
+  }
+
+  runHeroScramble();
+
+  // Click to re-decode — easter egg that reinforces the data-resolving theme
+  heroWrapper?.addEventListener('click', runHeroScramble);
 
   const container = document.getElementById('swipe-container')!
   const panels = container.querySelectorAll('.swipe-panel');
@@ -428,6 +443,7 @@ import '../styles/global.css';
         panels[activeIndex]?.querySelectorAll('.text-scramble').forEach(el => {
           el.dispatchEvent(new Event('scramble:trigger'));
         });
+        if (activeIndex === 0) runHeroScramble();
         // Sync mobile bottom nav
         window.dispatchEvent(new CustomEvent('nav:update', { detail: { index: activeIndex } }));
       }
@@ -483,6 +499,7 @@ import '../styles/global.css';
         panels[index]?.querySelectorAll('.text-scramble').forEach(el => {
           el.dispatchEvent(new Event('scramble:trigger'));
         });
+        if (index === 0) runHeroScramble();
         // Sync mobile bottom nav
         window.dispatchEvent(new CustomEvent('nav:update', { detail: { index } }));
       }
@@ -839,7 +856,17 @@ import '../styles/global.css';
   .hero-title-wrapper {
     position: relative;
     display: inline-block;
-    cursor: default;
+    cursor: pointer;
+    transition: opacity 0.15s ease-out;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .hero-title-wrapper:hover {
+    opacity: 0.85;
+  }
+
+  .hero-title-wrapper:active {
+    opacity: 0.7;
   }
 
   .hero-title {
@@ -853,6 +880,27 @@ import '../styles/global.css';
     background-clip: text;
     margin-bottom: 0.75rem;
     white-space: nowrap;
+  }
+
+  /* Holographic foil sweep synced with the decode animation.
+     Only the resolved characters pick up the pan since in-flight
+     glyph spans carry their own gradient. */
+  .hero-title.decoding {
+    background-image: linear-gradient(90deg, var(--purple), #d946ef, var(--orange), #d946ef, var(--purple));
+    background-size: 220% 100%;
+    background-repeat: no-repeat;
+    animation: hero-gradient-pan 1020ms cubic-bezier(.2, .8, .2, 1);
+  }
+
+  @keyframes hero-gradient-pan {
+    from { background-position: 100% 0; }
+    to { background-position: 0% 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-title.decoding {
+      animation: none;
+    }
   }
 
 
