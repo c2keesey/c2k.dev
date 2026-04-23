@@ -1,6 +1,0 @@
-{
-  "title": "Hero Title Holographic Foil Sweep",
-  "description": "Subtle gradient pan synced with the hero name decode animation — resolved characters pick up a shifting purple-to-orange sweep, reinforcing the data-resolving moment without adding any new elements.",
-  "files_changed": ["src/pages/index.astro"],
-  "viewport": "both"
-}
