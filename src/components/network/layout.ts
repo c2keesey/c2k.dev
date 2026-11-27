@@ -14,7 +14,8 @@
 import type { Edge, Project } from '@/data/projects';
 
 export type Pt = { x: number; y: number };
-export type Size = { w: number; h: number };
+/** top: where the frame starts, for pages that put their own content above the map */
+export type Size = { w: number; h: number; top?: number };
 export type Box = { l: number; t: number; r: number; b: number };
 
 export const CARD_H = 60;
@@ -49,7 +50,7 @@ export function place(p: Pick<Project, 'x' | 'y'>, size: Size): Pt {
   const frameW = Math.min(size.w, FRAME.maxW);
   const x0 = (size.w - frameW) / 2 + FRAME.side + cw / 2;
   const x1 = (size.w + frameW) / 2 - FRAME.side - cw / 2;
-  const y0 = FRAME.top;
+  const y0 = size.top ?? FRAME.top;
   const y1 = Math.max(y0 + 200, size.h - FRAME.bottom);
   return { x: Math.round(x0 + (p.x / 100) * (x1 - x0)), y: Math.round(y0 + (p.y / 100) * (y1 - y0)) };
 }

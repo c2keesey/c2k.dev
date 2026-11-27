@@ -25,7 +25,12 @@ import { CARD_H, EXPANDED_W, cardWidth, place, placeLabels, routeEdges, type Siz
 
 type Popup = { kind: 'node'; id: string; x: number; y: number } | { kind: 'edge'; index: number; x: number; y: number };
 
-export default function ProjectNetwork() {
+/**
+ * top: where station rows begin (default: below the title and telemetry). The one-page
+ * home sets it so the hero can sit on the map's own ground above the stations.
+ * headerTop: where the "Project network" title sits, so it labels the rows beneath it.
+ */
+export default function ProjectNetwork({ top, headerTop }: { top?: number; headerTop?: number } = {}) {
   const live = useNetworkLive();
   const mapRef = React.useRef<HTMLDivElement>(null);
   const [size, setSize] = React.useState<Size | null>(null);
@@ -40,10 +45,10 @@ export default function ProjectNetwork() {
   React.useLayoutEffect(() => {
     const el = mapRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setSize({ w: entry.contentRect.width, h: entry.contentRect.height }));
+    const ro = new ResizeObserver(([entry]) => setSize({ w: entry.contentRect.width, h: entry.contentRect.height, top }));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [top]);
 
   const routed = React.useMemo(() => (size ? routeEdges(PROJECTS, EDGES, size) : []), [size]);
 
@@ -226,7 +231,7 @@ export default function ProjectNetwork() {
           />
         ))}
 
-      <Header live={live} />
+      <Header live={live} top={headerTop} />
       <Legend routeFocus={routeFocus} onRouteFocus={(r) => { select(null); setRouteFocus(r); }} />
       <Telemetry live={live} />
       {game.activated && <GameHud tp={game.tp} rate={game.totalRate} />}
@@ -428,10 +433,10 @@ function ShowcaseDock({ project, side, live, onClose, onSelect }: { project: Pro
 
 /* ───────────── chrome: header, legend, telemetry ───────────── */
 
-function Header({ live }: { live: NetworkLive }) {
+function Header({ live, top }: { live: NetworkLive; top?: number }) {
   const { online, total } = live.nominal;
   return (
-    <div className="pointer-events-none absolute top-5 left-6 z-30 flex flex-col gap-1.5">
+    <div className="pointer-events-none absolute top-5 left-6 z-30 flex flex-col gap-1.5" style={top != null ? { top } : undefined}>
       <h1 className="font-display text-2xl text-foreground">
         <Scramble text="Project network" trigger="mount" />
       </h1>

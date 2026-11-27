@@ -9,13 +9,16 @@ import { MaiaFeature } from './MaiaFeature';
  * systems readout on the left, the MAIA showcase on the right. One island, so
  * /api/status and /api/activity are each polled once.
  */
-export default function HomeBoard() {
+export default function HomeBoard({ systemsOnDesktop = true }: { systemsOnDesktop?: boolean }) {
   const live = useNetworkLive();
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-8">
       <div className="flex min-w-0 flex-col gap-6">
         <Building repos={live.activity?.repos ?? null} />
-        <Systems live={live} />
+        {/* on the one-page home the map's telemetry already is this readout at desktop width */}
+        <div className={systemsOnDesktop ? undefined : 'lg:hidden'}>
+          <Systems live={live} />
+        </div>
       </div>
       <MaiaFeature live={live} />
     </div>

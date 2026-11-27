@@ -1,27 +1,50 @@
 ---
 /**
- * Home: the legacy home (name, bio, links, rotating quote, currently building,
- * systems, MAIA) brought onto the new foundation, over the view west from Ocean Beach.
- * Every push from the last day is a swell on that water, landing 24h after it was made.
+ * The whole site, on one page. There is no navbar because there is nowhere to go.
+ *
+ * Desktop: the project network is the ground the page stands on. The hero (name, bio,
+ * links, the rotating quote) sits on the map's own field above the stations, the map's
+ * telemetry is the systems readout, and "currently building" and MAIA sit just below
+ * the legend. The view west from Ocean Beach, with every push riding in as a swell,
+ * stays behind all of it.
+ *
+ * Phones can't hold the map as a ground, so the same order becomes a column: hero, the
+ * network as transit lines, then currently building, systems and MAIA.
  */
 import AppLayout from '@/layouts/AppLayout.astro';
 import Decode from '@/components/system/Decode.astro';
 import OceanWindow from '@/components/home/OceanWindow';
 import RotatingQuote from '@/components/home/RotatingQuote';
 import HomeBoard from '@/components/home/HomeBoard';
+import ProjectNetwork from '@/components/network/ProjectNetwork';
+import MobileNetwork from '@/components/network/MobileNetwork';
+import MaiaShowcase from '@/components/MaiaShowcase.astro';
+import C2kShowcase from '@/components/C2kShowcase.astro';
+import DotfilesShowcase from '@/components/DotfilesShowcase.astro';
+import StatuslineShowcase from '@/components/StatuslineShowcase.astro';
+import SpotifyMacroShowcase from '@/components/SpotifyMacroShowcase.astro';
+import FluxGauntletShowcase from '@/components/FluxGauntletShowcase.astro';
+import CorneShowcase from '@/components/CorneShowcase.astro';
+import LightningCloudShowcase from '@/components/LightningCloudShowcase.astro';
+import AllLookDifferentShowcase from '@/components/AllLookDifferentShowcase.astro';
 
 const LINKS = [
   { label: 'github', href: 'https://github.com/c2keesey' },
   { label: 'x', href: 'https://x.com/c2keesey' },
   { label: 'linkedin', href: 'https://linkedin.com/in/c2keesey' },
 ];
+
+/** desktop: where the map's title sits, and where its first row of stations starts */
+const MAP_TITLE_Y = 300;
+const MAP_ROWS_Y = 400;
 ---
 
-<AppLayout description="Christopher Keesey: CTO and context engineer at MAIA Analytics, Outer Sunset, SF.">
+<AppLayout description="Christopher Keesey: CTO and context engineer at MAIA Analytics, Outer Sunset, SF. Everything he builds, as a live network." bleed hideStrip>
   <OceanWindow client:only="react" swells />
 
-  <div class="mx-auto max-w-5xl">
-    <section class="pt-2 pb-10 lg:pt-8 lg:pb-14">
+  <div class="relative">
+    <!-- the hero: on the map's ground at desktop width, at the top of the column on phones -->
+    <section class="hero relative z-30 px-4 pt-10 pb-8 sm:px-6 lg:pointer-events-none lg:absolute lg:top-0 lg:left-0 lg:max-w-[52rem] lg:pt-12 lg:pb-0">
       <Decode
         as="h1"
         text="CHRISTOPHER CARSON KEESEY"
@@ -30,7 +53,7 @@ const LINKS = [
       />
       <p class="font-mono text-sm text-muted-foreground">
         <Decode text="CTO, context engineer " delay={150} />
-        <a href="https://maia-analytics.com" target="_blank" rel="noopener" class="text-primary hover:opacity-75">
+        <a href="https://maia-analytics.com" target="_blank" rel="noopener" class="pointer-events-auto text-primary hover:opacity-75">
           <Decode text="@maia_analytics" delay={150} />
         </a>
       </p>
@@ -38,20 +61,83 @@ const LINKS = [
       <ul class="mt-2 flex gap-3 font-mono text-xs">
         {LINKS.map((l) => (
           <li>
-            <a href={l.href} target="_blank" rel="noopener me" class="text-faint-foreground hover:text-primary">
+            <a href={l.href} target="_blank" rel="noopener me" class="pointer-events-auto text-faint-foreground hover:text-primary">
               <Decode text={l.label} delay={350} />
             </a>
           </li>
         ))}
       </ul>
-      <div class="mt-5">
+      <div class="pointer-events-auto mt-5 max-w-xl">
         <RotatingQuote client:load />
       </div>
     </section>
 
-    <HomeBoard client:load />
+    <!-- desktop: the network is the page's ground -->
+    <section id="network" aria-label="Project network" class="network-ground relative hidden lg:block" data-title-y={MAP_TITLE_Y}>
+      <ProjectNetwork client:media="(min-width: 1024px)" top={MAP_ROWS_Y} headerTop={MAP_TITLE_Y} />
+    </section>
+
+    <!-- phones: the same network as transit lines, straight after the hero -->
+    <section id="network-lines" aria-label="Project network" class="lg:hidden">
+      <MobileNetwork client:media="(max-width: 1023.98px)" />
+    </section>
+
+    <section aria-label="Now" class="relative z-10 mx-auto max-w-[1640px] px-4 pb-16 sm:px-6 lg:-mt-2 lg:px-9 lg:pb-20">
+      <HomeBoard client:load systemsOnDesktop={false} />
+    </section>
   </div>
+
+  <div class="showcase-source" aria-hidden="true">
+    <div data-showcase-src="maia"><MaiaShowcase /></div>
+    <div data-showcase-src="c2k"><C2kShowcase /></div>
+    <div data-showcase-src="dotfiles"><DotfilesShowcase /></div>
+    <div data-showcase-src="statusline"><StatuslineShowcase /></div>
+    <div data-showcase-src="spotify"><SpotifyMacroShowcase /></div>
+    <div data-showcase-src="flux"><FluxGauntletShowcase /></div>
+    <div data-showcase-src="corne"><CorneShowcase /></div>
+    <div data-showcase-src="lightning"><LightningCloudShowcase /></div>
+    <div data-showcase-src="alldifferent"><AllLookDifferentShowcase /></div>
+  </div>
+
+  <script>
+    // Old /projects links (and #project deep links) land here with the map in view.
+    import { PROJECT_BY_ID } from '@/data/projects';
+    const params = new URLSearchParams(location.search);
+    const hashId = decodeURIComponent(location.hash.slice(1));
+    if (params.get('at') === 'network' || (hashId && PROJECT_BY_ID[hashId])) {
+      const desktop = window.matchMedia('(min-width: 1024px)').matches;
+      const target = document.getElementById(desktop ? 'network' : 'network-lines');
+      if (target) {
+        const titleY = Number(target.dataset.titleY ?? 0);
+        const y = target.getBoundingClientRect().top + window.scrollY + (desktop ? titleY - 24 : 0);
+        window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
+      }
+      if (params.has('at')) history.replaceState(null, '', location.pathname + location.hash);
+    }
+  </script>
 </AppLayout>
+
+<style>
+  /* tall enough that the stations get a full screen of their own below the hero */
+  .network-ground {
+    height: max(calc(100dvh + 230px), 1120px);
+  }
+  /* the hero's text sits on the map's field: keep it legible over the mesh */
+  @media (min-width: 1024px) {
+    .hero {
+      text-shadow: 0 1px 14px var(--background);
+    }
+  }
+  /* off-screen but laid out, so the showcases' canvases initialise at a real width */
+  .showcase-source {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    width: 640px;
+    visibility: hidden;
+    pointer-events: none;
+  }
+</style>
 
 <style is:global>
   /* MAIA's own cyan, kept as the showcase's brand colour */
