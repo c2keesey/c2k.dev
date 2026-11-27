@@ -13,8 +13,13 @@ import { sunPosition, tideAt, tideLevel, type TideData } from '@/lib/ocean';
  * actually dark. The shoreline rides the real tide (NOAA predictions); if the tide can't
  * be fetched, the shore sits at mid-tide and stops moving with it. The swell itself is
  * periodic, waves inside sets inside tides. Your cursor leaves ripples on the water.
+ *
+ * With `descent`, the page is one walk from the beach out to sea: as the element with
+ * id "waterline" scrolls through, the horizon lifts out of the window, the shore drops
+ * behind you and the water fills the screen, quieting to a faint surface for whatever
+ * lives at #sea (the project network) to float on.
  */
-export default function OceanWindow({ swells = false }: { swells?: boolean }) {
+export default function OceanWindow({ swells = false, descent = false }: { swells?: boolean; descent?: boolean }) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const { data: tide } = useLive<TideData>('/api/tide', 30 * 60_000);
   const tideRef = React.useRef<TideData | null>(null);
@@ -37,6 +42,15 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
     let lastPointer = { x: -999, y: -999 };
     let raf = 0;
     let shore = 0.5; // smoothed tide level
+    let starHy = 0;
+    const waterline = descent ? document.getElementById('waterline') : null;
+    /** 0 on the beach, 1 once #sea reaches the top of the window */
+    const offshore = () => {
+      if (!waterline) return 0;
+      const r = waterline.getBoundingClientRect();
+      const p = clamp((H - r.top) / (r.height + H), 0, 1);
+      return p * p * (3 - 2 * p);
+    };
     const sunCache = { at: 0, alt: 0, az: 0 };
 
     const resize = () => {
@@ -48,6 +62,7 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
       canvas.style.height = `${H}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       stars = makeStars(W, H * horizonFrac(W));
+      starHy = H * horizonFrac(W);
       if (reduced) draw(performance.now());
     };
 
@@ -59,7 +74,7 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
 
     const onPointer = (e: PointerEvent) => {
       if (reduced) return;
-      const hy = H * horizonFrac(W);
+      const hy = H * horizonFrac(W) - (H * horizonFrac(W) + H * 0.12) * offshore();
       if (e.clientY < hy + 8) return;
       const dx = e.clientX - lastPointer.x, dy = e.clientY - lastPointer.y;
       if (dx * dx + dy * dy < 50 * 50) return;
@@ -76,7 +91,8 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
         Object.assign(sunCache, { at: wall, alt: s.alt, az: s.az });
       }
       const { alt, az } = sunCache;
-      const hy = H * horizonFrac(W);
+      const e = offshore();
+      const hy = H * horizonFrac(W) - (H * horizonFrac(W) + H * 0.12) * e;
       const light = colors;
       ctx!.clearRect(0, 0, W, H);
 
@@ -86,9 +102,9 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
       const inView = sx > -W * 0.3 && sx < W * 1.3;
       const glow = inView ? Math.exp(-((alt + 1.5) ** 2) / (2 * 6 ** 2)) : 0; // strongest just after sunset
       const dark = clamp((-alt - 4) / 10, 0, 1);
-      const amp = 1;
+      const amp = 1 - 0.62 * e; // out at sea the water quiets to a surface
 
-      if (glow > 0.01) {
+      if (glow > 0.01 && hy > 0) {
         ctx!.save();
         ctx!.beginPath();
         ctx!.rect(0, 0, W, hy);
@@ -106,8 +122,10 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
         ctx!.restore();
       }
 
-      if (dark > 0 && !light.warm) {
-        for (const s of stars) {
+      if (dark > 0 && !light.warm && hy > 0) {
+        for (const s0 of stars) {
+          const s = { ...s0, y: s0.y + (hy - starHy) };
+          if (s.y > hy - 2) continue;
           const tw = reduced ? 1 : 0.65 + 0.35 * Math.sin(t * s.speed + s.phase);
           ctx!.fillStyle = rgba(light.fg, s.a * dark * tw * amp);
           ctx!.fillRect(s.x, s.y, s.r, s.r);
@@ -138,7 +156,7 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
       const tideNow = tideRef.current ? tideAt(tideRef.current, wall) : null;
       const target = tideNow && tideRef.current ? tideLevel(tideRef.current, tideNow.ft) : 0.5;
       shore += (target - shore) * 0.02;
-      const shoreY = H * (0.985 - 0.1 * shore);
+      const shoreY = H * (0.985 - 0.1 * shore) + e * H * 0.45; // the beach drops behind you
       const glitter = inView ? clamp(glow * 1.2 + (alt > 0 ? clamp(1 - alt / 30, 0, 1) * 0.5 : 0), 0, 1) : 0;
       const N = 34;
       const step = W < 700 ? 6 : 8;
@@ -226,8 +244,10 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
           seenRepo.add(key);
           lastLabelY = labelY;
           const hrs = Math.floor(age / 3_600_000);
-          ctx!.fillStyle = rgba(col, 0.75 * amp);
-          ctx!.fillText(`${p.private ? 'private' : p.repo} ${hrs}h`, W - 20, labelY - 7);
+          ctx!.fillStyle = rgba(col, 0.75 * amp * (1 - e));
+          // keep clear of the corner controls (theme, shore/offshore) near the bottom
+          const lx = labelY > H - 64 ? W - (W < 700 ? 196 : 224) : W - 20;
+          ctx!.fillText(`${p.private ? 'private' : p.repo} ${hrs}h`, lx, labelY - 7);
         }
       }
 
@@ -256,6 +276,8 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
     resize();
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onPointer, { passive: true });
+    const onScroll = () => reduced && draw(performance.now()); // still frames follow the walk out
+    if (descent) window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('visibilitychange', onVis);
     if (reduced) draw(performance.now());
     else raf = requestAnimationFrame(loop);
@@ -265,6 +287,7 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
       themeObs.disconnect();
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onPointer);
+      window.removeEventListener('scroll', onScroll);
       document.removeEventListener('visibilitychange', onVis);
     };
   }, []);
