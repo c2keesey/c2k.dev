@@ -10,7 +10,7 @@ import { moonPhaseName } from '@/lib/sky';
 import { tideAt } from '@/lib/ocean';
 import { EDGES, PROJECTS, PROJECT_BY_ID, ROUTE_ORDER, neighbours, type Project } from '@/data/projects';
 import { useNetworkLive, type NetworkLive } from '@/components/network/shared';
-import { chartDisc, night, SEA_ORDER, type Frame } from './engine';
+import { arcAt, chartDisc, night, SEA_ORDER, type Frame } from './engine';
 import { useFrame, useFrameValue, useNight, sfClock } from './hooks';
 import { DetailCard, SheetBody, ShowcaseDock } from './Detail';
 import { useOptimizer, type Game } from './game';
@@ -140,7 +140,6 @@ export default function NightSea({ atSea = false }: { atSea?: boolean }) {
       <ChartSky visible={here} mobile={mobile} game={game} />
       <SeaColumns active={showSea} mobile={mobile} live={live} onOpen={(id) => select(id)} />
       <ChartStars active={showChart} interactive={here} mobile={mobile} live={live} game={game} onOpen={(id) => select(night.selected === id ? null : id)} />
-      <SwellLabels />
 
       {here && (
         <>
@@ -251,62 +250,6 @@ function SeaColumns({ active, mobile, live, onOpen }: { active: boolean; mobile:
   );
 }
 
-/** the biggest, nearest sets of swells are named on the water, as on the beach */
-function SwellLabels() {
-  const ref = React.useRef<HTMLDivElement>(null);
-  const kids = React.useRef<HTMLSpanElement[]>([]);
-  useFrame((f) => {
-    const box = ref.current;
-    if (!box) return;
-    const show = f.tilt < 0.3;
-    box.style.opacity = show ? String(1 - f.tilt / 0.3) : '0';
-    if (!show) return;
-    const TRAVEL = 7 * 86_400_000;
-    const ago = (ms: number) =>
-      ms < 3_600_000 ? `${Math.max(1, Math.floor(ms / 60_000))}m` : ms < 86_400_000 ? `${Math.floor(ms / 3_600_000)}h` : `${Math.floor(ms / 86_400_000)}d`;
-    const span = f.shore - f.hor;
-    const labels: { y: number; text: string; score: number; col: string }[] = [];
-    for (const p of night.pushes) {
-      const age = f.T - Date.parse(p.at);
-      if (age < 0 || age > TRAVEL) continue;
-      const prog = age / TRAVEL;
-      const y = f.hor + span * prog ** 1.6;
-      const d = (y - f.hor) / (f.H - f.hor);
-      const c = p.commits;
-      const proj = PROJECTS.find((x) => x.repo === p.repo);
-      labels.push({
-        y,
-        score: (c ?? 0.5) * (0.3 + d),
-        col: p.private || !proj ? 'var(--muted-foreground)' : ROUTES[proj.route].stroke,
-        text: `${p.private ? 'private' : p.repo}${c != null && c > 1 ? ` ×${c}` : ''} ${ago(age)}`,
-      });
-    }
-    labels.sort((a, b) => b.score - a.score);
-    const placed: number[] = [];
-    let k = 0;
-    const max = f.mobile ? 2 : 5;
-    for (const l of labels) {
-      if (k >= max) break;
-      if (l.y - f.hor < 22 || l.y > f.H - 70 || placed.some((y) => Math.abs(y - l.y) < 18)) continue;
-      placed.push(l.y);
-      let el = kids.current[k];
-      if (!el) {
-        el = document.createElement('span');
-        el.className = 'chrome absolute right-5 whitespace-nowrap';
-        box.appendChild(el);
-        kids.current[k] = el;
-      }
-      el.style.display = '';
-      el.style.top = `${(l.y - 16).toFixed(0)}px`;
-      el.style.color = l.col;
-      if (el.textContent !== l.text) el.textContent = l.text;
-      k++;
-    }
-    for (let i = k; i < kids.current.length; i++) kids.current[i].style.display = 'none';
-  });
-  return <div ref={ref} className="absolute inset-0" aria-hidden="true" />;
-}
-
 function SeaChrome({ live, settled, mobile }: { live: NetworkLive; settled: boolean; mobile: boolean }) {
   const { online, total } = live.nominal;
   return (
@@ -327,7 +270,7 @@ function SeaChrome({ live, settled, mobile }: { live: NetworkLive; settled: bool
           </p>
         )}
       </header>
-      {!mobile && <SkyReadout />}
+      {!mobile && settled && <SkyReadout />}
     </>
   );
 }
@@ -376,6 +319,8 @@ function ChartSky({ visible, mobile, game }: { visible: boolean; mobile: boolean
   const glowRefs = React.useRef<(SVGLineElement | null)[]>([]);
   const packetRefs = React.useRef<(SVGCircleElement | null)[][]>([]);
   const ringRef = React.useRef<SVGGElement>(null);
+  const rimRef = React.useRef<SVGEllipseElement>(null);
+  const trailRefs = React.useRef<(SVGPathElement | null)[][]>([]);
   const sunRef = React.useRef<SVGGElement>(null);
   const moonRef = React.useRef<SVGGElement>(null);
   const labelRef = React.useRef<HTMLDivElement>(null);
@@ -386,8 +331,39 @@ function ChartSky({ visible, mobile, game }: { visible: boolean; mobile: boolean
     if (f.W !== size.W || f.H !== size.H) setSize({ W: f.W, H: f.H });
     const svg = svgRef.current;
     if (!svg) return;
-    svg.style.opacity = f.lines > 0 ? '1' : '0';
-    if (f.lines <= 0) return;
+    const on = f.swing > 0 || f.lines > 0;
+    svg.style.opacity = on ? '1' : '0';
+    if (!on) return;
+    // long-exposure trails while the sky wheels from the sea into the chart
+    const trailOn = f.swing > 0 && f.lines < 1;
+    PROJECTS.forEach((p, i) => {
+      const segs = trailRefs.current[i];
+      if (!segs) return;
+      if (!trailOn) {
+        segs.forEach((el) => el && el.setAttribute('d', ''));
+        return;
+      }
+      const from = f.seaPos[p.id], to = f.chartPos[p.id];
+      const head = f.swing, tail = Math.max(0, head - 0.55);
+      for (let k = 0; k < 3; k++) {
+        const el = segs[k];
+        if (!el) continue;
+        const u0 = tail + ((head - tail) * k) / 3, u1 = tail + ((head - tail) * (k + 1)) / 3;
+        let d = '';
+        for (let j = 0; j <= 8; j++) {
+          const pt = arcAt(from, to, f.disc, u0 + ((u1 - u0) * j) / 8);
+          d += `${j ? 'L' : 'M'}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+        }
+        el.setAttribute('d', d);
+        el.style.opacity = String((0.18 + 0.3 * k) * (1 - f.lines) * Math.min(1, f.swing * 5));
+      }
+    });
+    const rim = rimRef.current;
+    if (rim) rim.style.strokeDashoffset = String(1 - Math.min(1, Math.max(0, (f.tilt - 0.35) / 0.5)));
+    if (f.lines <= 0) {
+      if (ringRef.current) ringRef.current.style.opacity = '0';
+      return;
+    }
     EDGES.forEach((e, i) => {
       const a = f.byId[e.from], b = f.byId[e.to];
       for (const el of [lineRefs.current[i], glowRefs.current[i]]) {
@@ -470,6 +446,20 @@ function ChartSky({ visible, mobile, game }: { visible: boolean; mobile: boolean
             </feMerge>
           </filter>
         </defs>
+        {/* the planisphere's rim sweeps round as the sky turns */}
+        <ellipse ref={rimRef} cx={disc.cx} cy={disc.cy} rx={disc.rx} ry={disc.ry} fill="none" stroke="currentColor" className="text-foreground" strokeOpacity={0.2} pathLength={1} strokeDasharray="1 1" style={{ strokeDashoffset: 1 }} />
+        {PROJECTS.map((p, i) => (
+          <g key={p.id} fill="none" stroke={ROUTES[p.route].stroke} strokeLinecap="round" strokeWidth={p.kind === 'project' ? 1.6 : 1.1}>
+            {[0, 1, 2].map((k) => (
+              <path
+                key={k}
+                ref={(el) => {
+                  (trailRefs.current[i] ??= [])[k] = el;
+                }}
+              />
+            ))}
+          </g>
+        ))}
         {/* the planisphere: rim, hour ring, a faint graticule */}
         <g ref={ringRef} className="text-foreground" style={{ opacity: 0 }}>
           <ellipse cx={disc.cx} cy={disc.cy} rx={disc.rx} ry={disc.ry} fill="none" stroke="currentColor" strokeOpacity={0.14} />
@@ -621,6 +611,7 @@ function EdgeGradients() {
 function ChartStars({ active, interactive, mobile, live, game, onOpen }: { active: boolean; interactive: boolean; mobile: boolean; live: NetworkLive; game: Game; onOpen: (id: string) => void }) {
   const n = useNight();
   const refs = React.useRef<Record<string, HTMLButtonElement | null>>({});
+  const labelRefs = React.useRef<Record<string, HTMLSpanElement | null>>({});
   const [arrived, setArrived] = React.useState(false);
   useFrame((f) => {
     const now = f.swing >= 0.98;
@@ -631,7 +622,15 @@ function ChartStars({ active, interactive, mobile, live, game, onOpen }: { activ
       if (!el) continue;
       const s = f.byId[p.id];
       const left = s.x < cx;
-      el.dataset.side = left ? 'l' : 'r';
+      el.dataset.side = f.mobile ? 'b' : left ? 'l' : 'r';
+      const lab = labelRefs.current[p.id];
+      if (f.mobile && lab) {
+        // phones: the name sits under its star, nudged to stay on screen
+        const w = lab.offsetWidth;
+        const want = s.x - w / 2;
+        const shift = Math.min(Math.max(want, 6), f.W - 6 - w) - want;
+        lab.style.transform = `translateX(calc(-50% + ${shift.toFixed(0)}px))`;
+      } else if (lab) lab.style.transform = '';
       el.style.transform = `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0)`;
       el.style.opacity = f.swing > 0.05 ? '1' : '0';
     }
@@ -674,9 +673,14 @@ function ChartStars({ active, interactive, mobile, live, game, onOpen }: { activ
             )}
           >
             <span
+              ref={(el) => {
+                labelRefs.current[p.id] = el;
+              }}
               className={cn(
-                'pointer-events-none absolute top-1/2 flex -translate-y-1/2 flex-col whitespace-nowrap transition-opacity duration-150',
-                'group-data-[side=r]/star:left-7 group-data-[side=r]/star:items-start group-data-[side=l]/star:right-7 group-data-[side=l]/star:items-end',
+                'pointer-events-none absolute flex flex-col whitespace-nowrap transition-opacity duration-150',
+                'group-data-[side=r]/star:top-1/2 group-data-[side=r]/star:left-7 group-data-[side=r]/star:-translate-y-1/2 group-data-[side=r]/star:items-start',
+                'group-data-[side=l]/star:top-1/2 group-data-[side=l]/star:right-7 group-data-[side=l]/star:-translate-y-1/2 group-data-[side=l]/star:items-end',
+                'group-data-[side=b]/star:top-5 group-data-[side=b]/star:left-1/2 group-data-[side=b]/star:items-center',
                 dim ? 'opacity-25' : 'opacity-100',
                 !showLabel && 'opacity-0',
               )}
@@ -747,7 +751,7 @@ function Legend({ mobile }: { mobile: boolean }) {
   const n = useNight();
   const projects = PROJECTS.filter((p) => p.kind === 'project').length;
   return (
-    <nav aria-label="Constellations" className={cn('pointer-events-auto absolute z-30 flex flex-col gap-2', mobile ? 'top-[88px] right-3 left-3' : 'bottom-5 left-8 max-w-[34rem]')}>
+    <nav aria-label="Constellations" className={cn('pointer-events-auto absolute z-30 flex flex-col gap-2', mobile ? 'right-3 bottom-[68px] left-3' : 'bottom-5 left-8 max-w-[34rem]')}>
       <ul className={cn('flex flex-wrap items-center gap-1', mobile && 'justify-center')}>
         {ROUTE_ORDER.map((route) => {
           const r = ROUTES[route];
@@ -793,7 +797,7 @@ function Legend({ mobile }: { mobile: boolean }) {
 function ModeSwitch({ mode, mobile }: { mode: 'ocean' | 'chart'; mobile: boolean }) {
   const up = mode === 'ocean';
   return (
-    <div className={cn('pointer-events-auto absolute left-1/2 z-30 -translate-x-1/2', mobile ? 'bottom-4' : 'bottom-6')}>
+    <div className={cn('pointer-events-auto absolute z-30', mobile ? 'bottom-3 left-3' : 'bottom-6 left-1/2 -translate-x-1/2')}>
       <Button
         variant="outline"
         size="sm"
@@ -801,7 +805,8 @@ function ModeSwitch({ mode, mobile }: { mode: 'ocean' | 'chart'; mobile: boolean
         onClick={() => night.setMode(up ? 'chart' : 'ocean')}
       >
         {up ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}
-        {up ? 'Look up at the star chart' : 'Look down at the sea'}
+        {mobile ? (up ? 'Look up' : 'Look down') : up ? 'Look up at the star chart' : 'Look down at the sea'}
+        {mobile && <span className="sr-only">{up ? ' at the star chart' : ' at the sea'}</span>}
       </Button>
     </div>
   );

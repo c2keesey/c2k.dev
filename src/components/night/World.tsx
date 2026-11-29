@@ -5,6 +5,7 @@ import type { TideData } from '@/lib/ocean';
 import { lchToSrgb8 } from '@/lib/sky';
 import { night } from './engine';
 import { WorldGL } from './world-gl';
+import { SwellLabels } from './SwellLabels';
 
 /**
  * The world behind every page section: one fixed canvas, one clock. Owns the frame loop,
@@ -179,7 +180,12 @@ export default function World() {
     };
   }, []);
 
-  return <canvas ref={ref} aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 block" />;
+  return (
+    <>
+      <canvas ref={ref} aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 block" />
+      <SwellLabels />
+    </>
+  );
 }
 
 /** Dev only: ?sky=+2h (or -90m) starts the dial at another hour. */

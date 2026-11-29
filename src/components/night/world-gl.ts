@@ -293,11 +293,11 @@ void main() {
   float y = uHor - altD * uPxDeg;
   gl_Position = vec4((x / uView.x) * 2.0 - 1.0, 1.0 - (y / uView.y) * 2.0, 0.0, 1.0);
   float mag = aStar.z;
-  float vis = 1.5 * uDark * clamp(1.25 - mag * 0.21, 0.08, 1.0) * smoothstep(0.0, 3.0, altD);
+  float vis = 1.9 * uDark * clamp(1.25 - mag * 0.21, 0.08, 1.0) * smoothstep(0.0, 3.0, altD);
   // scintillation: stronger low in the sky
   float tw = 1.0 + uMotion * (0.25 + 0.35 * (1.0 - smoothstep(0.0, 40.0, altD))) * sin(uTime * (1.5 + fract(aStar.x * 7.13) * 3.0) + aStar.y);
   vCol = vec4(kelvin(aStar.w) * vis * tw, 1.0);
-  vSize = clamp(4.6 - 0.62 * mag, 1.8, 5.6) * uScale;
+  vSize = clamp(5.6 - 0.75 * mag, 2.3, 7.0) * uScale;
   gl_PointSize = vSize;
   if (altD < -0.5) gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
 }`;
@@ -531,7 +531,7 @@ export class WorldGL {
 
 /** on phones the small builds' lights only reach the far water; the projects' reach the near */
 function tierReach(kind: string) {
-  return kind === 'satellite' ? 0.5 : 1;
+  return kind === 'satellite' ? 0.5 : 1.4;
 }
 
 const ROUTE_OF_REPO: Record<string, number> = Object.fromEntries(

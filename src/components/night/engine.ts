@@ -51,6 +51,28 @@ export interface Frame {
   lines: number; // 0..1 constellation lines drawn
   swing: number; // 0..1 stars travelled from sea to chart
   now: number;
+  /** where each star hangs over the sea, and where it sits on the chart, this frame */
+  seaPos: Record<string, Pt>;
+  chartPos: Record<string, Pt>;
+  disc: { cx: number; cy: number; rx: number; ry: number };
+}
+
+/**
+ * The path a star takes between the sea and the chart: around the chart's pole, the way
+ * the sky turns, with a shared extra turn so the whole sky visibly wheels.
+ */
+export function arcAt(from: Pt, to: Pt, disc: { cx: number; cy: number; rx: number; ry: number }, s: number): Pt {
+  const k = disc.rx / disc.ry;
+  const a0 = Math.atan2((from.y - disc.cy) * k, from.x - disc.cx);
+  const a1 = Math.atan2((to.y - disc.cy) * k, to.x - disc.cx);
+  const r0 = Math.hypot(from.x - disc.cx, (from.y - disc.cy) * k);
+  const r1 = Math.hypot(to.x - disc.cx, (to.y - disc.cy) * k);
+  let da = a1 - a0;
+  while (da > Math.PI) da -= 2 * Math.PI;
+  while (da < -Math.PI) da += 2 * Math.PI;
+  const a = a0 + da * s + Math.sin(Math.PI * s) * 0.55;
+  const r = r0 + (r1 - r0) * s;
+  return { x: disc.cx + Math.cos(a) * r, y: disc.cy + (Math.sin(a) * r) / k };
 }
 
 /* ───────────── brightness: the light each project gives off ───────────── */
@@ -121,9 +143,9 @@ export function seaSlots(W: number, H: number, mobile: boolean): Record<string, 
 /** the planisphere: centre and radii of the chart's disc (an ellipse on phones) */
 export function chartDisc(W: number, H: number, mobile: boolean) {
   if (mobile) {
-    const rx = W / 2 - 18;
-    const ry = Math.min(H * 0.36, rx * 1.55);
-    return { cx: W / 2, cy: H * 0.5, rx, ry };
+    const rx = W / 2 - 30;
+    const ry = Math.min(H * 0.29, rx * 1.6);
+    return { cx: W / 2, cy: H * 0.47, rx, ry };
   }
   const r = Math.min(H / 2 - 64, W / 2 - 340, 470);
   return { cx: W / 2, cy: H / 2 + 8, rx: Math.max(r, 300), ry: Math.max(r, 300) };
@@ -303,42 +325,32 @@ class NightEngine {
     const seaHorNow = lerp(H * homeHor, H * seaHor, look);
     const stars: StarFrame[] = [];
     const byId: Record<string, StarFrame> = {};
+    const seaNow: Record<string, Pt> = {};
     for (const pr of PROJECTS) {
       const slot = sc.slots[pr.id];
       // the sea position follows the horizon as the head tips up, before the star swings away
       const sx = slot.x;
-      const sy = lerp(seaHorNow, hor, Math.min(1, tc * 1.6)) - slot.lift;
+      // tipping the head up carries the sky down a little before the stars wheel away
+      const sy = seaHorNow - slot.lift + (hor - seaHorNow) * 0.22;
       const c = sc.chart[pr.id];
-      let x = sx, y = sy;
-      if (swing > 0) {
-        // swing around the chart's pole, the way the sky turns
-        const a0 = Math.atan2(sy - disc.cy, sx - disc.cx);
-        const a1 = Math.atan2(c.y - disc.cy, c.x - disc.cx);
-        const r0 = Math.hypot(sx - disc.cx, (sy - disc.cy) * (disc.rx / disc.ry));
-        const r1 = Math.hypot(c.x - disc.cx, (c.y - disc.cy) * (disc.rx / disc.ry));
-        let da = a1 - a0;
-        while (da > Math.PI) da -= 2 * Math.PI;
-        while (da < -Math.PI) da += 2 * Math.PI;
-        const a = a0 + da * swing + Math.sin(Math.PI * swing) * 0.35; // a shared turn on top
-        const r = lerp(r0, r1, swing);
-        x = disc.cx + Math.cos(a) * r;
-        y = disc.cy + (Math.sin(a) * r * disc.ry) / disc.rx;
-        // land exactly
-        if (swing >= 1) {
-          x = c.x;
-          y = c.y;
-        }
+      let { x, y } = swing > 0 ? arcAt({ x: sx, y: sy }, c, disc, swing) : { x: sx, y: sy };
+      if (swing >= 1) {
+        x = c.x;
+        y = c.y;
       }
+      seaNow[pr.id] = { x: sx, y: sy };
       const b = this.brightness(pr);
       // twilight: the brightest come out first, as real stars do
       const threshold = -0.8 - 7.5 * (1 - b);
       const vis = Math.max(smooth(threshold + 1.6, threshold - 1.6, sky.sun.alt), smooth(0.3, 0.95, tilt));
-      const f: StarFrame = { id: pr.id, x, y, vis, b };
+      // the light running back up the water into the star makes it flare as it arrives
+      const flare = 1 + 0.9 * 4 * reflect * (1 - reflect) * (tilt > 0 && tilt < 1 ? 1 : 0);
+      const f: StarFrame = { id: pr.id, x, y, vis, b: Math.min(1, b * flare) };
       stars.push(f);
       byId[pr.id] = f;
     }
 
-    const frame: Frame = { W, H, mobile, hor, pxPerDeg, shore, T, sky, pal, p, tilt, stars, byId, reflect, lines, swing, now };
+    const frame: Frame = { W, H, mobile, hor, pxPerDeg, shore, T, sky, pal, p, tilt, stars, byId, reflect, lines, swing, now, seaPos: seaNow, chartPos: sc.chart, disc };
     this.frame = frame;
     this.listeners.forEach((fn) => fn(frame));
     return frame;
