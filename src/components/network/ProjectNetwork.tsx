@@ -458,9 +458,9 @@ function Header({ live, entry }: { live: NetworkLive; entry?: number }) {
   const { online, total } = live.nominal;
   return (
     <div className="pointer-events-none absolute top-5 left-6 z-30 flex flex-col gap-1.5">
-      <h1 className="font-display text-2xl text-foreground">
+      <h2 className="font-display text-2xl text-foreground">
         <Scramble text="Project network" trigger={entry != null ? 'manual' : 'mount'} replayKey={entry || undefined} />
-      </h1>
+      </h2>
       <div className="chrome pointer-events-auto flex items-center gap-3">
         <StatusBadge status={online === total ? 'online' : 'deploying'}>{`${online}/${total} NOMINAL`}</StatusBadge>
         <span>

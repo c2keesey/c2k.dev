@@ -195,6 +195,26 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [arrived]);
 
+  // two rooms for the keyboard: home while you're up there, the seafloor once you're down.
+  // Arriving or surfacing hands focus across so Tab never wanders into the room off screen.
+  React.useEffect(() => {
+    const home = document.querySelector<HTMLElement>('.home');
+    if (home) home.inert = arrived;
+    const active = document.activeElement as HTMLElement | null;
+    if (arrived) {
+      if (!active || active === document.body || home?.contains(active) || active.classList.contains('dive-cue')) {
+        document.getElementById('stage-title')?.focus({ preventScroll: true });
+      }
+    } else if (active && stageRef.current?.contains(active)) {
+      const h1 = document.querySelector<HTMLElement>('.home h1');
+      if (h1) {
+        h1.tabIndex = -1;
+        h1.style.outline = 'none';
+        h1.focus({ preventScroll: true });
+      }
+    }
+  }, [arrived]);
+
   /* ── the switch ── */
   const toNetwork = React.useCallback(() => {
     const e = engineRef.current;
@@ -227,6 +247,17 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
   }, [motion]);
   const selectedRef = React.useRef(selected);
   selectedRef.current = selected;
+
+  // closing a survey hands focus back to the seamount it was about
+  const prevSel = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const was = prevSel.current;
+    prevSel.current = selected;
+    if (was && !selected && st.current.mode === 'ocean') {
+      const active = document.activeElement;
+      if (!active || active === document.body) document.querySelector<HTMLElement>(`[data-seamount="${was}"]`)?.focus({ preventScroll: true });
+    }
+  }, [selected]);
 
   /* ── selection, hover, route focus → the engine ── */
   React.useEffect(() => {
@@ -317,9 +348,13 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
         inert={!arrived}
         aria-hidden={!arrived}
       >
+        {arrived && <ModeSwitch mode={mode} onOcean={() => toOcean()} onNetwork={toNetwork} mobile={mobile} disabled={!glOk} />}
+
         {/* ocean mode */}
         {glOk && (
           <>
+            <TitleBlock live={live} mounts={mounts} hidden={!oceanUi} />
+            <ChartReadouts live={live} tide={tide} hidden={!oceanUi} />
             <SummitLabels
               mounts={mounts}
               live={live}
@@ -333,8 +368,6 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
               registerCable={(i, el) => (cableEls.current[i] = el)}
               litEdges={litEdges}
             />
-            <TitleBlock live={live} mounts={mounts} hidden={!oceanUi} />
-            <ChartReadouts live={live} tide={tide} hidden={!oceanUi} />
             <ChartLegend routeFocus={routeFocus} onRouteFocus={(r) => { setSelected(null); setRouteFocus(r); }} hidden={!oceanUi} />
             {oceanUi && selectedMount && !docked && (
               <SurveyCallout
@@ -371,7 +404,6 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
           </div>
         )}
 
-        {arrived && <ModeSwitch mode={mode} onOcean={() => toOcean()} onNetwork={toNetwork} mobile={mobile} disabled={!glOk} />}
       </div>
       {!arrived && <DiveCue />}
     </>
@@ -391,17 +423,17 @@ function ModeSwitch({ mode, onOcean, onNetwork, mobile, disabled }: { mode: Mode
         mobile ? 'top-3' : 'top-5',
       )}
     >
-      <button type="button" data-mode="surface" onClick={() => glideTo(0, 2400)} className="chrome flex h-7 items-center gap-1 rounded-sm px-2 hover:bg-surface-2 hover:text-foreground" aria-label="Back to the surface">
+      <button type="button" data-mode="surface" onClick={() => glideTo(0, 2400)} className="chrome flex h-7 items-center gap-1 rounded-sm px-2 hover:bg-surface-2 hover:text-foreground max-lg:h-10" aria-label="Back to the surface">
         <ArrowUp className="size-3" aria-hidden />
         surface
       </button>
       <span className="mx-0.5 h-4 w-px bg-border-strong" aria-hidden />
       <div className="relative flex">
         <span className={cn('mode-pill absolute inset-y-0 w-1/2 rounded-sm bg-surface-2 transition-transform duration-300 ease-snap', mode === 'network' && 'translate-x-full')} aria-hidden />
-        <button type="button" data-mode="ocean" aria-pressed={mode === 'ocean'} onClick={onOcean} className={cn('chrome relative h-7 w-[5.5rem] rounded-sm', mode === 'ocean' ? 'text-foreground' : 'hover:text-foreground')}>
+        <button type="button" data-mode="ocean" aria-pressed={mode === 'ocean'} onClick={onOcean} className={cn('chrome relative h-7 w-[5.5rem] rounded-sm max-lg:h-10', mode === 'ocean' ? 'text-foreground' : 'hover:text-foreground')}>
           seafloor
         </button>
-        <button type="button" data-mode="network" aria-pressed={mode === 'network'} onClick={onNetwork} className={cn('chrome relative h-7 w-[5.5rem] rounded-sm', mode === 'network' ? 'text-foreground' : 'hover:text-foreground')}>
+        <button type="button" data-mode="network" aria-pressed={mode === 'network'} onClick={onNetwork} className={cn('chrome relative h-7 w-[5.5rem] rounded-sm max-lg:h-10', mode === 'network' ? 'text-foreground' : 'hover:text-foreground')}>
           network
         </button>
       </div>

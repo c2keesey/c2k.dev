@@ -529,3 +529,11 @@
     padding: 2px 5px;
   }
 }
+@media (pointer: coarse) {
+  /* a fingertip-sized target around every summit label */
+  .seamount::before {
+    content: '';
+    position: absolute;
+    inset: -8px -4px;
+  }
+}

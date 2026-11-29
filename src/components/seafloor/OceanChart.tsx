@@ -52,7 +52,11 @@ export function SummitLabels({
   const focus = selected ?? hovered;
   return (
     <div className={cn('seamount-labels pointer-events-none absolute inset-0', hidden && 'is-hidden')}>
-      {mounts.map((m, i) => {
+      {/* reading order for the keyboard: across the chart row by row, as the network lays them out */}
+      {mounts
+        .map((m, i) => ({ m, i }))
+        .sort((a, b) => a.m.project.y - b.m.project.y || a.m.project.x - b.m.project.x)
+        .map(({ m, i }) => {
         const p = m.project;
         const r = ROUTES[p.route];
         const status = live.statusOf(p);
@@ -118,9 +122,9 @@ export function TitleBlock({ live, mounts, hidden }: { live: NetworkLive; mounts
   const surveyed = mounts.filter((m) => m.surveyed).length;
   return (
     <div className={cn('chart-furniture pointer-events-none absolute top-5 left-6 z-30 flex max-w-[22rem] flex-col gap-1.5 max-lg:top-16 max-lg:left-4', hidden && 'is-hidden')}>
-      <h1 className="font-display text-2xl text-foreground">
+      <h2 id="stage-title" tabIndex={-1} className="font-display text-2xl text-foreground outline-none">
         <Scramble text="Project seafloor" trigger="manual" replayKey={hidden ? undefined : 'in'} />
-      </h1>
+      </h2>
       <p className="chart-note text-sm text-muted-foreground">Soundings in commits, last 52 weeks</p>
       <div className="chrome pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-1">
         <StatusBadge status={online === total ? 'online' : 'deploying'}>{`${online}/${total} NOMINAL`}</StatusBadge>
