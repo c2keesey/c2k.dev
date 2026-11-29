@@ -347,6 +347,8 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
           level: (i) => L.game.levels.edges[i] ?? 0,
         },
         reduced: L.reduced,
+        rate,
+        periods: Object.fromEntries(L.list.map((b) => [b.id, b.period])),
       });
     };
 
@@ -500,9 +502,9 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
       {desktop && revealed && half === 'ocean' && (
         <>
           <div className="pointer-events-none absolute top-6 left-6 z-30 flex max-w-[19rem] flex-col gap-2 xl:left-8">
-            <h1 className="font-display text-2xl text-foreground">
+            <h2 className="font-display text-2xl text-foreground">
               <Scramble text="Tide almanac" trigger="mount" />
-            </h1>
+            </h2>
             <div className="chrome pointer-events-auto flex items-center gap-3">
               <StatusBadge status={live.nominal.online === live.nominal.total ? 'online' : 'deploying'}>{`${live.nominal.online}/${live.nominal.total} NOMINAL`}</StatusBadge>
               <span>
@@ -521,7 +523,7 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
       {/* graph chrome */}
       {desktop && revealed && half === 'graph' && (
         <>
-          <Header live={live} />
+          <Header live={live} as="h2" />
           <Legend routeFocus={routeFocus} onRouteFocus={(r) => { select(null); setRouteFocus(r); }} />
           <div className="[&>aside]:top-16">
             <Telemetry live={live} />
@@ -638,7 +640,7 @@ function Station(props: StationProps) {
       onContextMenu={onContextMenu}
     >
       {/* the body, in orbit */}
-      <span className={cn('st-body transition-opacity duration-150', dim && 'opacity-30')} aria-hidden>
+      <span className={cn('st-body transition-opacity duration-150', dim && ocean && '!opacity-30')} aria-hidden>
         {satellite ? <span className="st-body-diamond" data-hollow={hollow || undefined} /> : <span className={cn('st-body-disc', !hollow && (p.activity === 'active' ? 'animate-pulse-active' : p.activity === 'periodic' ? 'animate-pulse-periodic' : ''))} data-hollow={hollow || undefined} />}
       </span>
       <button
@@ -656,7 +658,7 @@ function Station(props: StationProps) {
         {...hover}
         {...focus}
       >
-        <span className={cn('st-label flex flex-col items-start gap-0.5 transition-opacity duration-150', dim && '!opacity-25')}>
+        <span className={cn('st-label flex flex-col items-start gap-0.5 transition-opacity duration-150', dim && ocean && '!opacity-25')}>
           <span className={cn('rounded-xs px-1 font-mono font-medium', satellite ? 'text-2xs opacity-80' : 'text-xs', r.text)}>{p.name}</span>
           {(hovered || selected) && ocean && <span className="chrome rounded-xs bg-background/80 px-1">{rhythmLine(body)}</span>}
         </span>

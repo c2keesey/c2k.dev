@@ -129,6 +129,7 @@ export function Compact({ list, live, tide, mode, onMode, uRef, reduced }: {
           rings: L.map((b) => ({ id: b.id, r: polarOf[b.id].r, dashed: b.charted === 'uncharted', route: b.project.route, th: polarOf[b.id].th })),
           routed: [], litEdges: null, litRing: null, pal, time: now / 1000, now: Date.now() + clock.offset, tide: tide$.current,
           weeks: weekly(L), game: { flow: () => 1, density: () => 1, level: () => 0 }, reduced, compact: true,
+          rate: reduced ? 0 : 1, periods: Object.fromEntries(L.map((b) => [b.id, b.period])),
           bodies: L.map((b) => ({ id: b.id, satellite: b.project.kind === 'satellite', hollow: b.project.status === 'standby', name: b.project.name, hidden: hidden?.has(b.id) })),
         });
       } else ctx.clearRect(0, 0, W, H);

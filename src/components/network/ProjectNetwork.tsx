@@ -428,13 +428,13 @@ export function ShowcaseDock({ project, side, live, onClose, onSelect }: { proje
 
 /* ───────────── chrome: header, legend, telemetry ───────────── */
 
-export function Header({ live }: { live: NetworkLive }) {
+export function Header({ live, as: H = 'h1' }: { live: NetworkLive; as?: 'h1' | 'h2' }) {
   const { online, total } = live.nominal;
   return (
     <div className="pointer-events-none absolute top-5 left-6 z-30 flex flex-col gap-1.5">
-      <h1 className="font-display text-2xl text-foreground">
+      <H className="font-display text-2xl text-foreground">
         <Scramble text="Project network" trigger="mount" />
-      </h1>
+      </H>
       <div className="chrome pointer-events-auto flex items-center gap-3">
         <StatusBadge status={online === total ? 'online' : 'deploying'}>{`${online}/${total} NOMINAL`}</StatusBadge>
         <span>

@@ -149,7 +149,12 @@ void main() {
     float inRing = step(uRingIn, rad) * (1.0 - smoothstep(uRingOut, uRingOut + 0.4, rad));
     base *= mix(1.0, 0.35 + 1.5 * env * inRing + (1.0 - inRing) * 0.25, uRing);
     base *= 1.0 - 0.4 * uGraph;
-    float m = lineMask(s / uSpacing, mix(1.0, 1.0 + 0.8 * env * inRing, uRing));
+    // a tide of light runs out from the centre every few seconds; it shows each week's
+    // strength as it passes through that week's ring
+    float pr = mod(t, 9.0) / 6.5 * (uRingOut + 0.3);
+    float pulse = exp(-pow(rad - pr, 2.0) / 0.05) * smoothstep(9.0, 4.0, mod(t, 9.0)) * uRing * (1.0 - uGraph);
+    base += pulse * (0.04 + 0.22 * env * inRing);
+    float m = lineMask(s / uSpacing, mix(1.0, 1.0 + 0.8 * env * inRing, uRing) + pulse * 0.6);
 
     // the beach: no water lines landward of the shore
     float swash = sin(t * 0.571) * 0.06 + sin(t * 0.9) * 0.015;

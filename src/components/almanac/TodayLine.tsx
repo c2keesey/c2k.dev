@@ -27,7 +27,7 @@ export default function TodayLine() {
 
   const now = t ?? 0;
   const tn = t && tide ? tideAt(tide, now) : null;
-  const nextEx = tide?.extremes.find((e) => e.t > now) ?? null;
+  const nextEx = t && tide ? tide.extremes.find((e) => e.t > now) ?? null : null;
   const moon = t ? moonIllumination(now) : null;
   const ev = t ? sunEvents(now).filter((e) => e.t > now)[0] : null;
   const sunUp = t ? sunPosition(now).alt > -0.833 : false;

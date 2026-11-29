@@ -368,6 +368,52 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
     ctx.setLineDash([]);
   }
 
+  // ── wakes: each body trails the last few seconds of its orbit ──
+  if (s.periods && (s.rate ?? 0) > 0.02 && !s.reduced) {
+    for (const ring of s.rings) {
+      const k = s.k[ring.id] ?? 0;
+      if (k > 0.05) continue;
+      const per = s.periods[ring.id];
+      if (!per) continue;
+      const len = Math.min(1.1, (TAU * 7) / per) * (s.rate ?? 0) * (1 - k * 20);
+      const col = route(ring.id);
+      const n = 10;
+      ctx.lineWidth = 2;
+      for (let j = 0; j < n; j++) {
+        const a0 = ring.th - (len * (j + 1)) / n, a1 = ring.th - (len * j) / n;
+        ctx.strokeStyle = rgba(col, 0.42 * (1 - j / n) ** 1.6 * smoothstep(0.5, 1, reveal));
+        ctx.beginPath();
+        ctx.arc(cx, cy, ring.r, a0 - Math.PI / 2, a1 - Math.PI / 2);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // ── conjunctions: connected bodies lining up on the same spoke light the line between them ──
+  if (u < 0.05) {
+    EDGES.forEach((e) => {
+      const a = s.polarOf[e.from], b = s.polarOf[e.to];
+      if (!a || !b) return;
+      const d = Math.abs(angDiff(a.th, b.th));
+      if (d > 0.06) return;
+      const f = 1 - d / 0.06;
+      const pa = P(cx, cy, a.r, a.th), pb = P(cx, cy, b.r, b.th);
+      const g = ctx.createLinearGradient(pa.x, pa.y, pb.x, pb.y);
+      g.addColorStop(0, rgba(route(e.from), 0.9 * f));
+      g.addColorStop(1, rgba(route(e.to), 0.9 * f));
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pa.x, pa.y);
+      ctx.lineTo(pb.x, pb.y);
+      ctx.stroke();
+      ctx.globalAlpha = 0.25 * f;
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    });
+  }
+
   // ── routes: polar in ocean mode, the metro map in graph mode ──
   const timeS = s.reduced ? 0 : s.time;
   EDGES.forEach((e, i) => {

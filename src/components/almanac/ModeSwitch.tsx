@@ -78,7 +78,7 @@ export function ModeSwitch({ mode, uRef, onMode, onDrag, onRelease, compact = fa
               if (e.detail === 0) onMode(m);
             }}
             className={cn(
-              'chrome relative z-10 w-24 rounded-full py-1.5 text-center transition-colors duration-200',
+              'chrome relative z-10 w-24 rounded-full text-center transition-colors duration-200', compact ? 'py-2.5' : 'py-1.5',
               mode === m ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
