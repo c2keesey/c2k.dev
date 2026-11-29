@@ -470,6 +470,14 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
   }, []);
 
   React.useEffect(() => {
+    const onHash = () => {
+      const id = decodeURIComponent(location.hash.slice(1));
+      if (anim.current.mode === 'ocean' && id && PROJECT_BY_ID[id] && anim.current.arrived) setSelectedSafe(id);
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, [setSelectedSafe]);
+  React.useEffect(() => {
     if (!selected && lastSelected) {
       const t = window.setTimeout(() => {
         if (anim.current.ride < 0.01) setLastSelected(null);
@@ -991,6 +999,11 @@ function RideIn({
         </span>
       </div>
 
+      {!tr.days && (
+        <p className="chrome absolute inset-x-0 text-center" style={{ top: chartBase - (desktop ? H * 0.11 : H * 0.08) }}>
+          {tr.why === 'private repo' ? 'the repo is private, so its commit history stays off the page' : tr.why === 'counting' ? 'GitHub is still counting this year' : 'no public repo to read a history from'}
+        </p>
+      )}
       <div
         className="absolute right-0 bottom-0 left-0 overflow-y-auto overscroll-contain"
         style={{ top: chartBase + 30, background: 'linear-gradient(to bottom, color-mix(in oklch, var(--background) 55%, transparent), color-mix(in oklch, var(--background) 88%, transparent) 120px)' }}

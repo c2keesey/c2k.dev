@@ -9,7 +9,7 @@
  */
 import type { ActivityPush } from '@/lib/live';
 import type { Palette, RGB } from '@/lib/sky';
-import { moonIllumination, moonPosition } from '@/lib/sky';
+import { moonIllumination, moonPosition, seasonMarks } from '@/lib/sky';
 import { sunPosition, tideAt, tideLevel, type TideData } from '@/lib/ocean';
 import { DAY, type Field, type Train } from '@/lib/swells';
 import { PROJECTS } from '@/data/projects';
@@ -111,8 +111,14 @@ export class SeaRenderer {
   private dt = 1 / 60;
   private measured = 22;
   /** lay the trains out again when the number with a measured history changes */
+  private seasons: { t: number; name: string }[] = [];
+  private seasonsFor = 0;
   setField(f: Field | null) {
     this.field = f;
+    if (f && f.start !== this.seasonsFor) {
+      this.seasonsFor = f.start;
+      this.seasons = seasonMarks(f.start, f.end);
+    }
     const m = f ? f.trains.filter((t) => t.env).length || 22 : 22;
     if (m !== this.measured && this.W) {
       this.measured = m;
@@ -854,7 +860,7 @@ export class SeaRenderer {
     ctx.font = '10.5px "JetBrains Mono Variable", ui-monospace, monospace';
     // y: √ scale ticks
     ctx.textAlign = 'right';
-    const ticks = [1, 2, 5, 10, 20, 50, 100].filter((v) => v <= field.scaleMax * 1.05);
+    const ticks = tr?.env ? [1, 2, 5, 10, 20, 50, 100].filter((v) => v <= field.scaleMax * 1.05) : [];
     for (const v of ticks) {
       const y = ch.base - Math.sqrt(v / field.scaleMax) * ch.height;
       ctx.fillStyle = rgba(pal.fg, 0.07 * a);
@@ -881,6 +887,15 @@ export class SeaRenderer {
       }
       const nx = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 1));
       tm = nx.getTime();
+    }
+    // the year's turning points: solstices and equinoxes
+    for (const sm of this.seasons) {
+      const u = (sm.t - field.start) / (field.end - field.start);
+      const x = ch.x0 + u * (ch.x1 - ch.x0);
+      ctx.fillStyle = rgba(pal.fg, 0.1 * a);
+      ctx.fillRect(Math.round(x), ch.base - ch.height - 8, 1, ch.height + 8);
+      ctx.fillStyle = rgba(pal.faint, a);
+      ctx.fillText(sm.name, x + 4, ch.base - ch.height - 2);
     }
     // the week's pushes: the live swells, landing on the end of the year
     if (tr?.project.repo) {
@@ -943,6 +958,15 @@ export class SeaRenderer {
         ctx.fillText(dt.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }), x + 2, sc.base + 15);
       }
       tm = Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 1);
+    }
+    for (const sm of this.seasons) {
+      const x = xAt((sm.t - field.start) / (field.end - field.start));
+      ctx.save();
+      ctx.translate(x, sc.base + 5);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = rgba(pal.ember, 0.8 * a);
+      ctx.fillRect(-2, -2, 4, 4);
+      ctx.restore();
     }
     if (this.hoverU != null) {
       const x = xAt(this.hoverU);
