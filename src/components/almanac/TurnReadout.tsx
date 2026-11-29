@@ -23,7 +23,9 @@ export default function TurnReadout() {
   const markRef = React.useRef<SVGCircleElement>(null);
   const handRef = React.useRef<SVGLineElement>(null);
   const [trace, setTrace] = React.useState<{ d: string; base: number; marks: { x: number; y: number; type: string; ft: number; t: number }[] } | null>(null);
-  const W = 280, H = 56;
+  const W = 360, H = 64;
+  const [still, setStill] = React.useState(false);
+  React.useEffect(() => setStill(window.matchMedia('(prefers-reduced-motion: reduce)').matches), []);
 
   // the trace: tide from now to +24h, built once the tide arrives
   React.useEffect(() => {
@@ -93,9 +95,9 @@ export default function TurnReadout() {
 
   return (
     <div ref={root} className="pointer-events-none absolute top-[16dvh] left-5 z-10 flex flex-col gap-3 sm:left-10 lg:top-[20dvh] lg:left-[8vw]" style={{ opacity: 0, visibility: 'hidden' }} aria-hidden="true">
-      <span className="chrome">the next 24 hours, by the scroll</span>
+      <span className="chrome">{still ? 'the next 24 hours' : 'the next 24 hours, by the scroll'}</span>
       <div className="flex items-baseline gap-4">
-        <span ref={hourRef} className="font-mono text-6xl font-light tracking-tight text-foreground tabular sm:text-7xl">--:--</span>
+        <span ref={hourRef} className="font-mono text-[clamp(4rem,10vw,8.5rem)] leading-none font-extralight tracking-[-0.04em] text-foreground tabular">--:--</span>
         <span ref={plusRef} className="chrome tabular text-muted-foreground" />
       </div>
       <div className="flex flex-col gap-1 font-mono text-xs">
@@ -115,8 +117,8 @@ export default function TurnReadout() {
               {m.type === 'H' ? 'high' : 'low'} {fmtHM(m.t)}
             </text>
           ))}
-          <text x="0" y={H + 14} className="fill-faint-foreground font-mono text-[10px]">now</text>
-          <text x={W} y={H + 14} textAnchor="end" className="fill-faint-foreground font-mono text-[10px]">+24h</text>
+          {!trace.marks.some((m) => m.x < 50 && m.type === 'L') && <text x="0" y={H + 14} className="fill-faint-foreground font-mono text-[10px]">now</text>}
+          {!trace.marks.some((m) => m.x > W - 70 && m.type === 'L') && <text x={W} y={H + 14} textAnchor="end" className="fill-faint-foreground font-mono text-[10px]">+24h</text>}
         </svg>
       )}
     </div>

@@ -18,7 +18,8 @@ import { paletteAt } from './World';
 import { Ephemeris, OceanKey } from './Ephemeris';
 import { OceanEntry } from './OceanEntry';
 import { ModeSwitch } from './ModeSwitch';
-import { fmtAgo, fmtDays } from './time';
+import { fmtAgo, fmtDays, fmtHM } from './time';
+import { tideAt } from '@/lib/ocean';
 import './almanac.css';
 
 type Mode = 'ocean' | 'graph';
@@ -51,6 +52,7 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
   const [routeFocus, setRouteFocus] = React.useState<Route | null>(null);
   const [revealed, setRevealed] = React.useState(false);
   const [reduced, setReduced] = React.useState(false);
+  const [dialTip, setDialTip] = React.useState<{ x: number; y: number; text: string } | null>(null);
   const game = useOptimizer();
 
   React.useEffect(() => setReduced(prefersReducedMotion()), []);
@@ -253,7 +255,10 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
         polarOf[b.id] = { r, th };
         rings.push({ id: b.id, r, dashed: b.charted === 'uncharted', route: b.project.route, th });
         const s = L.order[b.id] ?? 0;
-        const k = L.desktop ? clamp((u - s * 0.4) / 0.6) : u > 0.5 ? 1 : 0;
+        // two beats: first every orbit unwinds and its body spirals out to its station
+        // (inner rings first), then each body blooms into its card, outer ones last
+        const k = clamp((u - s * 0.25) / 0.55);
+        const kCard = clamp((u - 0.45 - s * 0.2) / 0.35);
         kOf[b.id] = k;
         const e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
         const sp = L.stations[b.id];
@@ -278,7 +283,7 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
         const el = els.current.get(b.id);
         if (el) {
           el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
-          el.style.setProperty('--k', k.toFixed(4));
+          el.style.setProperty('--k', kCard.toFixed(4));
           // ocean labels sit just outside the body, away from the centre
           const ox = x - g.cx, oy = y - g.cy;
           const len = Math.hypot(ox, oy) || 1;
@@ -370,9 +375,36 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
   return (
     <div
       ref={stageRef}
-      className="almanac-stage absolute inset-0 z-20 select-none"
+      id="almanac-stage"
+      tabIndex={-1}
+      aria-label={half === 'ocean' ? 'Tide almanac: projects in orbit' : 'Project network'}
+      className="almanac-stage absolute inset-0 z-20 select-none outline-none"
       data-interactive="false"
       style={{ visibility: 'hidden' }}
+      onPointerMove={(e) => {
+        if (!geo || !desktop || half !== 'ocean' || (e.target as HTMLElement).dataset.stageBg === undefined) {
+          if (dialTip) setDialTip(null);
+          return;
+        }
+        const rect = e.currentTarget.getBoundingClientRect();
+        const x = e.clientX - rect.left, y = e.clientY - rect.top;
+        const dx = x - geo.cx, dy = y - geo.cy;
+        const r = Math.hypot(dx, dy);
+        const th = Math.atan2(dx, -dy); // clockwise from the top
+        const R = geo.R;
+        let text: string | null = null;
+        if (r > R * 0.99 && r < R * 1.13) {
+          const ago = Math.floor((((-th % TAU) + TAU) % TAU) / TAU * 52);
+          const w = weeklyTotals(list);
+          text = w ? `${ago === 0 ? 'this week' : ago === 1 ? 'last week' : `${ago} weeks ago`}: ${w[51 - ago]} commits` : null;
+        } else if (r > R * 0.84 && r < R * 0.93) {
+          const t = Date.now() + clock.offset + (th / TAU) * 86_400_000;
+          const tn = tide ? tideAt(tide, t) : null;
+          text = `${fmtHM(t)}${tn ? `, tide ${tn.ft.toFixed(1)} ft ${tn.rising ? 'rising' : 'falling'}` : ''}`;
+        }
+        setDialTip(text ? { x, y, text } : null);
+      }}
+      onPointerLeave={() => setDialTip(null)}
       onClick={(e) => {
         if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.stageBg !== undefined) {
           if (docked) setDocked(false);
@@ -382,8 +414,38 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
     >
       <canvas ref={canvasRef} className="absolute inset-0" data-stage-bg aria-hidden />
 
+      {dialTip && (
+        <span className="chrome pointer-events-none absolute z-40 rounded-xs border border-border bg-popover/95 px-1.5 py-0.5 whitespace-nowrap text-foreground" style={{ left: dialTip.x + 12, top: dialTip.y + 14 }}>
+          {dialTip.text}
+        </span>
+      )}
+
+      {/* the centre: the mark the whole almanac turns about */}
+      {desktop && geo && revealed && half === 'ocean' && (
+        <span className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 font-mono text-xs font-medium" style={{ left: geo.cx, top: geo.cy + 22 }} aria-hidden>
+          <Scramble text="c2k" trigger="mount" className="text-sunset" duration={500} />
+        </span>
+      )}
+
       {/* phones get their own composition */}
       {!desktop && size && revealed && <Compact list={list} live={live} tide={tide} mode={mode} onMode={(m) => switchTo(m)} uRef={uRef} reduced={reduced} />}
+
+      {/* the switch */}
+      {desktop && revealed && (
+        <ModeSwitch
+          mode={mode}
+          uRef={uRef}
+          onMode={(m) => switchTo(m)}
+          onDrag={(v) => {
+            dragRef.current = v;
+          }}
+          onRelease={() => {
+            const v = dragRef.current ?? uRef.current;
+            dragRef.current = null;
+            switchTo(v > 0.5 ? 'graph' : 'ocean');
+          }}
+        />
+      )}
 
       {/* connection labels on lit routes, once the routes are routes */}
       {desktop && size && graphSettled && litEdges &&
@@ -467,23 +529,6 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
           {game.activated && <GameHud tp={game.tp} rate={game.totalRate} />}
           {game.popup && <UpgradePopup game={game} />}
         </>
-      )}
-
-      {/* the switch */}
-      {desktop && revealed && (
-        <ModeSwitch
-          mode={mode}
-          uRef={uRef}
-          onMode={(m) => switchTo(m)}
-          onDrag={(v) => {
-            dragRef.current = v;
-          }}
-          onRelease={() => {
-            const v = dragRef.current ?? uRef.current;
-            dragRef.current = null;
-            switchTo(v > 0.5 ? 'graph' : 'ocean');
-          }}
-        />
       )}
 
       {/* an opened body, in ocean mode */}

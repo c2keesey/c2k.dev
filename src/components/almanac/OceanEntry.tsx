@@ -33,7 +33,8 @@ export function OceanEntry({ body, at, center, size, live, onClose, onSelect, on
   // open on the far side of the body from the centre, kept inside the stage
   const right = at.x >= center.x;
   const left = Math.min(Math.max(right ? at.x + 22 : at.x - 22 - W, 16), size.w - W - 16);
-  const top = Math.min(Math.max(at.y - 60, 72), size.h - 470);
+  const maxH = Math.min(560, size.h - 110);
+  const top = Math.min(Math.max(at.y - 60, 72), size.h - maxH - 16);
 
   return (
     <section

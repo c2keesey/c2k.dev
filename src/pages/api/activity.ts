@@ -86,7 +86,23 @@ interface GHRepo {
   description: string | null;
 }
 
+// The last good answer, kept so a burst of visitors (or GitHub's rate limit) never turns
+// into a page that says nothing was pushed. Fresh for 2 minutes; served stale on failure.
+let cache: { at: number; body: unknown } | null = null;
+const FRESH = 2 * 60_000;
+
 export async function GET() {
+  if (cache && Date.now() - cache.at < FRESH) return json(cache.body);
+  const res = await build();
+  if (res) {
+    cache = { at: Date.now(), body: res };
+    return json(res);
+  }
+  if (cache) return json(cache.body);
+  return new Response(JSON.stringify({ status: 'unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+}
+
+async function build() {
   try {
     const headers: Record<string, string> = { 'User-Agent': 'c2k.dev' };
     const token = process.env.GITHUB_TOKEN;
@@ -101,7 +117,11 @@ export async function GET() {
         `https://api.github.com/users/${GITHUB_USERNAME}/events?per_page=100&page=${page}`,
         { signal: AbortSignal.timeout(5000), headers }
       );
-      if (!res.ok) break;
+      if (!res.ok) {
+        // the first page failing means we know nothing, not that nothing happened
+        if (page === 1) return null;
+        break;
+      }
       const batch = await res.json() as GHEvent[];
       if (batch.length === 0) break;
       events.push(...batch);
@@ -192,9 +212,9 @@ export async function GET() {
       };
     });
 
-    return json({ repos, totalPushes, pushesByDay, pushes });
+    return { repos, totalPushes, pushesByDay, pushes };
   } catch {
-    return json({ repos: [], totalPushes: 0, pushesByDay: [0,0,0,0,0,0,0], pushes: [] });
+    return null;
   }
 }
 

@@ -139,7 +139,7 @@ export interface Palette {
   rgb: {
     bg: RGB; fg: RGB; muted: RGB; faint: RGB; primary: RGB; ember: RGB; pink: RGB;
     /** sky colour at the zenith and just above the horizon */
-    zenith: RGB; horizon: RGB; water: RGB;
+    zenith: RGB; horizon: RGB; water: RGB; sun: RGB;
     routes: Record<string, RGB>;
   };
 }
@@ -213,20 +213,25 @@ export function palette(t: number): Palette {
   const glow = Math.exp(-((sun.alt + 1.5) ** 2) / (2 * 6 ** 2));
   // sky: the zenith a little deeper than the page, the horizon warmed by the sun's glow
   const zenith: LCH = fit([bg[0] * (inkLight ? 0.82 : 0.985), bg[1] * 1.1, lerpHue(bg[2], 265, inkLight ? 0.3 : 0.15)]);
-  const horizonL: LCH = fit([bg[0] + (inkLight ? 0.05 : -0.01) * glow + 0.02, bg[1] + 0.05 * glow, lerpHue(bg[2], morning ? 40 : 30, 0.6 * glow)]);
-  const water: LCH = fit([bg[0] * (inkLight ? 0.92 : 0.985), bg[1] * 0.8, lerpHue(bg[2], 230, 0.25)]);
+  // we face west: a sun behind us (dawn) only blushes the western sky
+  const facing = 0.35 + 0.65 * Math.max(0, Math.cos(((sun.az - 270) * Math.PI) / 180));
+  const g2 = glow * facing;
+  const horizonL: LCH = fit([bg[0] + (inkLight ? 0.05 : -0.01) * g2 + 0.02, bg[1] + 0.05 * g2, lerpHue(bg[2], morning ? 40 : 30, 0.6 * g2)]);
+  // the sea keeps the sky's hue by day; at night it cools toward blue
+  const water: LCH = fit(inkLight ? [bg[0] * 0.95, bg[1] * 0.75, bg[2]] : [bg[0] * 0.985, bg[1] * 0.8, lerpHue(bg[2], 230, 0.25)]);
+  const sunCol: LCH = inkLight ? fit([0.975, 0.07, 88]) : ember;
 
   return {
     t,
     sun,
     moon: { ...moonPos, ...moonIl },
     daylight,
-    glow,
+    glow: glow * facing,
     light,
     vars,
     rgb: {
       bg: toRgb(bg), fg: toRgb(fg), muted: toRgb(muted), faint: toRgb(faint), primary: toRgb(primary), ember: toRgb(ember), pink: toRgb(pink),
-      zenith: toRgb(zenith), horizon: toRgb(horizonL), water: toRgb(water),
+      zenith: toRgb(zenith), horizon: toRgb(horizonL), water: toRgb(water), sun: toRgb(sunCol),
       routes: Object.fromEntries(Object.entries(routes).map(([k, v]) => [k, toRgb(v)])),
     },
   };

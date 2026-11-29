@@ -43,7 +43,7 @@ export interface RhythmResponse {
   projects: Record<string, Rhythm | null>;
 }
 
-let cache: { at: number; ttl: number; body: string } | null = null;
+let cache: { at: number; ttl: number; body: string; partial?: boolean } | null = null;
 let inflight: Promise<string> | null = null;
 
 async function gh(path: string, headers: Record<string, string>) {
@@ -65,7 +65,12 @@ async function build(): Promise<{ body: string; pending: boolean }> {
   await Promise.all(
     targets.map(async ({ id, repo }) => {
       const meta = await gh(`/repos/${OWNER}/${repo}`, headers);
-      if (!meta?.ok) return; // not ours, or gone: no public history
+      if (!meta?.ok) {
+        if (meta?.status === 404) return; // not ours, or gone: no public history
+        pending = true; // rate-limited or down: we don't know yet
+        out[id] = null;
+        return;
+      }
       const info = (await meta.json()) as { private?: boolean; pushed_at?: string };
       if (info.private) return; // private repos are never read
       let stats = await gh(`/repos/${OWNER}/${repo}/stats/commit_activity`, headers);
@@ -105,7 +110,12 @@ export async function GET() {
   if (cache && Date.now() - cache.at < cache.ttl) return respond(cache.body);
   try {
     inflight ??= build().then(({ body, pending }) => {
-      cache = { at: Date.now(), ttl: pending ? TTL_PENDING : TTL, body };
+      // a partial answer never replaces a complete one; it just waits to be retried
+      if (pending && cache && !cache.partial) {
+        cache = { ...cache, at: Date.now(), ttl: TTL_PENDING };
+        return cache.body;
+      }
+      cache = { at: Date.now(), ttl: pending ? TTL_PENDING : TTL, body, partial: pending };
       return body;
     }).finally(() => (inflight = null));
     return respond(await inflight);

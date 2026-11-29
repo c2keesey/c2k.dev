@@ -96,7 +96,7 @@ function Row({ k, v, sub }: { k: string; v: string; sub?: string }) {
 /** How to read the almanac. */
 export function OceanKey() {
   return (
-    <div className="chrome absolute bottom-5 left-6 z-30 flex max-w-[20rem] flex-col gap-1.5 xl:left-8">
+    <div className="chrome absolute bottom-5 left-6 z-30 flex max-w-[26rem] flex-col gap-1.5 xl:left-8">
       <span className="flex items-center gap-3">
         <span className="flex items-center gap-1.5"><span className="inline-block size-2 rounded-full bg-muted-foreground" aria-hidden />project</span>
         <span className="flex items-center gap-1.5"><span className="inline-block size-1.5 rotate-45 rounded-[1px] bg-muted-foreground" aria-hidden />small build</span>
@@ -106,9 +106,9 @@ export function OceanKey() {
         <span className="flex items-center gap-1.5"><span className="inline-block h-px w-4 bg-muted-foreground" aria-hidden />rhythm from commits</span>
         <span className="flex items-center gap-1.5"><span className="inline-block w-4 border-t border-dashed border-muted-foreground" aria-hidden />no public history</span>
       </span>
-      <span>start angle: how far through its rhythm it is now</span>
-      <span>outer ring: commits per week for a year, this week at the top</span>
-      <span>dial: tide, 12h back and 12h ahead · water rings: those same weeks</span>
+      <span>closer in: busier · angle: how far through its rhythm it is</span>
+      <span>outer ring: commits each week for a year · dial: the tide, 12h either side</span>
+      <span className="text-faint-foreground">hover the rings to read them</span>
     </div>
   );
 }

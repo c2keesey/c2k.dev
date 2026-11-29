@@ -34,6 +34,7 @@ uniform vec2 uTan;
 uniform vec3 uBg, uFg, uZenith, uHorizon, uWater, uEmber, uPink, uPrimary;
 uniform float uGlow, uDark, uLight;
 uniform vec3 uSun;      // screen px x, y, visible (0/1)
+uniform vec3 uSunCol;
 uniform float uSunAlt;
 uniform vec4 uMoon;     // screen px x, y, visible, lit fraction
 uniform vec2 uMoonLit;  // screen-space direction toward the sun from the moon
@@ -92,8 +93,8 @@ void main() {
     // sun
     if (uSun.z > 0.5) {
       float d = length(px - uSun.xy);
-      col = mix(col, uEmber, 0.14 * exp(-d / 18.0));
-      col = mix(col, uEmber, 0.75 * (1.0 - smoothstep(4.5, 5.5, d)));
+      col = mix(col, uSunCol, (uLight > 0.5 ? 0.5 : 0.14) * exp(-d / 18.0));
+      col = mix(col, uSunCol, (uLight > 0.5 ? 0.95 : 0.75) * (1.0 - smoothstep(4.5, 5.5, d)));
     }
     // moon, wearing its phase
     if (uMoon.z > 0.5) {
@@ -299,7 +300,7 @@ export class WorldGL {
     gl.vertexAttribDivisor(tl, 1);
     gl.bindVertexArray(null);
 
-    const names = ['uRes', 'uDpr', 'uTime', 'uCamPos', 'uF', 'uR', 'uU', 'uTan', 'uBg', 'uFg', 'uZenith', 'uHorizon', 'uWater', 'uEmber', 'uPink', 'uPrimary', 'uGlow', 'uDark', 'uLight', 'uSun', 'uSunAlt', 'uMoon', 'uMoonLit', 'uMoonCol', 'uGlitterSun', 'uGlitterMoon', 'uRing', 'uCenter', 'uRingIn', 'uRingOut', 'uEnv', 'uShoreZ', 'uSpacing', 'uSwell', 'uSwellCol', 'uSwellN', 'uRipple', 'uFade', 'uGraph'];
+    const names = ['uRes', 'uDpr', 'uTime', 'uCamPos', 'uF', 'uR', 'uU', 'uTan', 'uBg', 'uFg', 'uZenith', 'uHorizon', 'uWater', 'uEmber', 'uPink', 'uPrimary', 'uGlow', 'uDark', 'uLight', 'uSun', 'uSunCol', 'uSunAlt', 'uMoon', 'uMoonLit', 'uMoonCol', 'uGlitterSun', 'uGlitterMoon', 'uRing', 'uCenter', 'uRingIn', 'uRingOut', 'uEnv', 'uShoreZ', 'uSpacing', 'uSwell', 'uSwellCol', 'uSwellN', 'uRipple', 'uFade', 'uGraph'];
     for (const n of names) this.u[n] = gl.getUniformLocation(this.prog, n);
     for (const n of ['uLst', 'uLat', 'uTrail', 'uF', 'uR', 'uU', 'uTan', 'uDpr', 'uFg', 'uDark', 'uTwinkle']) this.su[n] = gl.getUniformLocation(this.starProg, n);
   }
@@ -349,6 +350,7 @@ export class WorldGL {
     const sunAnchor = project(cam, dirOf(Math.max(p.sun.alt, -2), p.sun.az)) ?? { x: -9999, y: 0 };
     gl.uniform3f(u.uSun, sunAnchor.x, sunAnchor.y, sunVisible ? 1 : 0);
     gl.uniform1f(u.uSunAlt, p.sun.alt);
+    c3('uSunCol', p.rgb.sun);
     const moonS = project(cam, dirOf(p.moon.alt, p.moon.az));
     const moonVisible = !!moonS && p.moon.alt > 0 && moonS.x > -20 && moonS.x < w + 20;
     // the lit side faces the sun, wherever it is

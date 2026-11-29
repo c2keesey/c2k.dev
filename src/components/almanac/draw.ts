@@ -341,11 +341,12 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
     const k = ease(s.k[ring.id] ?? 0);
     const lit = s.litRing === ring.id;
     const draw = smoothstep(0.15, 0.85, reveal);
-    const a = ((lit ? 0.5 : 0.13) * (1 - k) + 0.3 * Math.sin(Math.PI * k) * (1 - k * 0.5)) * draw;
+    // the unwinding is the moment: threads brighten as they straighten, then dissolve
+    const a = ((lit ? 0.5 : 0.13) * (1 - k) + 0.42 * Math.sin(Math.PI * Math.min(1, k * 1.15))) * draw;
     if (a < 0.005) continue;
     const col = route(ring.id);
     ctx.strokeStyle = rgba(col, a);
-    ctx.lineWidth = lit ? 1.25 : 1;
+    ctx.lineWidth = lit ? 1.25 : 1 + 0.5 * Math.sin(Math.PI * k);
     if (ring.dashed) ctx.setLineDash([2, 5]);
     if (k < 0.001) {
       ctx.beginPath();
@@ -387,7 +388,7 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
     const dim = !!s.litEdges && !lit;
     const oceanA = lit ? 0.85 : dim ? 0.04 : 0.16;
     const graphA = lit ? 1 : dim ? 0.12 : 0.5;
-    const alpha = (oceanA + (graphA - oceanA) * k) * (1 - 0.55 * Math.sin(Math.PI * k)) * smoothstep(0.5, 1, reveal);
+    const alpha = (oceanA + (graphA - oceanA) * k) * smoothstep(0.5, 1, reveal);
     if (alpha < 0.005) return;
     const ra = route(e.from), rb = route(e.to);
     const A = pts[0], B = pts[pts.length - 1];

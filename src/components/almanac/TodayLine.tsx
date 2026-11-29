@@ -37,6 +37,14 @@ export default function TodayLine() {
   const jump = (e: React.MouseEvent) => {
     e.preventDefault();
     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    // once there, hand keyboard focus to the almanac so Tab carries on inside it
+    const t0 = performance.now();
+    const wait = () => {
+      const stage = document.getElementById('almanac-stage');
+      if (stage && stage.dataset.interactive === 'true') stage.focus({ preventScroll: true });
+      else if (performance.now() - t0 < 4000) requestAnimationFrame(wait);
+    };
+    requestAnimationFrame(wait);
   };
 
   return (
