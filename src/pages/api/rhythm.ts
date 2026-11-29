@@ -2,8 +2,9 @@ export const prerender = false;
 
 /**
  * The rhythm of work behind each project: GitHub's weekly commit_activity (52 weeks,
- * day by day, default branch) for every project whose repo is PUBLIC. Private repos are
- * never asked for, so nothing here can leak a private name or its cadence.
+ * day by day, default branch). Public repos, plus private repos that projects.ts already
+ * names publicly through its own `repo` field (e.g. Dotfiles): for those, commit COUNTS
+ * only, never messages or names. MAIA is a company repo and is never read here.
  *
  * Keyed by project id, so the client never sees a repo name it didn't already have.
  * GitHub computes these stats lazily and answers 202 until they're ready; a project
@@ -16,6 +17,9 @@ import { PROJECTS } from '@/data/projects';
 import { cachedResponse, gh } from '@/lib/github';
 
 const OWNER = 'c2keesey';
+
+/** company work: stays off the almanac's rhythms until Chris decides otherwise */
+const NEVER = new Set(['maia']);
 
 /** Public repos for projects that projects.ts doesn't give a `repo` (their hardware and site repos). */
 const EXTRA_REPOS: Record<string, string> = {
@@ -52,12 +56,14 @@ const REBUILD = 6 * 3_600_000;
 
 async function build(): Promise<RhythmResponse | null> {
   const targets = PROJECTS.flatMap((p) => {
+    if (NEVER.has(p.id)) return [];
     const repo = EXTRA_REPOS[p.id] ?? p.repo;
-    return repo ? [{ id: p.id, repo }] : [];
+    // a private repo may be counted only if projects.ts itself names it
+    return repo ? [{ id: p.id, repo, named: p.repo === repo }] : [];
   });
   let pending = 0;
   const out: Record<string, Rhythm | null> = {};
-  for (const { id, repo } of targets) {
+  for (const { id, repo, named } of targets) {
     const meta = await gh<{ private?: boolean; pushed_at?: string }>(`/repos/${OWNER}/${repo}`, META_TTL);
     if (meta.status === 404) continue; // not ours, or gone: no public history
     if (!meta.body) {
@@ -65,7 +71,7 @@ async function build(): Promise<RhythmResponse | null> {
       out[id] = null;
       continue;
     }
-    if (meta.body.private) continue; // private repos are never read
+    if (meta.body.private && !named) continue; // private repos are read only when projects.ts names them
     const stats = await gh<Array<{ week: number; total: number; days: number[] }>>(`/repos/${OWNER}/${repo}/stats/commit_activity`, STATS_TTL);
     if (!Array.isArray(stats.body)) {
       pending++; // 202: GitHub is still computing; the next rebuild picks it up

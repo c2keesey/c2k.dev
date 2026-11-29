@@ -151,6 +151,44 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
 
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  // at night the almanac is an instrument lit from within; by day it's printed in ink
+  const night = !pal.light;
+
+  // ── the plate: the dials sit on a ring of their own, lit or papered ──
+  if (dialA > 0.01) {
+    const r0 = R * 0.82 * iris, r1 = R * 1.14 * iris;
+    const g = ctx.createRadialGradient(cx, cy, r0, cx, cy, r1);
+    if (night) {
+      g.addColorStop(0, rgba(fg, 0));
+      g.addColorStop(0.35, rgba(fg, 0.035 * dialA));
+      g.addColorStop(0.75, rgba(fg, 0.02 * dialA));
+      g.addColorStop(1, rgba(fg, 0));
+    } else {
+      g.addColorStop(0, rgba([255, 255, 255], 0));
+      g.addColorStop(0.25, rgba([255, 255, 255], 0.38 * dialA));
+      g.addColorStop(0.85, rgba([255, 255, 255], 0.3 * dialA));
+      g.addColorStop(1, rgba([255, 255, 255], 0));
+    }
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r1, 0, TAU);
+    ctx.arc(cx, cy, r0, 0, TAU, true);
+    ctx.fill();
+    // the bezel
+    ctx.strokeStyle = rgba(fg, (night ? 0.22 : 0.42) * dialA);
+    ctx.lineWidth = night ? 1 : 1.25;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 0.94 * iris, 0, TAU);
+    ctx.stroke();
+    if (night) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = rgba(fg, 0.05 * dialA);
+      ctx.lineWidth = 7;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 
   // ── the year: 52 weeks of commits, this week at the meridian, older anticlockwise ──
   if (dialA > 0.01) {
@@ -177,13 +215,15 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
         const a = P(cx, cy, Ry + 2, th);
         const b = P(cx, cy, Ry + 2 + len * smoothstep(0.3, 0.9, reveal), th);
         const spring = n > median;
-        ctx.strokeStyle = i === 0 ? rgba(ember, 0.95 * dialA) : rgba(fg, (spring ? 0.55 : 0.28) * dialA);
-        ctx.lineWidth = TAU * Ry / 52 * 0.42;
+        ctx.strokeStyle = i === 0 ? rgba(ember, 0.95 * dialA) : rgba(fg, (spring ? (night ? 0.42 : 0.6) : night ? 0.2 : 0.32) * dialA);
+        ctx.lineWidth = TAU * Ry / 52 * 0.3;
         ctx.lineCap = 'butt';
+        if (night) ctx.globalCompositeOperation = 'lighter';
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
+        ctx.globalCompositeOperation = 'source-over';
       }
       ctx.lineCap = 'round';
     }
@@ -291,8 +331,17 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
           first ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
           first = false;
         }
-        ctx.strokeStyle = rgba(fg, (half > 0 ? 0.7 : 0.32) * dialA);
-        ctx.lineWidth = 1.4;
+        if (night) {
+          // lit: a soft bloom under the trace
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = rgba(fg, (half > 0 ? 0.12 : 0.05) * dialA);
+          ctx.lineWidth = 6;
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.strokeStyle = rgba(fg, (half > 0 ? (night ? 0.8 : 0.85) : 0.32) * dialA);
+        ctx.lineWidth = night ? 1.4 : 1.8;
         ctx.stroke();
       }
       ctx.font = '10px "JetBrains Mono Variable", ui-monospace, monospace';
@@ -370,6 +419,42 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
       strokePts(ctx, pts);
     }
     ctx.setLineDash([]);
+  }
+
+  // ── light: each body glows on the water at night and casts a shadow away from the sun by day ──
+  {
+    const lightA = smoothstep(0.4, 1, reveal);
+    const sunAz = (pal.sun.az * Math.PI) / 180;
+    // seen from above, west is up and north is to the right
+    const sx = Math.cos(sunAz), sy = Math.sin(sunAz);
+    const len = Math.min(26, Math.max(5, 11 / Math.tan((Math.max(pal.sun.alt, 4) * Math.PI) / 180)));
+    for (const ring of s.rings) {
+      const k = s.k[ring.id] ?? 0;
+      const q = s.pos[ring.id];
+      if (!q || k > 0.6) continue;
+      const a = lightA * (1 - k / 0.6);
+      const col = route(ring.id);
+      if (night) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, 26);
+        g.addColorStop(0, rgba(col, 0.38 * a));
+        g.addColorStop(0.35, rgba(col, 0.12 * a));
+        g.addColorStop(1, rgba(col, 0));
+        ctx.fillStyle = g;
+        ctx.fillRect(q.x - 26, q.y - 26, 52, 52);
+        ctx.restore();
+      } else if (pal.sun.alt > 0) {
+        const x = q.x - sx * len, y = q.y - sy * len;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, 9);
+        g.addColorStop(0, rgba(fg, 0.22 * a));
+        g.addColorStop(1, rgba(fg, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, 9, 0, TAU);
+        ctx.fill();
+      }
+    }
   }
 
   // ── wakes: each body trails the last few seconds of its orbit ──
@@ -531,14 +616,17 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
   // ── the centre ──
   const cA = clamp(1 - u * 2) * smoothstep(0, 0.5, reveal);
   if (cA > 0.01) {
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.07);
-    g.addColorStop(0, rgba(ember, 0.55 * cA));
+    const cr = R * (night ? 0.12 : 0.07);
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, cr);
+    g.addColorStop(0, rgba(ember, (night ? 0.7 : 0.55) * cA));
     g.addColorStop(0.45, rgba(pal.rgb.pink, 0.18 * cA));
     g.addColorStop(1, rgba(pal.rgb.primary, 0));
     ctx.fillStyle = g;
+    if (night) ctx.globalCompositeOperation = 'lighter';
     ctx.beginPath();
-    ctx.arc(cx, cy, R * 0.07, 0, TAU);
+    ctx.arc(cx, cy, cr, 0, TAU);
     ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
   }
 }
 

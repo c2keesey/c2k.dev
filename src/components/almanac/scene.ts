@@ -31,7 +31,11 @@ export const scene = {
   scrubRate: 0,
   reduced: false,
   /** pointer ripples on the water: screen px + start time */
-  ripples: [] as { x: number; y: number; t0: number }[],
+  ripples: [] as { x: number; y: number; t0: number; w?: number }[],
+  /** the bodies on screen this frame (px) and their direction of travel, for wakes */
+  bodies: [] as { x: number; y: number; dx: number; dy: number }[],
+  /** wake strength: 1 while the orrery turns, fading as time stops */
+  wake: 0,
   /** the stage canvases pause when false */
   almanacVisible: false,
 };

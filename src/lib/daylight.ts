@@ -71,35 +71,42 @@ function solve(bgY: number, light: boolean, C: number, H: number, target: number
 /* ───────────── the page colour through the day ───────────── */
 
 // [sun altitude°, L, C, H]
+// Light rises: the page stays dark well past sunrise's first glow and climbs through
+// plum, rose and amber over ~15° of sun, so a time-lapse reads as dawn, not a flashbulb.
+// By day it settles to the Outer Sunset's pale fog-blue; golden hour runs warm.
 const EVENING: number[][] = [
   [-90, 0.135, 0.016, 290],
   [-18, 0.145, 0.016, 292],
   [-12, 0.16, 0.032, 288],
-  [-7, 0.185, 0.055, 297],
-  [-3, 0.22, 0.072, 316],
-  [0, 0.255, 0.08, 334],
-  [1.5, 0.3, 0.078, 346],
-  [5, 0.865, 0.055, 60],
-  [12, 0.925, 0.042, 70],
-  [25, 0.955, 0.02, 80],
-  [38, 0.962, 0.004, 80],
-  [55, 0.968, 0.008, 230],
-  [90, 0.972, 0.008, 230],
+  [-7, 0.19, 0.055, 297],
+  [-3, 0.235, 0.075, 316],
+  [0, 0.3, 0.085, 334],
+  [3, 0.42, 0.085, 350],
+  [6, 0.58, 0.075, 18],
+  [9, 0.72, 0.065, 42],
+  [13, 0.83, 0.055, 62],
+  [20, 0.87, 0.04, 75],
+  [26, 0.872, 0.008, 140],
+  [32, 0.875, 0.026, 205],
+  [60, 0.885, 0.032, 228],
+  [90, 0.89, 0.032, 230],
 ];
 const MORNING: number[][] = [
   [-90, 0.135, 0.016, 290],
   [-18, 0.145, 0.016, 290],
   [-12, 0.165, 0.032, 275],
-  [-7, 0.195, 0.05, 262],
-  [-3, 0.235, 0.06, 285],
-  [0, 0.27, 0.07, 318],
-  [1.5, 0.31, 0.07, 338],
-  [5, 0.88, 0.042, 45],
-  [12, 0.935, 0.03, 55],
-  [25, 0.958, 0.016, 70],
-  [38, 0.962, 0.004, 70],
-  [55, 0.968, 0.008, 230],
-  [90, 0.972, 0.008, 230],
+  [-7, 0.2, 0.05, 262],
+  [-3, 0.25, 0.062, 285],
+  [0, 0.31, 0.072, 318],
+  [3, 0.43, 0.072, 336],
+  [6, 0.59, 0.065, 8],
+  [9, 0.73, 0.055, 35],
+  [13, 0.84, 0.045, 55],
+  [20, 0.875, 0.032, 80],
+  [26, 0.876, 0.008, 140],
+  [32, 0.877, 0.026, 205],
+  [60, 0.885, 0.032, 228],
+  [90, 0.89, 0.032, 230],
 ];
 
 const lerpHue = (a: number, b: number, t: number) => {
@@ -159,25 +166,60 @@ export function palette(t: number): Palette {
 
   bg = fit(bg);
   const bgY = lum(bg);
-  // both pure white and pure black clear 4.5:1 for 0.175 < Y < 0.183; flip in the middle
-  const light = bgY > 0.179;
-  const inkLight = !light;
 
-  const fg = solve(bgY, inkLight, inkLight ? 0.012 : 0.02, inkLight ? 75 : 50, 13);
-  const muted = solve(bgY, inkLight, 0.02, inkLight ? 285 : 50, 7);
-  const faint = solve(bgY, inkLight, 0.02, inkLight ? 285 : 50, 4.7);
-  const primary = solve(bgY, inkLight, inkLight ? 0.19 : 0.22, 300, 5.2);
-  const ember = solve(bgY, inkLight, inkLight ? 0.165 : 0.18, inkLight ? 55 : 45, 6);
-  const pink = solve(bgY, inkLight, 0.21, 345, 5);
-  const routes = Object.fromEntries(Object.entries(ROUTE_HUES).map(([k, [c, h]]) => [k, solve(bgY, inkLight, c, h, 5)])) as Record<string, LCH>;
-  const status = Object.fromEntries(Object.entries(STATUS_HUES).map(([k, [c, h]]) => [k, solve(bgY, inkLight, c, h, 5)])) as Record<string, LCH>;
-  const destructive = solve(bgY, inkLight, 0.2, 25, 5);
+  // the sky and sea behind the text, worked out first so every ink can be solved against
+  // the hardest of them, not just the page colour
+  const glow = Math.exp(-((sun.alt + 1.5) ** 2) / (2 * 6 ** 2));
+  // we face west: a sun behind us (dawn) only blushes the western sky
+  const facing = 0.35 + 0.65 * Math.max(0, Math.cos(((sun.az - 270) * Math.PI) / 180));
+  const g2 = glow * facing;
+  const highSun = smooth(Math.min(1, Math.max(0, (sun.alt - 12) / 20)));
+  const day = smooth(Math.min(1, Math.max(0, (bg[0] - 0.3) / 0.4)));
+  // near the light/dark crossing the sky flattens toward the page, so whichever ink is in
+  // use stays readable over all of it
+  const spread = 1 - Math.exp(-(((bg[0] - 0.58) / 0.09) ** 2));
+  // mix through OKLab, not round the hue wheel: blue sky into amber haze must not pass through green
+  const mixL = (a: LCH, b: LCH, k: number): LCH => {
+    const ax = a[1] * Math.cos((a[2] * Math.PI) / 180), ay = a[1] * Math.sin((a[2] * Math.PI) / 180);
+    const bx = b[1] * Math.cos((b[2] * Math.PI) / 180), by = b[1] * Math.sin((b[2] * Math.PI) / 180);
+    const x = ax + (bx - ax) * k, y = ay + (by - ay) * k;
+    return [a[0] + (b[0] - a[0]) * k, Math.hypot(x, y), ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360];
+  };
+  const toward = (c: LCH): LCH => fit(mixL(bg, c, spread));
+  const zenith: LCH = toward(
+    mixL([bg[0] * 0.82, bg[1] * 1.1, lerpHue(bg[2], 265, 0.3)], mixL([bg[0] - 0.05, bg[1] + 0.02, bg[2]], [0.8, 0.05, 238], highSun), day),
+  );
+  const horizonL: LCH = toward(
+    mixL(
+      [bg[0] + 0.05 * g2 + 0.035, bg[1] + 0.05 * g2, lerpHue(bg[2], morning ? 40 : 30, 0.6 * g2)],
+      [Math.min(0.97, bg[0] + 0.07), bg[1] * 0.7 + 0.03 * g2, lerpHue(bg[2], morning ? 55 : 65, 0.5)],
+      day,
+    ),
+  );
+  // the sea keeps the sky's hue by day, toward sand at golden hour; at night it cools toward blue
+  const water: LCH = toward(mixL([bg[0] * 0.985, bg[1] * 0.8, lerpHue(bg[2], 230, 0.25)], [bg[0] * 0.95, bg[1] * 0.6, lerpHue(bg[2], 35 + 190 * highSun, 0.45)], day));
+  const refs = [bgY, lum(zenith), lum(water)];
+  // light ink or dark: whichever reaches more contrast against the hardest surface behind it
+  const lo = Math.min(...refs), hi = Math.max(...refs);
+  const light = (lo + 0.05) / 0.05 > 1.05 / (hi + 0.05);
+  const inkLight = !light;
+  const refY = inkLight ? hi : lo;
+
+  const fg = solve(refY, inkLight, inkLight ? 0.012 : 0.02, inkLight ? 75 : 50, 13);
+  const muted = solve(refY, inkLight, 0.02, inkLight ? 285 : 50, 7);
+  const faint = solve(refY, inkLight, 0.02, inkLight ? 285 : 50, 4.7);
+  const primary = solve(refY, inkLight, inkLight ? 0.19 : 0.22, 300, 5.2);
+  const ember = solve(refY, inkLight, inkLight ? 0.165 : 0.18, inkLight ? 55 : 45, 6);
+  const pink = solve(refY, inkLight, 0.21, 345, 5);
+  const routes = Object.fromEntries(Object.entries(ROUTE_HUES).map(([k, [c, h]]) => [k, solve(refY, inkLight, c, h, 5)])) as Record<string, LCH>;
+  const status = Object.fromEntries(Object.entries(STATUS_HUES).map(([k, [c, h]]) => [k, solve(refY, inkLight, c, h, 5)])) as Record<string, LCH>;
+  const destructive = solve(refY, inkLight, 0.2, 25, 5);
 
   // surfaces lean from the page toward the ink
-  const toward = (amt: number): LCH => fit([bg[0] + (fg[0] - bg[0]) * amt, bg[1] * (1 - amt), bg[2]]);
-  const surface = toward(inkLight ? 0.035 : 0.025);
-  const surface2 = toward(inkLight ? 0.07 : 0.055);
-  const popover = toward(inkLight ? 0.065 : 0.015);
+  const lean = (amt: number): LCH => fit([bg[0] + (fg[0] - bg[0]) * amt, bg[1] * (1 - amt), bg[2]]);
+  const surface = lean(inkLight ? 0.035 : 0.025);
+  const surface2 = lean(inkLight ? 0.07 : 0.055);
+  const popover = lean(inkLight ? 0.065 : 0.015);
   const inkLine = inkLight ? '1 0 0' : '0.3 0.03 50';
 
   const vars: Record<string, string> = {
@@ -210,15 +252,6 @@ export function palette(t: number): Palette {
   for (const [k, v] of Object.entries(status)) vars[`--status-${k}`] = css(v);
 
   const daylight = smooth(Math.min(1, Math.max(0, (sun.alt + 6) / 14)));
-  const glow = Math.exp(-((sun.alt + 1.5) ** 2) / (2 * 6 ** 2));
-  // sky: the zenith a little deeper than the page, the horizon warmed by the sun's glow
-  const zenith: LCH = fit([bg[0] * (inkLight ? 0.82 : 0.985), bg[1] * 1.1, lerpHue(bg[2], 265, inkLight ? 0.3 : 0.15)]);
-  // we face west: a sun behind us (dawn) only blushes the western sky
-  const facing = 0.35 + 0.65 * Math.max(0, Math.cos(((sun.az - 270) * Math.PI) / 180));
-  const g2 = glow * facing;
-  const horizonL: LCH = fit([bg[0] + (inkLight ? 0.05 : -0.01) * g2 + 0.02, bg[1] + 0.05 * g2, lerpHue(bg[2], morning ? 40 : 30, 0.6 * g2)]);
-  // the sea keeps the sky's hue by day; at night it cools toward blue
-  const water: LCH = fit(inkLight ? [bg[0] * 0.985, bg[1] * 0.8, lerpHue(bg[2], 230, 0.25)] : [bg[0] * 0.95, bg[1] * 0.6, lerpHue(bg[2], 35, 0.45)]);
   const sunCol: LCH = inkLight ? ember : fit([0.975, 0.07, 88]);
 
   return {

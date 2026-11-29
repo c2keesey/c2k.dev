@@ -23,9 +23,9 @@ export default function TurnReadout() {
   const markRef = React.useRef<SVGCircleElement>(null);
   const handRef = React.useRef<SVGLineElement>(null);
   const [trace, setTrace] = React.useState<{ d: string; base: number; marks: { x: number; y: number; type: string; ft: number; t: number }[] } | null>(null);
-  const [W, setW] = React.useState(360);
-  const H = 64;
-  React.useEffect(() => setW(Math.min(360, window.innerWidth - 48)), []);
+  const [W, setW] = React.useState(300);
+  const H = 44;
+  React.useEffect(() => setW(Math.min(300, window.innerWidth - 48)), []);
   const [still, setStill] = React.useState(false);
   React.useEffect(() => setStill(window.matchMedia('(prefers-reduced-motion: reduce)').matches), []);
 
@@ -96,10 +96,10 @@ export default function TurnReadout() {
   }, [tide, W]);
 
   return (
-    <div ref={root} className="pointer-events-none absolute top-[16dvh] left-5 z-10 flex flex-col gap-3 sm:left-10 lg:top-[20dvh] lg:left-[8vw]" style={{ opacity: 0, visibility: 'hidden' }} aria-hidden="true">
+    <div ref={root} className="pointer-events-none absolute bottom-8 left-5 z-10 flex flex-col gap-2 sm:left-10 lg:bottom-12 lg:left-[8vw]" style={{ opacity: 0, visibility: 'hidden' }} aria-hidden="true">
       <span className="chrome">{still ? 'the next 24 hours' : 'the next 24 hours, by the scroll'}</span>
       <div className="flex items-baseline gap-4">
-        <span ref={hourRef} className="font-mono text-[clamp(4rem,10vw,8.5rem)] leading-none font-extralight tracking-[-0.04em] text-foreground tabular">--:--</span>
+        <span ref={hourRef} className="font-mono text-[clamp(2rem,3.6vw,3rem)] leading-none font-light tracking-[-0.03em] text-foreground tabular">--:--</span>
         <span ref={plusRef} className="chrome tabular text-muted-foreground" />
       </div>
       <div className="flex flex-col gap-1 font-mono text-xs">

@@ -5,7 +5,10 @@ import { tideAt, tideLevel } from '@/lib/ocean';
 import { PROJECTS } from '@/data/projects';
 import { prefersReducedMotion } from '@/lib/scramble';
 import { getLive, ACTIVITY, RHYTHM, TIDE } from './data';
-import { camera, projectPoint, swellZ, horizonFrac } from './camera';
+import { camera, dirOf, project, projectPoint, swellZ, horizonFrac } from './camera';
+import { sunPosition } from '@/lib/ocean';
+import { moonPosition } from '@/lib/sky';
+import { fmtHour } from './time';
 import { scene, clamp } from './scene';
 import { voyage } from './voyage';
 import { WorldGL } from './world-gl';
@@ -151,11 +154,45 @@ export default function World() {
 
     const ago = (ms: number) =>
       ms < 3_600_000 ? `${Math.max(1, Math.floor(ms / 60_000))}m` : ms < 86_400_000 ? `${Math.floor(ms / 3_600_000)}h` : `${Math.floor(ms / 86_400_000)}d`;
+    // the day's paths of the sun and moon across the sky, sampled every 10 minutes
+    let pathKey = -1;
+    let paths: { t: number; sun: [number, number, number]; sunAlt: number; moon: [number, number, number]; moonAlt: number }[] = [];
+    function drawPaths(p: Palette, cam: NonNullable<typeof world.cam>, fade: number) {
+      const key = Math.floor(p.t / 600_000);
+      if (key !== pathKey) {
+        pathKey = key;
+        paths = [];
+        for (let k = -72; k <= 72; k++) {
+          const t = key * 600_000 + k * 600_000;
+          const sp = sunPosition(t), mp = moonPosition(t);
+          paths.push({ t, sun: dirOf(sp.alt, sp.az), sunAlt: sp.alt, moon: dirOf(mp.alt, mp.az), moonAlt: mp.alt });
+        }
+      }
+      lctx.font = '10px "JetBrains Mono Variable", ui-monospace, monospace';
+      lctx.textAlign = 'center';
+      for (const [which, col, a] of [['sun', p.rgb.ember, 0.7], ['moon', p.rgb.muted, 0.55]] as const) {
+        for (const q of paths) {
+          const alt = which === 'sun' ? q.sunAlt : q.moonAlt;
+          if (alt < 0.3) continue;
+          const s = project(cam, which === 'sun' ? q.sun : q.moon);
+          if (!s || s.x < -10 || s.x > W + 10 || s.y < -10) continue;
+          const hour = q.t % 3_600_000 === 0;
+          const past = q.t < p.t;
+          lctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${(past ? a * 0.5 : a) * fade * (hour ? 1 : 0.75)})`;
+          lctx.beginPath();
+          lctx.arc(s.x, s.y, hour ? 2.1 : 1.25, 0, Math.PI * 2);
+          lctx.fill();
+          if (hour && s.y > 24) lctx.fillText(fmtHour(q.t).padStart(2, '0'), s.x, s.y - 9);
+        }
+      }
+    }
+
     function drawLabels(p: Palette) {
       lctx.clearRect(0, 0, W, H);
       const fade = clamp(1 - scene.descent * 3.5);
       if (fade <= 0 || !world.cam) return;
       const cam = world.cam;
+      drawPaths(p, cam, fade);
       const hy = H * horizonFrac(W, H);
       const TRAVEL = 7 * 86_400_000;
       lctx.font = '11px "JetBrains Mono Variable", ui-monospace, monospace';
@@ -215,6 +252,7 @@ export default function World() {
     if (scene.reduced) still();
     else raf = requestAnimationFrame(loop);
     (window as unknown as { __world: WorldGL }).__world = world;
+    if (import.meta.env.DEV) (window as unknown as { __scene: typeof scene }).__scene = scene;
 
     return () => {
       cancelAnimationFrame(raf);

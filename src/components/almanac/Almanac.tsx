@@ -310,11 +310,18 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
           // each body lands on the water like a stone as the almanac resolves
           if (op > 0.5 && !dropped.has(b.id)) {
             dropped.add(b.id);
-            if (!L.reduced) scene.ripples.push({ x, y: y + stage.getBoundingClientRect().top, t0: performance.now() });
+            if (!L.reduced) scene.ripples.push({ x, y: y + stage.getBoundingClientRect().top, t0: performance.now(), w: 0.45 });
           } else if (op < 0.05) dropped.delete(b.id);
         }
       }
       posRef.current = pos;
+      // hand the bodies to the water for their wakes (ocean mode only)
+      const top = stage.getBoundingClientRect().top || 0;
+      scene.bodies = L.desktop && u < 0.02 ? L.list.map((b) => {
+        const q = polarOf[b.id];
+        return { x: pos[b.id].x, y: pos[b.id].y + top, dx: Math.cos(q.th), dy: Math.sin(q.th) };
+      }) : [];
+      scene.wake = L.reduced ? 0 : rate * (1 - u);
 
       // ocean labels: place the important ones first, hide any that would collide
       const placed: { l: number; t: number; r: number; b: number }[] = [];
