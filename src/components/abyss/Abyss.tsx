@@ -110,15 +110,16 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
     };
   }, []);
 
-  // once you're in the water, have the chart's code ready so the switch never waits on it
+  // have the chart's code parsed during the first quiet moment after load, so neither
+  // the dive nor the switch ever stalls on it
   React.useEffect(() => {
-    if (!under) return;
-    const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => number }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200));
-    idle(() => {
+    const idle = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200));
+    const t = setTimeout(() => idle(() => {
       if (window.innerWidth >= 1024) import('@/components/network/ProjectNetwork');
       else import('@/components/network/MobileNetwork');
-    });
-  }, [under]);
+    }, { timeout: 4000 }), 1800);
+    return () => clearTimeout(t);
+  }, []);
 
   // readings in
   React.useEffect(() => {
