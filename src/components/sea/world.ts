@@ -106,22 +106,25 @@ export interface Slot {
   xShift: number;
 }
 
-export function layoutSlots(n: number, W: number, H: number): Slot[] {
+export function layoutSlots(n: number, W: number, H: number, measured = n): Slot[] {
   const c = cam(fieldPose(W, H), W, H);
   const mobile = W < 700;
-  const top = mobile ? 0.24 : 0.27;
+  const top = mobile ? 0.24 : 0.25;
   const bottom = mobile ? 0.86 : 0.83;
+  // trains with a measured history get most of the water; the unmeasured lie further
+  // out, closer together, in the haze toward the horizon
+  const split = measured < n ? 0.74 : 1;
   const rows: number[] = [];
   for (let i = 0; i < n; i++) {
-    const t = i / (n - 1); // 0 near … 1 far
+    const t = i < measured ? (measured > 1 ? (i / (measured - 1)) * split : 0) : split + ((i - measured + 1) / (n - measured)) * (1 - split); // 0 near … 1 far
     rows.push(H * (bottom - (bottom - top) * Math.pow(t, 0.86)));
   }
   const slots = rows.map((row, i) => {
     const z = depthAtRow(c, row);
     const zc = camDepth(c, z);
     const t = i / (n - 1);
-    const left = mobile ? 0.05 : 0.17 + 0.05 * t;
-    const right = mobile ? 0.95 : 0.9 - 0.06 * t;
+    const left = mobile ? 0.37 + 0.02 * t : 0.17 + 0.05 * t;
+    const right = mobile ? 0.965 - 0.02 * t : 0.9 - 0.06 * t;
     // centre the span on screen: world x = 0 is the screen centre
     const spanPx = (right - left) * W;
     const hw = ((spanPx / 2) * zc) / c.f;

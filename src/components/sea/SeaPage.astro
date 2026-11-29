@@ -32,8 +32,6 @@ const LINKS = [
 const n = PROJECTS.length;
 ---
 
-<Sea client:only="react" atSea={atSea} />
-
 <!-- the beach -->
 <section class="hero relative flex min-h-dvh flex-col px-5 pt-14 sm:px-10 lg:px-16 lg:pt-20">
   <Decode
@@ -62,7 +60,7 @@ const n = PROJECTS.length;
     <RotatingQuote client:load />
   </div>
 
-  <a href="/next/projects" class="out-cue chrome mx-auto mt-auto mb-8 flex flex-col items-center gap-1.5 text-center hover:text-muted-foreground">
+  <a href="/next/projects" data-out-cue class="out-cue chrome mx-auto mt-auto mb-8 flex flex-col items-center gap-1.5 text-center hover:text-muted-foreground">
     <span>{n} projects ride out past the break</span>
     <span class="out-cue-line" aria-hidden="true"></span>
   </a>
@@ -74,7 +72,7 @@ const n = PROJECTS.length;
 
 <!-- the flight out: nothing here but water -->
 <section id="passage" aria-hidden="true" class="relative h-[115dvh]">
-  <p class="passage-note chrome sticky top-[46dvh] mx-auto max-w-[34ch] text-center">
+  <p class="passage-note chrome sticky top-[22dvh] mx-auto max-w-[34ch] text-center">
     out here every swell is one project, and its crest is the last year of its commits
   </p>
 </section>
@@ -83,6 +81,8 @@ const n = PROJECTS.length;
 <section id="field" aria-label="Projects" class="relative h-dvh">
   <h2 class="sr-only">Projects</h2>
 </section>
+
+<Sea client:only="react" atSea={atSea} />
 
 <div class="showcase-source" aria-hidden="true">
   <div data-showcase-src="maia"><MaiaShowcase /></div>
@@ -95,6 +95,17 @@ const n = PROJECTS.length;
   <div data-showcase-src="lightning"><LightningCloudShowcase /></div>
   <div data-showcase-src="alldifferent"><AllLookDifferentShowcase /></div>
 </div>
+
+<script>
+  // the cue swims out rather than reloading the page
+  document.querySelector('[data-out-cue]')?.addEventListener('click', (e) => {
+    const field = document.getElementById('field');
+    if (!field) return;
+    e.preventDefault();
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: field.getBoundingClientRect().top + window.scrollY, behavior: smooth ? 'smooth' : 'auto' });
+  });
+</script>
 
 <style>
   .showcase-source {
@@ -110,6 +121,9 @@ const n = PROJECTS.length;
     width: 1px;
     height: 28px;
     background: linear-gradient(var(--faint-foreground), transparent);
+  }
+  :global(.graph-scroll) {
+    mask-image: linear-gradient(to bottom, transparent, black 24px);
   }
   .passage-note {
     animation: passage-note linear both;

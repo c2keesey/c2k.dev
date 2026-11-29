@@ -68,7 +68,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
   const [routeFocus, setRouteFocus] = React.useState<Route | null>(null);
 
   // the animation's own state lives in refs: the loop reads them every frame
-  const anim = React.useRef({ progress: 0, g: 0, gTarget: 0, gFrom: 0, gStart: 0, ride: 0, rideTarget: 0, routeFade: 1, fadeStart: 0, arrived: false, mode: 'ocean' as Mode });
+  const anim = React.useRef({ settled: !atSea, progress: 0, g: 0, gTarget: 0, gFrom: 0, gStart: 0, ride: 0, rideTarget: 0, routeFade: 1, fadeStart: 0, arrived: false, mode: 'ocean' as Mode });
 
   React.useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
@@ -163,7 +163,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
   React.useEffect(() => {
     const r = rRef.current;
     if (!r) return;
-    r.field = field;
+    r.setField(field);
     r.pushes = live.activity?.pushes ?? [];
     r.tide = tide;
     r.hover = hover;
@@ -188,9 +188,9 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
       }
       const dimmed = (r.selected && a.ride > 0.05) || (r.hover && r.hover !== tr.project.id);
       const mobile = r.W < 700;
-      const x = mobile ? Math.max(8, sc.left.x) : sc.left.x - 12;
-      const y = mobile ? sc.base - 13 : sc.left.y - 9;
-      el.style.transform = mobile ? `translate(${x}px, ${y}px) translateY(-50%)` : `translate(${x}px, ${y}px) translate(-100%, -50%)`;
+      const x = sc.left.x - (mobile ? 6 : 12);
+      const y = sc.left.y - (mobile ? 4 : 9);
+      el.style.transform = `translate(${x}px, ${y}px) translate(-100%, -50%)`;
       const op = show * (dimmed ? (a.ride > 0.05 ? 0 : 0.45) : 1) * (r.focusRoute && r.focusRoute !== tr.project.route ? 0.35 : 1);
       el.style.opacity = String(op);
       el.style.pointerEvents = op > 0.2 && a.arrived ? 'auto' : 'none';
@@ -224,14 +224,16 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
         a.arrived = now;
         setArrived(now);
       }
+      // landing at sea: nothing below reacts until the camera has first arrived
+      if (now) a.settled = true;
+      if (!a.settled) return;
       // the address bar follows you out and back
       const path = location.pathname.replace(/\/$/, '');
       if (p > 0.9 && path === BASE) history.replaceState(history.state, '', `${BASE}/projects${location.search}${location.hash}`);
       if (p < 0.4 && path === `${BASE}/projects`) history.replaceState(history.state, '', `${BASE}/`);
+      // heading back to the beach: the network lies back down into swells, a ridden-in swell sets down
       if (p < 0.97 && a.mode === 'graph') setMode('ocean');
-      if (p < 0.9) {
-        setSelectedSafe(null);
-      }
+      if (p < 0.9 && a.rideTarget) setSelectedSafe(null);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -504,8 +506,10 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || anim.current.mode !== 'ocean') return;
-      if (selected) setSelectedSafe(null);
-      else if (routeFocus) setRouteFocus(null);
+      if (selected) {
+        setSelectedSafe(null);
+        labelRefs.current[selected]?.focus({ preventScroll: true });
+      } else if (routeFocus) setRouteFocus(null);
       else setHover(null);
     };
     window.addEventListener('keydown', onKey);
@@ -533,20 +537,9 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
         onPointerMove={onFieldMove}
         onPointerLeave={() => !selected && (setHover(null), setHoverWeek(null))}
         onClick={onFieldClick}
-        style={{ visibility: arrived || anim.current.progress > 0.6 ? 'visible' : 'hidden' }}
+        onFocusCapture={() => !anim.current.arrived && focusField()}
+        style={{ cursor: hover && ocean && !selected ? 'pointer' : undefined }}
       >
-        <FieldChrome
-          live={live}
-          field={field}
-          tide={tide}
-          mode={mode}
-          arrived={arrived}
-          desktop={desktop}
-          onMode={setMode}
-          routeFocus={routeFocus}
-          onRouteFocus={setRouteFocus}
-          riding={!!selected}
-        />
 
         {/* labels on the crests: the field's keyboard way in */}
         <ol aria-label="Projects, as swells. Nearest first." className={cn(!ocean && 'hidden')}>
@@ -559,7 +552,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
                 type="button"
                 className={cn(
                   'absolute top-0 left-0 flex items-baseline gap-1.5 rounded-xs px-1 font-mono whitespace-nowrap opacity-0 will-change-transform focus-visible:outline-2',
-                  desktop ? 'text-xs' : 'bg-background/70 text-2xs',
+                  desktop ? 'text-xs' : 'text-2xs',
                 )}
                 style={{ transition: 'opacity 150ms' }}
                 onFocus={() => {
@@ -583,11 +576,24 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
                 aria-label={`${tr.project.name}: ${trainSummary(tr, field)}. Open.`}
               >
                 <span className={cn('font-medium', ROUTES[tr.project.route].text)}>{tr.project.name}</span>
-                <span className="text-2xs text-faint-foreground tabular">{tr.total != null ? tr.total : '--'}</span>
+                <span className="text-2xs text-faint-foreground tabular max-lg:hidden">{tr.total != null ? tr.total : '--'}</span>
               </button>
             </li>
           ))}
         </ol>
+
+        <FieldChrome
+          live={live}
+          field={field}
+          tide={tide}
+          mode={mode}
+          arrived={arrived}
+          desktop={desktop}
+          onMode={setMode}
+          routeFocus={routeFocus}
+          onRouteFocus={setRouteFocus}
+          riding={!!selected}
+        />
 
         {/* hover: the crest's cross-section, in words */}
         {ocean && hoverTrain && !selected && arrived && (
@@ -606,7 +612,11 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
             open={!!selected}
             desktop={desktop}
             hoverU={hoverWeek && selected ? hoverWeek.u : null}
-            onClose={() => setSelectedSafe(null)}
+            onClose={() => {
+              const id = selected;
+              setSelectedSafe(null);
+              if (id) labelRefs.current[id]?.focus({ preventScroll: true });
+            }}
             onSelect={(id) => setSelectedSafe(id)}
           />
         )}
@@ -621,7 +631,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
             {desktop ? (
               graphReveal && <ProjectNetwork embedded routesVisible={routesVisible} />
             ) : (
-              <div className="absolute inset-0 overflow-y-auto overscroll-contain pt-28">
+              <div className="graph-scroll absolute inset-x-0 top-24 bottom-0 overflow-y-auto overscroll-contain pt-4">
                 <MobileNetwork embedded />
               </div>
             )}
@@ -676,7 +686,11 @@ function FieldChrome({
             last sync <span className="text-muted-foreground">{live.systemSyncedAt ? <RelativeTime date={live.systemSyncedAt} tick={1000} /> : '--'}</span>
           </span>
         </div>
-        {ocean && desktop && <p className="chrome max-w-[30ch] pt-1 leading-relaxed">a year of commits per project, one swell each. nearest swells are the freshest.</p>}
+        {ocean && desktop && (
+          <p className="chrome max-w-[32ch] pt-1 leading-relaxed">
+            a year of commits per project, one swell each, freshest nearest. point at a swell to read it; click to ride it in.
+          </p>
+        )}
       </header>
 
       <ModeSwitch mode={mode} onMode={onMode} hidden={riding} />
@@ -699,7 +713,7 @@ function ModeSwitch({ mode, onMode, hidden }: { mode: Mode; onMode: (m: Mode) =>
       role="group"
       aria-label="How to see the projects"
       className={cn(
-        'pointer-events-auto absolute top-5 left-1/2 z-40 flex -translate-x-1/2 items-center rounded-sm border border-border bg-background/70 p-0.5 backdrop-blur-sm transition-opacity max-sm:top-auto max-sm:bottom-4 max-sm:left-auto max-sm:right-[calc(50%-4.5rem)] max-sm:translate-x-0',
+        'pointer-events-auto absolute top-5 left-1/2 z-40 flex -translate-x-1/2 items-center rounded-sm border border-border bg-background/70 p-0.5 backdrop-blur-sm transition-opacity max-lg:left-auto max-lg:right-4 max-lg:translate-x-0',
         hidden && 'pointer-events-none opacity-0',
       )}
     >
@@ -795,7 +809,7 @@ function SwellKey({ field, compact }: { field: Field; compact: boolean }) {
 
 function trainSummary(tr: Train, field: Field) {
   if (!tr.days) return `history ${tr.why ?? 'not public'}`;
-  return `${tr.total} commits in 52 weeks${tr.peak && tr.peak.count ? `, busiest the week of ${fmtDate(tr.peak.start)} with ${tr.peak.count}` : ''}${tr.period ? `, a ${tr.period}-day rhythm` : ''}`;
+  return `${tr.total} ${tr.total === 1 ? 'commit' : 'commits'} in 52 weeks${tr.peak && tr.peak.count ? `, busiest the week of ${fmtDate(tr.peak.start)} with ${tr.peak.count}` : ''}${tr.period ? `, a ${tr.period}-day rhythm` : ''}`;
   void field;
 }
 
@@ -871,6 +885,16 @@ function RideIn({
     if (open) closeRef.current?.focus({ preventScroll: true });
   }, [open]);
   const wk = hoverU != null ? weekAt(tr, field, hoverU) : null;
+  const readouts = (
+    <div className={cn('grid grid-cols-3 gap-3', desktop && !p.showcase ? 'max-w-md gap-y-5' : 'sm:grid-cols-6 lg:grid-cols-3')}>
+      <Readout label="commits / 52w" value={tr.total} size={desktop && !p.showcase ? 'md' : 'sm'} />
+      <Readout label="busiest week" value={tr.peak?.count ? `${tr.peak.count}` : null} unit={tr.peak?.count ? fmtDate(tr.peak.start) : undefined} size={desktop && !p.showcase ? 'md' : 'sm'} />
+      <Readout label="last 4 wks" value={tr.last28} size={desktop && !p.showcase ? 'md' : 'sm'} />
+      <Readout label="active days" value={tr.activeDays} size={desktop && !p.showcase ? 'md' : 'sm'} />
+      <Readout label="rhythm" value={tr.period ? `@ ${tr.period}d` : null} size={desktop && !p.showcase ? 'md' : 'sm'} />
+      <Readout label="pushes / 7d" value={tr.pushes7d} size={desktop && !p.showcase ? 'md' : 'sm'} />
+    </div>
+  );
   const H = typeof window !== 'undefined' ? window.innerHeight : 800;
   const chartBase = desktop ? H * 0.42 : H * 0.33;
 
@@ -917,22 +941,17 @@ function RideIn({
         className="absolute right-0 bottom-0 left-0 overflow-y-auto overscroll-contain"
         style={{ top: chartBase + 30, background: 'linear-gradient(to bottom, color-mix(in oklch, var(--background) 55%, transparent), color-mix(in oklch, var(--background) 88%, transparent) 120px)' }}
       >
-        <div className={cn('mx-auto grid gap-8 px-4 pt-4 pb-24 sm:px-6', desktop && p.showcase ? 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]' : 'max-w-2xl')}>
+        <div className={cn('mx-auto grid max-w-[1400px] gap-8 px-4 pt-4 pb-24 sm:px-6', desktop && (p.showcase ? 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,34rem)_minmax(0,1fr)] gap-16'))}>
           <div className="flex min-w-0 flex-col gap-5">
-            <div className="grid grid-cols-3 gap-3 sm:grid-cols-6 lg:grid-cols-3">
-              <Readout label="commits / 52w" value={tr.total} size="sm" />
-              <Readout label="busiest week" value={tr.peak?.count ? `${tr.peak.count}` : null} unit={tr.peak?.count ? fmtDate(tr.peak.start) : undefined} size="sm" />
-              <Readout label="last 4 wks" value={tr.last28} size="sm" />
-              <Readout label="active days" value={tr.activeDays} size="sm" />
-              <Readout label="rhythm" value={tr.period ? `@ ${tr.period}d` : null} size="sm" />
-              <Readout label="pushes / 7d" value={tr.pushes7d} size="sm" />
-            </div>
+            {(p.showcase || !desktop) && readouts}
             <ProjectFacts project={p} live={live} onSelect={onSelect} />
           </div>
-          {p.showcase && (
+          {p.showcase ? (
             <div className="min-w-0">
               <div ref={setHost} className="showcase-host" />
             </div>
+          ) : (
+            desktop && <div className="min-w-0 pt-1">{readouts}</div>
           )}
         </div>
       </div>

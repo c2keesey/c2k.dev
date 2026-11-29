@@ -103,11 +103,23 @@ export class SeaRenderer {
     this.palette = palette;
   }
 
+  private glint: RGB = [255, 160, 80];
+  private measured = 22;
+  /** lay the trains out again when the number with a measured history changes */
+  setField(f: Field | null) {
+    this.field = f;
+    const m = f ? f.trains.filter((t) => t.env).length || 22 : 22;
+    if (m !== this.measured && this.W) {
+      this.measured = m;
+      this.slots = layoutSlots(22, this.W, this.H, m);
+    } else this.measured = m;
+  }
+
   resize(W: number, H: number, dpr: number) {
     this.W = W;
     this.H = H;
     this.dpr = dpr;
-    this.slots = layoutSlots(22, W, H);
+    this.slots = layoutSlots(22, W, H, this.measured);
     this.resampled.clear();
     // push swells: placed so that, from the beach, a push sits where the home page has
     // always drawn it (horizon to shore over seven days), then fixed in the world
@@ -220,7 +232,19 @@ export class SeaRenderer {
 
     /* ── water: everything in it, far to near ── */
     const items: { z: number; draw: () => void }[] = [];
-    const glitter = sunIn ? clamp(glow * 1.2 + (sun.alt > 0 ? clamp(1 - sun.alt / 30, 0, 1) * 0.5 : 0), 0, 1) : 0;
+    let glitter = sunIn ? clamp(glow * 1.2 + (sun.alt > 0 ? clamp(1 - sun.alt / 30, 0, 1) * 0.5 : 0), 0, 1) : 0;
+    let lx = sx;
+    this.glint = pal.ember;
+    // no sun on the water: a moon that's up and in the window lays its own path
+    if (glitter < 0.05 && this.palette.dark) {
+      const moon = moonPosition(this.wall);
+      const mx = W * (0.5 + (moon.az - 270) / fov);
+      if (moon.alt > 0 && mx > -W * 0.2 && mx < W * 1.2) {
+        glitter = 0.55 * moonIllumination(this.wall).fraction * clamp(1 - moon.alt / 50, 0.3, 1);
+        lx = mx;
+        this.glint = pal.fg;
+      }
+    }
     const fieldOn = smooth(0.25, 0.85, this.progress);
     const tideNow = this.tide ? tideAt(this.tide, this.real) : null;
     this.shore += ((tideNow && this.tide ? tideLevel(this.tide, tideNow.ft) : 0.5) - this.shore) * 0.05;
@@ -246,7 +270,7 @@ export class SeaRenderer {
     const shoreWorld = shoreZ + (0.5 - this.shore) * 0.6 + swash;
     for (const l of amb) {
       if (l.z < shoreWorld) continue;
-      items.push({ z: l.z, draw: () => this.drawAmbient(c, l.z, l.a, t, sx, glitter, hy, g1, step) });
+      items.push({ z: l.z, draw: () => this.drawAmbient(c, l.z, l.a, t, lx, glitter, hy, g1, step) });
     }
     // the shoreline, seen from the beach
     items.push({ z: shoreWorld, draw: () => this.drawShore(c, shoreWorld, t, step, g1) });
@@ -281,7 +305,7 @@ export class SeaRenderer {
         const want = (this.hover === id && this.ride < 0.5 ? 1 : 0) + (this.selected === id ? 0 : 0);
         const l = (this.lift[id] ?? 0) + (want - (this.lift[id] ?? 0)) * (this.reduced ? 1 : 0.14);
         this.lift[id] = l;
-        items.push({ z: slot.z, draw: () => (screens[id] = this.drawTrain(c, tr, i, slot, t, fieldOn, l, glitter, sx, g1, g2)) });
+        items.push({ z: slot.z, draw: () => (screens[id] = this.drawTrain(c, tr, i, slot, t, fieldOn, l, glitter, lx, g1, g2)) });
       });
     }
 
@@ -439,7 +463,7 @@ export class SeaRenderer {
     if (glitter > 0.02 && g1 < 0.5) {
       const grad = ctx.createLinearGradient(sx - gw, 0, sx + gw, 0);
       grad.addColorStop(0, rgba(pal.fg, base));
-      grad.addColorStop(0.5, rgba(pal.ember, base + 0.45 * glitter * (1 - d * 0.5) * (1 - g1)));
+      grad.addColorStop(0.5, rgba(this.glint, base + 0.45 * glitter * (1 - d * 0.5) * (1 - g1)));
       grad.addColorStop(1, rgba(pal.fg, base));
       ctx.strokeStyle = grad;
     } else ctx.strokeStyle = rgba(pal.fg, base);
@@ -508,8 +532,9 @@ export class SeaRenderer {
     const pal = this.palette.rgb;
     const id = tr.project.id;
     const n = W < 700 ? N_MOBILE : N_DESKTOP;
-    const col = pal.routes[tr.project.route];
     const has = !!tr.env;
+    // depth haze: far crests take on the colour of the water near the horizon
+    const col = mixRgb(pal.routes[tr.project.route], pal.waterFar, (i / 21) * 0.4 * (1 - (this.hover === id ? 1 : 0)));
     const sel = this.selected === id;
     const ride = sel ? smooth(0, 1, this.ride) : 0;
     const others = this.selected && !sel ? this.ride : 0;
@@ -639,7 +664,7 @@ export class SeaRenderer {
       if (glitter > 0.02 && g1 < 0.5 && has) {
         const grad = ctx.createLinearGradient(sx - W * 0.15, 0, sx + W * 0.15, 0);
         grad.addColorStop(0, rgba(col, segAlpha));
-        grad.addColorStop(0.5, rgba(mixRgb(col, pal.ember, 0.55 * glitter), segAlpha));
+        grad.addColorStop(0.5, rgba(mixRgb(col, this.glint, 0.55 * glitter), segAlpha));
         grad.addColorStop(1, rgba(col, segAlpha));
         ctx.strokeStyle = grad;
       } else ctx.strokeStyle = rgba(has ? col : mixRgb(col, pal.faint, 0.5), segAlpha);
