@@ -50,6 +50,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
   }, [pending, swells]);
 
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
+  const bgRef = React.useRef<HTMLDivElement>(null);
   const rRef = React.useRef<SeaRenderer | null>(null);
   const labelRefs = React.useRef<Record<string, HTMLButtonElement | null>>({});
   const cardRef = React.useRef<HTMLDivElement>(null);
@@ -94,10 +95,12 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
     const r = new SeaRenderer(ctx, currentPalette());
     r.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     rRef.current = r;
+    r.bg = bgRef.current;
+    let dprScale = 1; // lowered when frames run long, raised again when there's room
     const resize = () => {
       const W = document.documentElement.clientWidth;
       const H = window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2) * dprScale);
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       canvas.style.width = `${W}px`;
@@ -116,6 +119,8 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
 
     let raf = 0;
     let lastDraw = 0;
+    let avg = 16;
+    let frames = 0;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const a = anim.current;
@@ -146,6 +151,21 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
       lastDraw = now;
       r.frame(now);
       placeLabels(r);
+      // adaptive resolution: when frames come slower than ~50fps, render the sea at a lower
+      // pixel density (the lines stay sharp enough); recover when there's room again
+      if (!r.reduced && dt > 0) avg = avg * 0.95 + dt * 1000 * 0.05;
+      if (++frames > 90 && !document.hidden) {
+        const native = Math.min(window.devicePixelRatio || 1, 2);
+        if (avg > 20 && native * dprScale > 1.01) {
+          dprScale = Math.max(1 / native, dprScale - 0.25);
+          resize();
+          frames = 0;
+        } else if (avg < 9 && dprScale < 1) {
+          dprScale = Math.min(1, dprScale + 0.25);
+          resize();
+          frames = 0;
+        }
+      }
     };
     raf = requestAnimationFrame(loop);
     const onVis = () => {
@@ -532,6 +552,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
 
   return (
     <>
+      <div ref={bgRef} aria-hidden="true" className="pointer-events-none fixed inset-0 -z-20" />
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10" />
 
       {/* the field: fixed over the sea, live once the camera has arrived */}

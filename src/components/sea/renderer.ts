@@ -216,24 +216,15 @@ export class SeaRenderer {
     const hy = hy0 + (-60 - hy0) * g1;
     this.horizon = hy;
 
-    /* ── sky ── */
-    const sky = ctx.createLinearGradient(0, 0, 0, Math.max(1, hy));
-    sky.addColorStop(0, rgba(pal.skyTop, 1));
-    sky.addColorStop(1, rgba(pal.skyHorizon, 1));
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, Math.max(0, hy));
-    const water = ctx.createLinearGradient(0, Math.max(0, hy), 0, H);
-    water.addColorStop(0, rgba(pal.waterFar, 1));
-    water.addColorStop(1, rgba(pal.waterNear, 1));
-    ctx.fillStyle = water;
-    ctx.fillRect(0, Math.max(0, hy), W, H - Math.max(0, hy));
-
+    /* ── sky and water: painted by CSS behind the canvas, repainted only when they move ── */
+    ctx.clearRect(0, 0, W, H);
     const sun = sunPosition(this.wall);
     const fov = 110 * (W / Math.max(W, H * 1.2));
     const sx = W * (0.5 + (sun.az - 270) / fov);
     const pxPerDeg = c.f / 57.3;
     const sunIn = sx > -W * 0.3 && sx < W * 1.3;
     const glow = sunIn ? P.glow : 0;
+    this.paintBackground(hy, sx, glow);
     if (hy > 0) this.drawSky(t, hy, sx, sun.alt, pxPerDeg, glow, sunIn, fov);
 
     /* ── water: everything in it, far to near ── */
@@ -366,21 +357,6 @@ export class SeaRenderer {
     ctx.beginPath();
     ctx.rect(0, 0, W, hy);
     ctx.clip();
-    if (glow > 0.01) {
-      ctx.save();
-      ctx.translate(sx, hy);
-      ctx.scale(1.9, 1);
-      const r = Math.max(W, H) * 0.55;
-      const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-      const k = this.palette.dark ? 1 : 0.7;
-      gr.addColorStop(0, rgba(pal.ember, 0.36 * glow * k));
-      gr.addColorStop(0.28, rgba(pal.pink, 0.17 * glow * k));
-      gr.addColorStop(0.62, rgba(pal.primary, 0.07 * glow * k));
-      gr.addColorStop(1, rgba(pal.primary, 0));
-      ctx.fillStyle = gr;
-      ctx.fillRect(-r, -r, 2 * r, r);
-      ctx.restore();
-    }
     const night = this.palette.night;
     if (night > 0 && this.palette.dark) {
       for (const s of this.stars) {
@@ -438,6 +414,29 @@ export class SeaRenderer {
     ctx.fillRect(0, hy, W, 1);
   }
 
+  bg: HTMLElement | null = null;
+  private bgKey = '';
+  private paintBackground(hy: number, sx: number, glow: number) {
+    if (!this.bg) return;
+    const pal = this.palette.rgb;
+    const h = Math.max(0, Math.round(hy));
+    const key = `${h}|${Math.round(sx / 4)}|${glow.toFixed(2)}|${pal.bg.join()}|${pal.skyTop.join()}|${pal.waterNear.join()}`;
+    if (key === this.bgKey) return;
+    this.bgKey = key;
+    const c = (v: RGB, a = 1) => `rgba(${v[0]},${v[1]},${v[2]},${a})`;
+    const layers: string[] = [];
+    if (glow > 0.01 && h > 0) {
+      const r = Math.max(this.W, this.H) * 0.55;
+      const k = (this.palette.dark ? 1 : 0.7) * glow;
+      layers.push(
+        `radial-gradient(${Math.round(r * 1.9)}px ${Math.round(r)}px at ${Math.round(sx)}px ${h}px, ${c(pal.ember, 0.36 * k)}, ${c(pal.pink, 0.17 * k)} 28%, ${c(pal.primary, 0.07 * k)} 62%, ${c(pal.primary, 0)}) 0 0 / 100% ${h}px no-repeat`,
+      );
+    }
+    if (h > 0) layers.push(`linear-gradient(${c(pal.skyTop)}, ${c(pal.skyHorizon)}) 0 0 / 100% ${h}px no-repeat`);
+    layers.push(`linear-gradient(${c(pal.waterFar)}, ${c(pal.waterNear)}) 0 ${h}px / 100% calc(100% - ${h}px) no-repeat`);
+    this.bg.style.background = layers.join(', ');
+  }
+
   private drawFog(c: Cam, fogZ: number, t: number, hy: number, fieldOn: number, g1: number) {
     const { ctx, W, H } = this;
     const pal = this.palette.rgb;
@@ -453,23 +452,6 @@ export class SeaRenderer {
     gr.addColorStop(1, rgba(fog, 0));
     ctx.fillStyle = gr;
     ctx.fillRect(0, hy, W, bottom - hy);
-    // slow drifting banks within it
-    const band = bottom - hy;
-    for (let k = 0; k < 5; k++) {
-      const x = ((k * 0.27 + t * 0.004 * (1 + k * 0.3)) % 1.4 - 0.2) * W;
-      const y = hy + band * (0.3 + 0.12 * Math.sin(k * 2.1));
-      const rx = W * (0.18 + 0.05 * k), ry = band * 0.5;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, rx);
-      g.addColorStop(0, rgba(fog, a * 0.35));
-      g.addColorStop(1, rgba(fog, 0));
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(1, ry / rx);
-      ctx.translate(-x, -y);
-      ctx.fillStyle = g;
-      ctx.fillRect(x - rx, y - rx, rx * 2, rx * 2);
-      ctx.restore();
-    }
     void H;
   }
 
