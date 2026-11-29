@@ -3,6 +3,8 @@ import { useLive } from '@/hooks/use-live';
 import type { Activity, ActivityPush } from '@/lib/live';
 import { PROJECTS } from '@/data/projects';
 import { sunPosition, tideAt, tideLevel, type TideData } from '@/lib/ocean';
+import { getPalette, onPalette, worldNow, type Palette } from '@/lib/daylight';
+import { onDescent } from '@/lib/descent';
 
 /**
  * The background: the view west from the Outer Sunset, drawn as line art.
@@ -13,8 +15,13 @@ import { sunPosition, tideAt, tideLevel, type TideData } from '@/lib/ocean';
  * actually dark. The shoreline rides the real tide (NOAA predictions); if the tide can't
  * be fetched, the shore sits at mid-tide and stops moving with it. The swell itself is
  * periodic, waves inside sets inside tides. Your cursor leaves ripples on the water.
+ *
+ * It is also the first half of the dive. As the page scrolls past home the view tips
+ * down to the water, the surface goes glassy, and the waterline crosses the lens from
+ * the bottom of the screen to the top. Below that line this canvas is clear, and the
+ * seafloor's WebGL canvas underneath shows through.
  */
-export default function OceanWindow({ swells = false }: { swells?: boolean }) {
+export default function OceanWindow({ swells = false, dive = false }: { swells?: boolean; dive?: boolean }) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const { data: tide } = useLive<TideData>('/api/tide', 30 * 60_000);
   const tideRef = React.useRef<TideData | null>(null);
@@ -31,7 +38,9 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     let W = 0, H = 0;
-    let colors = readColors();
+    let colors = readColors(getPalette());
+    let d = 0;
+    let stopped = false;
     let stars: Star[] = [];
     const ripples: Ripple[] = [];
     let lastPointer = { x: -999, y: -999 };
@@ -51,16 +60,32 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
       if (reduced) draw(performance.now());
     };
 
-    const themeObs = new MutationObserver(() => {
-      colors = readColors();
-      if (reduced) draw(performance.now());
+    const offPalette = onPalette((p) => {
+      colors = readColors(p);
+      if (reduced || stopped) draw(performance.now());
     });
-    themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    const offDescent = dive
+      ? onDescent((v) => {
+          d = v;
+          // fully under: nothing of the surface left to draw
+          if (d >= 0.52) {
+            if (!stopped) {
+              stopped = true;
+              cancelAnimationFrame(raf);
+              ctx.clearRect(0, 0, W, H);
+            }
+          } else if (stopped) {
+            stopped = false;
+            if (!reduced) raf = requestAnimationFrame(loop);
+          }
+          if (reduced && d < 0.52) draw(performance.now());
+        })
+      : () => {};
 
     const onPointer = (e: PointerEvent) => {
       if (reduced) return;
-      const hy = H * horizonFrac(W);
-      if (e.clientY < hy + 8) return;
+      const hy = H * horizonFrac(W) * (1 - tip(d));
+      if (e.clientY < hy + 8 || d > 0.3) return;
       const dx = e.clientX - lastPointer.x, dy = e.clientY - lastPointer.y;
       if (dx * dx + dy * dy < 50 * 50) return;
       lastPointer = { x: e.clientX, y: e.clientY };
@@ -70,15 +95,42 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
 
     function draw(now: number) {
       const t = now / 1000;
-      const wall = Date.now() + devOffset();
+      const wall = worldNow();
+      const real = Date.now();
       if (wall - sunCache.at > 30_000) {
         const s = sunPosition(wall);
         Object.assign(sunCache, { at: wall, alt: s.alt, az: s.az });
       }
       const { alt, az } = sunCache;
-      const hy = H * horizonFrac(W);
+      // the dive: the view tips down until the horizon leaves the top of the screen,
+      // the water goes glassy, then the waterline climbs the lens
+      const tilt = tip(d);
+      const hy = H * horizonFrac(W) * (1 - tilt) - tilt * H * 0.12;
+      const glass = 1 - 0.88 * smooth(0.04, 0.3, d);
+      const wl = dive ? H * (1 - smooth(0.3, 0.5, d)) : H + 40; // the waterline on the lens
       const light = colors;
       ctx!.clearRect(0, 0, W, H);
+      ctx!.save();
+      if (wl < H + 20) {
+        ctx!.beginPath();
+        ctx!.moveTo(0, 0);
+        ctx!.lineTo(W, 0);
+        for (let x = W; x >= -8; x -= 8) ctx!.lineTo(x, wl + meniscus(x, t, W));
+        ctx!.closePath();
+        ctx!.clip();
+      }
+      // the sky of this hour, kept close to the page colour where the writing sits
+      const sky = ctx!.createLinearGradient(0, 0, 0, Math.max(hy, 1));
+      sky.addColorStop(0, rgba(light.bg, 1));
+      sky.addColorStop(0.55, rgba(mixRgb(light.bg, light.sky, 0.3), 1));
+      sky.addColorStop(1, rgba(mixRgb(light.bg, light.horizon, 0.45), 1));
+      ctx!.fillStyle = light.bg ? sky : '#000';
+      ctx!.fillRect(0, 0, W, Math.max(0, hy));
+      const sea = ctx!.createLinearGradient(0, Math.max(0, hy), 0, H);
+      sea.addColorStop(0, rgba(mixRgb(light.bg, light.water, 0.18 + 0.2 * tilt), 1));
+      sea.addColorStop(1, rgba(mixRgb(light.bg, light.water, 0.08 + 0.35 * tilt), 1));
+      ctx!.fillStyle = sea;
+      ctx!.fillRect(0, Math.max(0, hy), W, H - Math.max(0, hy));
 
       // ── sky ──
       const pxPerDeg = W / 110;
@@ -87,6 +139,7 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
       const glow = inView ? Math.exp(-((alt + 1.5) ** 2) / (2 * 6 ** 2)) : 0; // strongest just after sunset
       const dark = clamp((-alt - 4) / 10, 0, 1);
       const amp = 1;
+      const tg = t * (0.35 + 0.65 * glass); // glassy water moves slower
 
       if (glow > 0.01) {
         ctx!.save();
@@ -127,7 +180,6 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
         ctx!.beginPath();
         ctx!.arc(sx, sy, rad, 0, Math.PI * 2);
         ctx!.fill();
-        ctx!.restore();
       }
 
       // horizon
@@ -147,9 +199,9 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
         const d = k / N; // 0 at the horizon, 1 at your feet
         const y0 = hy + (H - hy) * d ** 1.9;
         if (y0 > shoreY) break;
-        const a = 0.5 + 7 * d ** 1.6;
+        const a = (0.5 + 7 * d ** 1.6) * glass;
         const scale = 0.12 + d;
-        const base = (0.045 + 0.12 * d) * amp;
+        const base = (0.045 + 0.12 * d) * amp * (0.7 + 0.3 * glass);
         const gw = W * (0.04 + 0.18 * d);
         const grad = ctx!.createLinearGradient(sx - gw, 0, sx + gw, 0);
         grad.addColorStop(0, rgba(light.fg, base));
@@ -162,8 +214,8 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
           let y =
             y0 +
             a *
-              (0.6 * Math.sin((x * 0.011) / scale + t * 0.55 + k * 0.7) +
-                0.4 * Math.sin((x * 0.023) / scale - t * 0.32 + k * 1.9));
+              (0.6 * Math.sin((x * 0.011) / scale + tg * 0.55 + k * 0.7) +
+                0.4 * Math.sin((x * 0.023) / scale - tg * 0.32 + k * 1.9));
           for (const rp of ripples) {
             const age = (now - rp.t0) / 1000;
             const rr = age * 140;
@@ -189,7 +241,7 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
         ms < 3_600_000 ? `${Math.max(1, Math.floor(ms / 60_000))}m` : ms < 86_400_000 ? `${Math.floor(ms / 3_600_000)}h` : `${Math.floor(ms / 86_400_000)}d`;
       const labels: { score: number; y: number; text: string; col: RGB }[] = [];
       for (const p of pushRef.current) {
-        const age = wall - Date.parse(p.at);
+        const age = real - Date.parse(p.at);
         if (age < 0 || age > TRAVEL + FOAM) continue;
         const col = p.private ? light.fg : routeRgb(light, p.repo);
         const w = weight(p.commits);
@@ -207,20 +259,20 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
         const prog = age / TRAVEL;
         const y0 = hy + (shoreY - hy) * prog ** 1.6;
         const d = (y0 - hy) / (H - hy);
-        const a = (0.5 + 7 * d ** 1.6) * (1.2 + 0.6 * w);
+        const a = (0.5 + 7 * d ** 1.6) * (1.2 + 0.6 * w) * glass;
         const scale = 0.12 + d;
         const k = d * N;
         const curl = prog > 0.985 ? (prog - 0.985) / 0.015 : 0; // steepening in its last couple of hours
         // nearer is bigger: perspective times the set's weight
         // far swells stay faint so a busy week doesn't pile into a bright band at the horizon
-        ctx!.strokeStyle = rgba(col, (0.03 + 0.28 * d + 0.12 * w) * amp);
+        ctx!.strokeStyle = rgba(col, (0.03 + 0.28 * d + 0.12 * w) * amp * (1 - 0.65 * tilt));
         ctx!.lineWidth = (0.5 + 1.1 * d ** 0.8) * (1 + 2.4 * w);
         ctx!.beginPath();
         let labelY = y0;
         for (let x = -step; x <= W + step; x += step) {
           const y =
             y0 - curl * (3 + 4 * w) +
-            a * (0.6 * Math.sin((x * 0.011) / scale + t * 0.55 + k * 0.7) + 0.4 * Math.sin((x * 0.023) / scale - t * 0.32 + k * 1.9));
+            a * (0.6 * Math.sin((x * 0.011) / scale + tg * 0.55 + k * 0.7) + 0.4 * Math.sin((x * 0.023) / scale - tg * 0.32 + k * 1.9));
           if (x <= W - 20) labelY = y;
           x === -step ? ctx!.moveTo(x, y) : ctx!.lineTo(x, y);
         }
@@ -237,7 +289,7 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
       // only the biggest, nearest sets are named, and never on top of each other
       ctx!.font = '11px "JetBrains Mono Variable", ui-monospace, monospace';
       ctx!.textAlign = 'right';
-      const maxLabels = W < 700 ? 3 : 6;
+      const maxLabels = tilt > 0.25 ? 0 : W < 700 ? 3 : 6;
       const placed: number[] = [];
       for (const l of labels.sort((p, q) => q.score - p.score)) {
         if (placed.length >= maxLabels) break;
@@ -257,16 +309,39 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
       }
       ctx!.stroke();
 
+      ctx!.restore();
+
+      // the waterline on the lens: a bright, uneven meniscus, refracting what's above it
+      if (wl < H + 20 && wl > -30) {
+        const lift = smooth(0.3, 0.34, d) * (1 - smooth(0.47, 0.5, d));
+        ctx!.lineWidth = 2;
+        ctx!.strokeStyle = rgba(mixRgb(light.fg, light.horizon, 0.4), 0.55 * lift);
+        ctx!.beginPath();
+        for (let x = -8; x <= W + 8; x += 8) {
+          const y = wl + meniscus(x, t, W);
+          x === -8 ? ctx!.moveTo(x, y) : ctx!.lineTo(x, y);
+        }
+        ctx!.stroke();
+        // the thin lens of water hanging under the line
+        const band = ctx!.createLinearGradient(0, wl - 6, 0, wl + 26);
+        band.addColorStop(0, rgba(light.horizon, 0.0));
+        band.addColorStop(0.25, rgba(mixRgb(light.horizon, light.fg, 0.3), 0.22 * lift));
+        band.addColorStop(1, rgba(light.water, 0));
+        ctx!.fillStyle = band;
+        ctx!.fillRect(0, wl - 6, W, 32);
+      }
+
       while (ripples.length && now - ripples[0].t0 > 2600) ripples.shift();
     }
 
     const loop = (now: number) => {
+      if (stopped) return;
       draw(now);
       raf = requestAnimationFrame(loop);
     };
     const onVis = () => {
       cancelAnimationFrame(raf);
-      if (!document.hidden && !reduced) raf = requestAnimationFrame(loop);
+      if (!document.hidden && !reduced && !stopped) raf = requestAnimationFrame(loop);
     };
 
     resize();
@@ -278,7 +353,8 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
 
     return () => {
       cancelAnimationFrame(raf);
-      themeObs.disconnect();
+      offPalette();
+      offDescent();
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onPointer);
       document.removeEventListener('visibilitychange', onVis);
@@ -319,28 +395,39 @@ function makeStars(w: number, h: number): Star[] {
   });
 }
 
-/** Resolve the theme's CSS colours (oklch) to rgb by painting one pixel. */
-function readColors() {
-  const cs = getComputedStyle(document.documentElement);
-  const c = document.createElement('canvas');
-  c.width = c.height = 1;
-  const x = c.getContext('2d', { willReadFrequently: true })!;
-  const rgb = (v: string): RGB => {
-    x.clearRect(0, 0, 1, 1);
-    x.fillStyle = '#000';
-    x.fillStyle = cs.getPropertyValue(v).trim() || '#888';
-    x.fillRect(0, 0, 1, 1);
-    const d = x.getImageData(0, 0, 1, 1).data;
-    return [d[0], d[1], d[2]];
-  };
+/** This hour's colours, from the daylight engine (src/lib/daylight.ts). */
+function readColors(p: Palette) {
   return {
-    fg: rgb('--foreground'),
-    primary: rgb('--primary'),
-    pink: rgb('--dusk-pink'),
-    ember: rgb('--ember'),
-    warm: document.documentElement.dataset.theme === 'warm',
-    routes: Object.fromEntries(['core', 'hardware', 'software', 'claude', 'config', 'automation'].map((r) => [r, rgb(`--route-${r}`)])) as Record<string, RGB>,
+    bg: p.rgb.background as RGB,
+    fg: p.rgb.foreground as RGB,
+    primary: p.rgb.primary as RGB,
+    pink: p.rgb['dusk-pink'] as RGB,
+    ember: p.rgb.ember as RGB,
+    sky: p.rgb.sky as RGB,
+    horizon: p.rgb.horizon as RGB,
+    water: p.rgb.water as RGB,
+    warm: p.light,
+    routes: Object.fromEntries(['core', 'hardware', 'software', 'claude', 'config', 'automation'].map((r) => [r, p.rgb[`route-${r}`] as RGB])) as Record<string, RGB>,
   };
+}
+
+function mixRgb(a: RGB, b: RGB, t: number): RGB {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t].map(Math.round) as RGB;
+}
+
+function smooth(e0: number, e1: number, x: number) {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+/** how far the view has tipped down toward the water (0 level, 1 looking down) */
+function tip(d: number) {
+  return smooth(0, 0.3, d);
+}
+
+/** the waterline's wobble across the lens */
+function meniscus(x: number, t: number, w: number) {
+  return Math.sin(x * 0.012 + t * 1.3) * 5 + Math.sin(x * 0.031 - t * 2.1) * 2.5 + Math.sin((x / w) * Math.PI) * -6;
 }
 
 function rgba([r, g, b]: RGB, a: number) {
@@ -351,9 +438,4 @@ function clamp(v: number, lo: number, hi: number) {
   return Math.min(hi, Math.max(lo, v));
 }
 
-/** Dev only: ?sky=+2h (or -90m) shifts the sky to preview other hours. Never in production. */
-function devOffset(): number {
-  if (!import.meta.env.DEV) return 0;
-  const m = /sky=([+-]?\d+)(h|m)/.exec(location.search);
-  return m ? Number(m[1]) * (m[2] === 'h' ? 3_600_000 : 60_000) : 0;
-}
+

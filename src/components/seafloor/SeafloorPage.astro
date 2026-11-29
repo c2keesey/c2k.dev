@@ -1,0 +1,146 @@
+---
+/**
+ * The whole site as one dive. Home sits on the water at Ocean Beach; scroll down and the
+ * view tips to the water, the surface goes glassy, the waterline crosses the lens, and
+ * you sink to the seafloor, where the projects are seamounts joined by cables. Switch to
+ * the network and the camera rises straight up while the seabed flattens into the chart.
+ *
+ * /next and /next/projects render this same page; projects just starts at the bottom.
+ */
+import Decode from '@/components/system/Decode.astro';
+import OceanWindow from '@/components/home/OceanWindow';
+import RotatingQuote from '@/components/home/RotatingQuote';
+import HomeBoard from '@/components/home/HomeBoard';
+import Seafloor, { type Start } from '@/components/seafloor/Seafloor';
+import MaiaShowcase from '@/components/MaiaShowcase.astro';
+import C2kShowcase from '@/components/C2kShowcase.astro';
+import DotfilesShowcase from '@/components/DotfilesShowcase.astro';
+import StatuslineShowcase from '@/components/StatuslineShowcase.astro';
+import SpotifyMacroShowcase from '@/components/SpotifyMacroShowcase.astro';
+import FluxGauntletShowcase from '@/components/FluxGauntletShowcase.astro';
+import CorneShowcase from '@/components/CorneShowcase.astro';
+import LightningCloudShowcase from '@/components/LightningCloudShowcase.astro';
+import AllLookDifferentShowcase from '@/components/AllLookDifferentShowcase.astro';
+
+interface Props {
+  start?: Start;
+}
+const { start = 'home' } = Astro.props;
+
+const LINKS = [
+  { label: 'github', href: 'https://github.com/c2keesey' },
+  { label: 'x', href: 'https://x.com/c2keesey' },
+  { label: 'linkedin', href: 'https://linkedin.com/in/c2keesey' },
+];
+---
+
+{start !== 'home' && (
+  <script is:inline>
+    // Land on the seabed, and stay there while home above finishes loading (its live
+    // panels change height), until the visitor moves on their own.
+    (() => {
+      history.scrollRestoration = 'manual';
+      const pin = () => {
+        const rest = document.getElementById('seafloor-rest');
+        if (rest) window.scrollTo({ top: rest.getBoundingClientRect().top + window.scrollY, behavior: 'instant' });
+      };
+      document.addEventListener('DOMContentLoaded', pin);
+      const ro = new ResizeObserver(pin);
+      addEventListener('DOMContentLoaded', () => ro.observe(document.body));
+      const stop = () => {
+        ro.disconnect();
+        for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) removeEventListener(e, stop, true);
+      };
+      for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, stop, { capture: true, passive: true });
+      setTimeout(stop, 6000);
+    })();
+  </script>
+)}
+
+<OceanWindow client:only="react" swells dive />
+
+<!-- home: on the beach -->
+<div class="home relative mx-auto w-full max-w-screen-xl px-4 pt-10 pb-24 sm:px-6 lg:pt-16">
+  <div class="mx-auto max-w-5xl">
+    <section class="pt-2 pb-10 lg:pt-8 lg:pb-14">
+      <Decode
+        as="h1"
+        text="CHRISTOPHER CARSON KEESEY"
+        delay={0}
+        class="text-sunset mb-3 inline-block font-sans text-[clamp(1.25rem,4vw,1.75rem)] font-semibold tracking-[0.03em] whitespace-nowrap"
+      />
+      <p class="font-mono text-sm text-muted-foreground">
+        <Decode text="CTO, context engineer " delay={150} />
+        <a href="https://maia-analytics.com" target="_blank" rel="noopener" class="text-primary hover:opacity-75">
+          <Decode text="@maia_analytics" delay={150} />
+        </a>
+      </p>
+      <Decode as="p" text="Outer Sunset, SF · Ridiculous output · Living in agreement with nature" delay={250} class="mt-1 block font-mono text-xs text-faint-foreground" />
+      <ul class="mt-2 flex gap-3 font-mono text-xs">
+        {LINKS.map((l) => (
+          <li>
+            <a href={l.href} target="_blank" rel="noopener me" class="text-faint-foreground hover:text-primary">
+              <Decode text={l.label} delay={350} />
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div class="mt-5">
+        <RotatingQuote client:load />
+      </div>
+    </section>
+
+    <HomeBoard client:load />
+  </div>
+</div>
+
+<!-- the dive: nothing here but the scroll it takes to get down -->
+<div id="descent" aria-hidden="true" class="h-[190dvh]"></div>
+<section id="seafloor-rest" aria-label="Projects" class="h-dvh"></section>
+
+<Seafloor client:only="react" start={start} />
+
+<div class="showcase-source" aria-hidden="true">
+  <div data-showcase-src="maia"><MaiaShowcase /></div>
+  <div data-showcase-src="c2k"><C2kShowcase /></div>
+  <div data-showcase-src="dotfiles"><DotfilesShowcase /></div>
+  <div data-showcase-src="statusline"><StatuslineShowcase /></div>
+  <div data-showcase-src="spotify"><SpotifyMacroShowcase /></div>
+  <div data-showcase-src="flux"><FluxGauntletShowcase /></div>
+  <div data-showcase-src="corne"><CorneShowcase /></div>
+  <div data-showcase-src="lightning"><LightningCloudShowcase /></div>
+  <div data-showcase-src="alldifferent"><AllLookDifferentShowcase /></div>
+</div>
+
+<style>
+  .showcase-source {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    width: 640px;
+    visibility: hidden;
+    pointer-events: none;
+  }
+</style>
+
+<style is:global>
+  /* MAIA's own cyan, kept as the showcase's brand colour */
+  .maia {
+    --maia: oklch(0.78 0.12 210);
+    border-color: color-mix(in oklch, var(--maia) 24%, transparent);
+    background:
+      linear-gradient(160deg, color-mix(in oklch, var(--maia) 9%, transparent), transparent 55%),
+      color-mix(in oklch, var(--card) 88%, transparent);
+  }
+  [data-theme='warm'] .maia { --maia: oklch(0.52 0.1 215); }
+  [data-theme='warm'] .maia-logo { filter: brightness(0.2); }
+  .maia .maia-chip { background: color-mix(in oklch, var(--maia) 16%, transparent); color: var(--maia); }
+  .maia-map {
+    border-color: color-mix(in oklch, var(--maia) 16%, transparent);
+    background: color-mix(in oklch, var(--background) 70%, transparent);
+  }
+  .maia-query { color: var(--maia); border-color: color-mix(in oklch, var(--maia) 14%, transparent); }
+  .maia-caret { background: var(--maia); animation: maia-blink 1s steps(2) infinite; }
+  .maia-link { color: var(--maia); }
+  @keyframes maia-blink { 50% { opacity: 0; } }
+</style>

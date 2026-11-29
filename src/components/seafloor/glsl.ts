@@ -1,0 +1,474 @@
+/**
+ * Shaders for the seafloor. The seabed's height is one function, `seabed()`, shared by
+ * every pass that touches the ground (terrain, cables, packets, vents, summit lights),
+ * so a cable always lies on the hill it crosses, in every frame of every morph.
+ * src/components/seafloor/terrain.ts mirrors it on the CPU for label anchors.
+ */
+export const N_MOUNTS = 22;
+export const N_EDGES = 39;
+export const PATH_SAMPLES = 128;
+
+export const SEABED = /* glsl */ `
+#define N_MOUNTS ${N_MOUNTS}
+uniform vec4 uMount[N_MOUNTS];   // x, z, radius, pedestal height
+uniform vec4 uMountB[N_MOUNTS];  // data height, guyot (0..1), surveyed (0/1), route index
+uniform sampler2D uProfiles;     // 64 x N_MOUNTS: the commit-built profile, summit at u=0
+uniform sampler2D uNoise;        // 256 x 256 value noise
+uniform vec3 uRoute[6];
+
+float baseNoise(vec2 p) {
+  float a = texture2D(uNoise, p / 1700.0).r - 0.5;
+  float b = texture2D(uNoise, p / 5200.0 + 0.37).r - 0.5;
+  float c = texture2D(uNoise, p / 520.0 + 0.71).r - 0.5;
+  return a * 60.0 + b * 110.0 + c * 12.0;
+}
+
+float pedestal(float u, float guyot) {
+  float bell = pow(max(0.0, 1.0 - u * u), 2.2);
+  float mesa = smoothstep(1.0, 0.45, u) * (0.94 + 0.06 * (1.0 - u));
+  return mix(bell, mesa, guyot);
+}
+
+float profileAt(int i, float u) {
+  return texture2D(uProfiles, vec2(u * (63.0 / 64.0) + 0.5 / 64.0, (float(i) + 0.5) / float(N_MOUNTS))).r;
+}
+
+// height of the seabed at p; tint = route colour of whatever rises here, unsurv = how much
+// of the ground here belongs to a seamount nobody has public data for
+float seabedFull(vec2 p, out vec3 tint, out float tw, out float unsurv) {
+  float h = baseNoise(p);
+  vec3 tsum = vec3(0.0);
+  float wsum = 0.0;
+  float usum = 0.0;
+  for (int i = 0; i < N_MOUNTS; i++) {
+    vec4 m = uMount[i];
+    float u = length(p - m.xy) / m.z;
+    if (u >= 1.0) continue;
+    vec4 b = uMountB[i];
+    float c = m.w * pedestal(u, b.y) + b.x * profileAt(i, u);
+    h += c;
+    float w = c * c;
+    tsum += uRoute[int(b.w)] * w;
+    wsum += w;
+    usum += (1.0 - b.z) * w;
+  }
+  tint = wsum > 0.0 ? tsum / wsum : vec3(0.5);
+  tw = clamp(sqrt(wsum) / 70.0, 0.0, 1.0);
+  unsurv = wsum > 0.0 ? usum / wsum : 0.0;
+  return h;
+}
+
+float seabed(vec2 p) {
+  vec3 t; float a; float b;
+  return seabedFull(p, t, a, b);
+}
+`;
+
+/* ───────────── water volume (the background) ───────────── */
+
+export const WATER_VERT = /* glsl */ `
+varying vec2 vNdc;
+void main() {
+  vNdc = position.xy;
+  gl_Position = vec4(position.xy, 0.9999, 1.0);
+}
+`;
+
+export const WATER_FRAG = /* glsl */ `
+uniform mat4 uInvViewProj;
+uniform vec3 uCam;
+uniform vec3 uSurface;    // the lit underside, looking up
+uniform vec3 uWater;      // mid water
+uniform vec3 uFog;        // what the distance fades to at this depth
+uniform vec3 uSunCol;
+uniform vec2 uSunDir;     // horizontal direction the light comes from
+uniform float uDepth;     // 0 at the surface .. 1 at the floor
+uniform float uShafts;    // 0..1 light shafts
+uniform float uTime;
+uniform float uFlat;      // graph mode: the page itself
+uniform vec3 uPage;
+varying vec2 vNdc;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+void main() {
+  vec4 a = uInvViewProj * vec4(vNdc, -1.0, 1.0);
+  vec4 b = uInvViewProj * vec4(vNdc, 1.0, 1.0);
+  vec3 dir = normalize(b.xyz / b.w - a.xyz / a.w);
+  float up = dir.y;
+  // looking down or level the water is exactly the fog the seabed fades into; looking up
+  // it brightens toward the lit underside of the surface
+  vec3 col = mix(uFog, uWater, smoothstep(0.0, 0.45, up) * (1.0 - uDepth * 0.85));
+  col = mix(col, uSurface, smoothstep(0.25, 0.95, up) * (1.0 - uDepth));
+  // light shafts: beams fanning from the real sun's bearing, converging below toward the
+  // antisolar point, the way they look from inside the water
+  if (uShafts > 0.001) {
+    vec3 L = normalize(vec3(uSunDir.x * 0.55, -1.0, uSunDir.y * 0.55));
+    vec3 t1 = normalize(cross(L, vec3(0.0, 0.0, 1.0)));
+    vec3 t2 = cross(L, t1);
+    float ang = atan(dot(dir, t2), dot(dir, t1));
+    float along = dot(dir, L);
+    float beams = 0.0;
+    beams += smoothstep(0.62, 1.0, sin(ang * 13.0 + sin(ang * 3.0 + uTime * 0.11) * 1.6 + uTime * 0.05));
+    beams += 0.7 * smoothstep(0.7, 1.0, sin(ang * 29.0 - uTime * 0.08 + 2.1));
+    // strongest a little off the light's own axis, gone straight down it and straight up
+    float fan = smoothstep(0.995, 0.86, abs(along)) * smoothstep(-0.2, 0.55, abs(along));
+    col += uSunCol * beams * fan * uShafts * 0.3;
+  }
+  // nearer the surface the top of the view is the brighter water
+  col = mix(col, uSurface, (vNdc.y * 0.5 + 0.5) * (1.0 - uDepth) * 0.35 * (1.0 - uFlat));
+  col = mix(col, uPage, uFlat);
+  // a hair of dither against banding in the deep gradients
+  col += (hash(gl_FragCoord.xy + fract(uTime)) - 0.5) / 255.0;
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+/* ───────────── the seabed: a nautical chart come alive ───────────── */
+
+export const TERRAIN_VERT = /* glsl */ `
+${SEABED}
+uniform float uRelief;
+varying float vH;
+varying vec3 vTint;
+varying float vTw;
+varying float vUns;
+varying vec3 vWorld;
+varying vec3 vN;
+void main() {
+  vec2 p = position.xz;
+  vec3 tint; float tw; float un;
+  float h = seabedFull(p, tint, tw, un);
+  float e = 3.0;
+  float hx = seabed(p + vec2(e, 0.0));
+  float hz = seabed(p + vec2(0.0, e));
+  vN = normalize(vec3((h - hx) * uRelief, e, (h - hz) * uRelief));
+  vH = h;
+  vTint = tint;
+  vTw = tw;
+  vUns = un;
+  vec3 w = vec3(p.x, h * uRelief, p.y);
+  vWorld = w;
+  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+}
+`;
+
+export const TERRAIN_FRAG = /* glsl */ `
+uniform vec3 uLow;       // ground colour in the deeps
+uniform vec3 uHigh;      // ground colour on the summits
+uniform vec3 uInk;       // contour ink
+uniform vec3 uFog;
+uniform float uFogDensity;
+uniform float uInkAlpha;  // contour strength
+uniform float uScan;      // sonar scanline strength
+uniform vec2 uLightDir;
+uniform float uSweep;     // x of the sonar front
+uniform float uSweepOn;   // 1 while the first sweep is still revealing the chart
+uniform float uFlat;
+uniform float uTime;
+uniform float uCaustic;
+uniform vec4 uFocus;      // x, z, radius, amount: brighten one seamount
+uniform vec4 uPing;       // x, z, radius, strength: a sonar ping spreading over the floor
+varying float vH;
+varying vec3 vTint;
+varying float vTw;
+varying float vUns;
+varying vec3 vWorld;
+varying vec3 vN;
+
+float line(float v, float width) {
+  float f = fwidth(v);
+  float d = abs(fract(v - 0.5) - 0.5) / max(f, 1e-4);
+  return (1.0 - smoothstep(width - 0.5, width + 0.5, d)) * (1.0 - smoothstep(0.35, 0.8, f));
+}
+
+void main() {
+  float hn = clamp((vH + 60.0) / 320.0, 0.0, 1.0);
+  vec3 ground = mix(uLow, uHigh, smoothstep(0.1, 0.9, hn));
+
+  // hillshade as multibeam scanlines: rows along the ship's track, bright where the slope faces the light
+  vec3 n = normalize(vN);
+  float shade = clamp(dot(n, normalize(vec3(uLightDir.x, 0.9, uLightDir.y))), 0.0, 1.0);
+  float relief = 1.0 - n.y;
+  float scan = line(vWorld.z / 4.5, 0.6) * (0.25 + 0.75 * shade) * smoothstep(0.0, 0.08, relief + 0.02);
+  vec3 col = ground + (uInk - ground) * scan * uScan * (1.0 - uFlat);
+  col += (shade - 0.6) * 0.05 * (1.0 - uFlat) * length(uInk - ground);
+
+  // caustics drifting over the floor
+  if (uCaustic > 0.001) {
+    vec2 q = vWorld.xz / 90.0;
+    float c = sin(q.x * 3.1 + uTime * 0.6 + sin(q.y * 2.3 + uTime * 0.4)) * sin(q.y * 2.7 - uTime * 0.5 + sin(q.x * 1.9));
+    col += uInk * smoothstep(0.55, 1.0, c) * 0.06 * uCaustic;
+  }
+
+  // contours every 12, index contours every 60, tinted by the seamount they belong to
+  float minor = line(vH / 12.0, 0.55);
+  float major = line(vH / 60.0, mix(0.6, 1.0, vTw));
+  // unsurveyed ground: the chart draws its contours dotted
+  float along = (vWorld.x + vWorld.z) / 7.0;
+  float dots = mix(1.0, step(0.5, fract(along)), smoothstep(0.35, 0.65, vUns));
+  vec3 ink = mix(uInk, vTint, 0.55 * vTw);
+  float focus = 0.0;
+  if (uFocus.w > 0.0) focus = uFocus.w * (1.0 - smoothstep(uFocus.z * 0.6, uFocus.z * 1.15, length(vWorld.xz - uFocus.xy)));
+  // index contours only shout on the seamounts; on the open floor they stay a hairline
+  float a = (minor * 0.4 + major * mix(0.38, 1.0, vTw)) * dots * uInkAlpha * (1.0 + focus * 1.2);
+
+  // the first sonar sweep: the chart only exists behind the front
+  float reveal = mix(1.0, smoothstep(uSweep, uSweep - 160.0, vWorld.x), uSweepOn);
+  float front = exp(-pow((vWorld.x - uSweep) / 26.0, 2.0)) * (1.0 - uFlat);
+  col = mix(col, ink, clamp(a, 0.0, 1.0) * reveal);
+  col = mix(ground, col, mix(0.25, 1.0, reveal));
+  col += uInk * front * 0.35 * (0.4 + 0.6 * relief + minor);
+
+  float dist = length(vWorld - cameraPosition);
+  float fog = 1.0 - exp(-dist * uFogDensity);
+  col = mix(col, uFog, clamp(fog, 0.0, 1.0));
+
+  // on the way down the floor is out of sight; each sonar ping draws its contours for a moment
+  if (uPing.w > 0.001) {
+    float r = length(vWorld.xz - uPing.xy);
+    float ring = exp(-pow((r - uPing.z) / 70.0, 2.0)) + 0.35 * exp(-pow((r - uPing.z * 0.82) / 40.0, 2.0));
+    col = mix(col, ink, clamp(ring * uPing.w * (minor * 0.7 + major + 0.06 + scan * 0.4), 0.0, 1.0));
+  }
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+/* ───────────── cables ───────────── */
+
+const PATH = /* glsl */ `
+#define N_EDGES ${N_EDGES}
+#define PATH_SAMPLES ${PATH_SAMPLES}
+uniform sampler2D uPaths;           // PATH_SAMPLES x N_EDGES: ocean offset xz, graph offset xz
+uniform vec4 uEdge[N_EDGES];        // from index, to index, straighten (0..1), lit (-1 dim, 0, 1 lit)
+uniform float uRelief;
+
+vec4 pathTex(float t, float e) {
+  float x = clamp(t, 0.0, 1.0) * float(PATH_SAMPLES - 1);
+  int i0 = int(floor(x));
+  int i1 = min(i0 + 1, PATH_SAMPLES - 1);
+  vec4 a = texelFetch(uPaths, ivec2(i0, int(e)), 0);
+  vec4 b = texelFetch(uPaths, ivec2(i1, int(e)), 0);
+  return mix(a, b, fract(x));
+}
+
+vec3 cablePoint(float t, float e, out float lift) {
+  vec4 E = uEdge[int(e)];
+  vec2 A = uMount[int(E.x)].xy;
+  vec2 B = uMount[int(E.y)].xy;
+  vec4 off = pathTex(t, e);
+  float s = E.z;
+  vec2 p = mix(A, B, t) + mix(off.xy, off.zw, s);
+  // the cable comes up off the seabed while it's pulled straight
+  lift = sin(3.14159 * s) * 46.0 * sin(3.14159 * t);
+  float y = seabed(p) * uRelief + 3.0 + lift;
+  return vec3(p.x, y, p.y);
+}
+`;
+
+export const CABLE_VERT = /* glsl */ `
+${SEABED}
+${PATH}
+attribute float aT;
+attribute float aSide;
+attribute float aEdge;
+uniform vec2 uRes;
+uniform float uWidth;
+varying float vSide;
+varying float vT;
+varying float vLit;
+varying vec3 vColA;
+varying vec3 vColB;
+varying float vDist;
+void main() {
+  float l0; float l1; float l2;
+  float dt = 1.0 / float(PATH_SAMPLES - 1);
+  vec3 p = cablePoint(aT, aEdge, l0);
+  vec3 pa = cablePoint(max(aT - dt, 0.0), aEdge, l1);
+  vec3 pb = cablePoint(min(aT + dt, 1.0), aEdge, l2);
+  mat4 vp = projectionMatrix * viewMatrix;
+  vec4 c = vp * vec4(p, 1.0);
+  vec4 ca = vp * vec4(pa, 1.0);
+  vec4 cb = vp * vec4(pb, 1.0);
+  vec2 sa = ca.xy / ca.w * uRes;
+  vec2 sb = cb.xy / cb.w * uRes;
+  vec2 d = normalize(sb - sa + 1e-5);
+  vec2 nrm = vec2(-d.y, d.x);
+  vec4 E = uEdge[int(aEdge)];
+  float w = uWidth * (E.w > 0.5 ? 1.6 : 1.0);
+  c.xy += nrm * aSide * w / uRes * c.w;
+  gl_Position = c;
+  vSide = aSide;
+  vT = aT;
+  vLit = E.w;
+  vColA = uRoute[int(uMountB[int(E.x)].w)];
+  vColB = uRoute[int(uMountB[int(E.y)].w)];
+  vDist = length(p - cameraPosition);
+}
+`;
+
+export const CABLE_FRAG = /* glsl */ `
+uniform float uAlpha;
+uniform vec3 uFog;
+uniform float uFogDensity;
+uniform float uTime;
+varying float vSide;
+varying float vT;
+varying float vLit;
+varying vec3 vColA;
+varying vec3 vColB;
+varying float vDist;
+void main() {
+  vec3 col = mix(vColA, vColB, smoothstep(0.2, 0.8, vT));
+  float edge = 1.0 - smoothstep(0.35, 1.0, abs(vSide));
+  float a = edge * uAlpha * (vLit > 0.5 ? 1.0 : vLit < -0.5 ? 0.18 : 0.62);
+  float fog = 1.0 - exp(-vDist * uFogDensity);
+  col = mix(col, uFog, clamp(fog, 0.0, 1.0) * 0.9);
+  gl_FragColor = vec4(col, a);
+}
+`;
+
+/* ───────────── light along the cables, from dependency to dependent ───────────── */
+
+export const PACKET_VERT = /* glsl */ `
+${SEABED}
+${PATH}
+attribute float aEdge;
+attribute float aPhase;
+uniform float uTime;
+uniform float uSize;
+uniform float uSpeed[N_EDGES];
+varying float vLit;
+varying vec3 vCol;
+varying float vDist;
+void main() {
+  float t = fract(uTime * uSpeed[int(aEdge)] + aPhase);
+  float l;
+  vec3 p = cablePoint(t, aEdge, l);
+  vec4 E = uEdge[int(aEdge)];
+  vec4 c = projectionMatrix * viewMatrix * vec4(p + vec3(0.0, 1.5, 0.0), 1.0);
+  gl_Position = c;
+  vLit = E.w;
+  vCol = mix(uRoute[int(uMountB[int(E.x)].w)], uRoute[int(uMountB[int(E.y)].w)], smoothstep(0.2, 0.8, t));
+  vDist = length(p - cameraPosition);
+  float fadeEnds = smoothstep(0.0, 0.04, t) * smoothstep(1.0, 0.96, t);
+  gl_PointSize = uSize * (E.w > 0.5 ? 1.5 : 1.0) * fadeEnds * clamp(1400.0 / vDist, 0.5, 1.6);
+}
+`;
+
+export const GLOW_FRAG = /* glsl */ `
+uniform float uAlpha;
+uniform vec3 uFog;
+uniform float uFogDensity;
+uniform float uWhite;
+varying float vLit;
+varying vec3 vCol;
+varying float vDist;
+void main() {
+  vec2 q = gl_PointCoord * 2.0 - 1.0;
+  float r = dot(q, q);
+  if (r > 1.0) discard;
+  float core = exp(-r * 5.0);
+  float a = core * uAlpha * (vLit < -0.5 ? 0.15 : 1.0);
+  vec3 col = mix(vCol, vec3(1.0), core * core * uWhite);
+  float fog = 1.0 - exp(-vDist * uFogDensity);
+  a *= 1.0 - clamp(fog, 0.0, 1.0);
+  gl_FragColor = vec4(col, a);
+}
+`;
+
+/* ───────────── summit lights and vents ───────────── */
+
+export const SUMMIT_VERT = /* glsl */ `
+${SEABED}
+uniform float uRelief;
+uniform float uTime;
+uniform float uSize;
+uniform vec4 uMountC[N_MOUNTS];  // vent rate, light period (s, 0 = unlit), status index, lit
+uniform vec3 uStatus[5];
+attribute float aMount;
+attribute float aKind;   // 0 = the light, 1+ = a vent particle (rank)
+attribute float aPhase;
+varying float vLit;
+varying vec3 vCol;
+varying float vDist;
+void main() {
+  int i = int(aMount);
+  vec4 m = uMount[i];
+  vec4 C = uMountC[i];
+  float h = seabed(m.xy) * uRelief;
+  vec3 p = vec3(m.x, h + 6.0, m.y);
+  float size = uSize;
+  float alpha = 1.0;
+  if (aKind < 0.5) {
+    // the light: a flash on the project's real heartbeat
+    float period = C.y;
+    float f = period > 0.0 ? exp(-fract(uTime / period + aPhase) * 7.0) : 0.0;
+    size *= 1.1 + 2.2 * f;
+    alpha = period > 0.0 ? 0.35 + 0.65 * f : 0.0;
+  } else {
+    // a vent: one particle in a plume as dense as the last week's commits
+    float rank = aKind - 1.0;
+    alpha = step(rank, C.x - 0.5);
+    float life = fract(uTime * 0.045 + aPhase);
+    p += vec3(sin(aPhase * 40.0 + uTime * 0.3) * 6.0 * life, life * 150.0, cos(aPhase * 31.0 + uTime * 0.25) * 6.0 * life);
+    alpha *= smoothstep(0.0, 0.12, life) * (1.0 - life) * 0.55;
+    size *= 0.55 + life * 0.9;
+  }
+  vec4 c = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  gl_Position = c;
+  vLit = alpha;
+  vCol = aKind < 0.5 ? uStatus[int(C.z)] : uRoute[int(uMountB[i].w)];
+  vDist = length(p - cameraPosition);
+  gl_PointSize = size * clamp(1400.0 / vDist, 0.5, 1.8);
+}
+`;
+
+export const SUMMIT_FRAG = /* glsl */ `
+uniform float uAlpha;
+uniform vec3 uFog;
+uniform float uFogDensity;
+varying float vLit;
+varying vec3 vCol;
+varying float vDist;
+void main() {
+  vec2 q = gl_PointCoord * 2.0 - 1.0;
+  float r = dot(q, q);
+  if (r > 1.0) discard;
+  float core = exp(-r * 4.0);
+  float fog = 1.0 - exp(-vDist * uFogDensity);
+  gl_FragColor = vec4(mix(vCol, vec3(1.0), core * core * 0.5), core * vLit * uAlpha * (1.0 - clamp(fog, 0.0, 1.0)));
+}
+`;
+
+/* ───────────── marine snow ───────────── */
+
+export const SNOW_VERT = /* glsl */ `
+uniform float uTime;
+uniform float uSize;
+uniform vec3 uCamPos;
+attribute float aSeed;
+varying float vA;
+void main() {
+  vec3 box = vec3(1800.0, 1400.0, 1800.0);
+  vec3 p = position * box + vec3(sin(uTime * 0.05 + aSeed * 9.0) * 30.0, -uTime * (6.0 + aSeed * 8.0), uTime * 4.0);
+  p = mod(p - uCamPos + box * 0.5, box) - box * 0.5 + uCamPos;
+  vec4 c = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  gl_Position = c;
+  float d = length(p - uCamPos);
+  vA = smoothstep(1100.0, 300.0, d) * smoothstep(20.0, 120.0, d);
+  gl_PointSize = uSize * (0.6 + aSeed) * clamp(500.0 / d, 0.3, 3.0);
+}
+`;
+
+export const SNOW_FRAG = /* glsl */ `
+uniform vec3 uColor;
+uniform float uAlpha;
+varying float vA;
+void main() {
+  vec2 q = gl_PointCoord * 2.0 - 1.0;
+  float r = dot(q, q);
+  if (r > 1.0) discard;
+  gl_FragColor = vec4(uColor, exp(-r * 3.0) * vA * uAlpha);
+}
+`;

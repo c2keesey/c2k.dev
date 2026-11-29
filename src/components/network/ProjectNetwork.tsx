@@ -25,12 +25,22 @@ import { CARD_H, EXPANDED_W, cardWidth, place, placeLabels, routeEdges, type Siz
 
 type Popup = { kind: 'node'; id: string; x: number; y: number } | { kind: 'edge'; index: number; x: number; y: number };
 
-export default function ProjectNetwork() {
+/**
+ * ground: draw the map's own surface (dot grid, mesh field, vignette). The seafloor page
+ * turns it off: there the flattened sea chart is the ground.
+ * initialSelected / onSelectedChange: the selection lives on outside the map, so a
+ * station picked on the seafloor is still open here and the other way round.
+ */
+export default function ProjectNetwork({
+  ground = true,
+  initialSelected = null,
+  onSelectedChange,
+}: { ground?: boolean; initialSelected?: string | null; onSelectedChange?: (id: string | null) => void } = {}) {
   const live = useNetworkLive();
   const mapRef = React.useRef<HTMLDivElement>(null);
   const [size, setSize] = React.useState<Size | null>(null);
   const [hovered, setHovered] = React.useState<string | null>(null);
-  const [selected, setSelected] = React.useState<string | null>(null);
+  const [selected, setSelected] = React.useState<string | null>(initialSelected);
   const [docked, setDocked] = React.useState(false);
   const [routeFocus, setRouteFocus] = React.useState<Route | null>(null);
   const [motion, setMotion] = React.useState(true);
@@ -68,6 +78,9 @@ export default function ProjectNetwork() {
     setDocked(false);
     setHovered(null);
   }, []);
+  const onSel = React.useRef(onSelectedChange);
+  onSel.current = onSelectedChange;
+  React.useEffect(() => onSel.current?.(selected), [selected]);
 
   // /projects#maia (linked from the home page's line map) opens that node
   React.useEffect(() => {
@@ -102,7 +115,7 @@ export default function ProjectNetwork() {
   return (
     <div
       ref={mapRef}
-      className="relative h-full w-full overflow-hidden bg-dot-grid select-none"
+      className={cn('relative h-full w-full overflow-hidden select-none', ground && 'bg-dot-grid')}
       onClick={(e) => {
         if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.mapBg !== undefined) {
           if (docked) setDocked(false);
@@ -113,8 +126,8 @@ export default function ProjectNetwork() {
         if (e.target === e.currentTarget) e.preventDefault();
       }}
     >
-      <MeshField target={mapRef} />
-      <div className="pointer-events-none absolute inset-0 bg-vignette" aria-hidden />
+      {ground && <MeshField target={mapRef} />}
+      {ground && <div className="pointer-events-none absolute inset-0 bg-vignette" aria-hidden />}
 
       {size && (
         <svg className="absolute inset-0" width={size.w} height={size.h} aria-hidden data-map-bg>
@@ -288,6 +301,7 @@ function Station({ project: p, index, size, live, expanded, selected, lit, level
     return (
       <button
         type="button"
+        data-station={p.id}
         aria-expanded={false}
         aria-controls={id}
         aria-label={`${p.name}: ${p.tagline}. ${STATUS_META[status].label}`}
@@ -320,6 +334,7 @@ function Station({ project: p, index, size, live, expanded, selected, lit, level
 
   return (
     <article
+      data-station={p.id}
       data-route={p.route}
       data-expanded={expanded || undefined}
       onPointerEnter={() => onHover(true)}
@@ -386,7 +401,7 @@ function Station({ project: p, index, size, live, expanded, selected, lit, level
 
 /* ───────────── showcase dock ───────────── */
 
-function ShowcaseDock({ project, side, live, onClose, onSelect }: { project: Project; side: 'left' | 'right'; live: NetworkLive; onClose: () => void; onSelect: (id: string) => void }) {
+export function ShowcaseDock({ project, side, live, onClose, onSelect }: { project: Project; side: 'left' | 'right'; live: NetworkLive; onClose: () => void; onSelect: (id: string) => void }) {
   const [host, setHost] = React.useState<HTMLDivElement | null>(null);
   const closeRef = React.useRef<HTMLButtonElement>(null);
   useShowcaseMount(project.showcase, host);
@@ -552,6 +567,7 @@ function useOptimizer() {
       off();
       cancelAnimationFrame(raf);
       clearInterval(save);
+      if (opt.state.activated) opt.save();
     };
   }, []);
 
@@ -583,7 +599,7 @@ type Game = ReturnType<typeof useOptimizer>;
 
 function GameHud({ tp, rate }: { tp: number; rate: number }) {
   return (
-    <div className="panel absolute right-6 bottom-4 z-30 flex items-center gap-4 px-3.5 py-2" aria-live="off">
+    <div className="panel absolute right-6 bottom-14 z-30 flex items-center gap-4 px-3.5 py-2" aria-live="off">
       <span className="chrome">network optimizer</span>
       <Readout label="throughput" value={tp.toFixed(1)} unit="TP" size="sm" />
       <Readout label="rate" value={`+${rate.toFixed(2)}`} unit="/s" size="sm" />

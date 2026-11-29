@@ -357,3 +357,155 @@
 .text-sunset .decode-idle {
   -webkit-text-fill-color: transparent;
 }
+
+/* ───────────── the hour control ───────────── */
+.hour-range {
+  accent-color: var(--ember);
+  height: 1.25rem;
+}
+
+/* ───────────── seafloor: chart furniture over the WebGL seabed ───────────── */
+.chart-furniture {
+  transition: opacity 260ms var(--ease-snap);
+}
+.chart-furniture.is-hidden,
+.seamount-labels.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity 200ms var(--ease-snap), visibility 0s 200ms;
+}
+.chart-note,
+.sounding {
+  font-family: var(--font-sans);
+  font-style: italic;
+  font-variation-settings: "wdth" 88;
+}
+.seamount {
+  padding: 0;
+  transition: opacity 150ms var(--ease-snap);
+  cursor: pointer;
+}
+.seamount:focus-visible {
+  outline: none;
+}
+.seamount:focus-visible .seamount-card {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.seamount-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 3px 7px 3px;
+  border-radius: var(--radius-xs);
+  background: color-mix(in oklch, var(--background) 62%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  transition: background-color 200ms var(--ease-snap);
+}
+.seamount-name {
+  font-size: var(--text-sm);
+  line-height: 1.15;
+}
+.is-knoll .seamount-name {
+  font-size: var(--text-2xs);
+}
+.is-knoll .seamount-figs {
+  font-size: 10px;
+}
+.seamount .sounding {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.seamount-more {
+  display: none;
+}
+.seamount:hover .seamount-more,
+.seamount:focus-visible .seamount-more,
+.seamount.is-open .seamount-more {
+  display: block;
+}
+.seamount:hover .seamount-card,
+.seamount.is-open .seamount-card {
+  background: color-mix(in oklch, var(--popover) 92%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--route) 45%, transparent);
+}
+.seamount-tick {
+  width: 1px;
+  height: 14px;
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--route) 70%, transparent), transparent);
+}
+.is-knoll .seamount-tick {
+  height: 9px;
+}
+.seamount.is-dim {
+  opacity: 0.28;
+}
+.cable-name {
+  opacity: 0;
+  padding: 0 4px;
+  border-radius: var(--radius-xs);
+  background: color-mix(in oklch, var(--background) 75%, transparent);
+  font-family: var(--font-sans);
+  font-style: italic;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  transition: opacity 150ms var(--ease-snap);
+  pointer-events: none;
+}
+.cable-name.is-lit {
+  opacity: 1;
+}
+.survey-callout {
+  animation: callout-in 320ms var(--ease-snap) backwards;
+}
+@keyframes callout-in {
+  from { clip-path: inset(0 0 100% 0 round 12px); }
+  to { clip-path: inset(0 0 0 0 round 12px); }
+}
+
+/* graph mode: stations resolve out of their summits, and fold back into them */
+.net-enter [data-station] {
+  animation: station-resolve 560ms var(--ease-snap) backwards;
+}
+.net-enter svg {
+  animation: routes-in 500ms 280ms var(--ease-snap) backwards;
+}
+@keyframes station-resolve {
+  from { clip-path: inset(50% 50% round 8px); opacity: 0.5; }
+  to { clip-path: inset(0 0 0 0 round 8px); opacity: 1; }
+}
+@keyframes routes-in {
+  from { opacity: 0; }
+}
+.net-leave [data-station] {
+  animation: station-fold 260ms var(--ease-snap) forwards;
+}
+.net-leave svg,
+.net-leave nav,
+.net-leave aside,
+.net-leave h1 {
+  animation: routes-out 200ms var(--ease-snap) forwards;
+}
+@keyframes station-fold {
+  to { clip-path: inset(50% 50% round 8px); opacity: 0; }
+}
+@keyframes routes-out {
+  to { opacity: 0; }
+}
+.network-layer.net-off {
+  opacity: 0;
+  visibility: hidden;
+}
+.mobile-network {
+  transition: opacity 400ms var(--ease-snap);
+}
+.net-enter .mobile-network,
+.net-on .mobile-network {
+  animation: routes-in 500ms var(--ease-snap) backwards;
+}
+.net-leave .mobile-network {
+  animation: routes-out 240ms var(--ease-snap) forwards;
+}
