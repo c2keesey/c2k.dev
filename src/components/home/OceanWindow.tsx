@@ -177,58 +177,74 @@ export default function OceanWindow({ swells = false }: { swells?: boolean }) {
         ctx!.stroke();
       }
 
-      // ── swells: every push from the last day, travelling in ──
-      // A push starts as a swell at the horizon and reaches the shore 24h later,
-      // then breaks. Private repos ride in unnamed and uncoloured.
-      const DAY = 86_400_000;
-      const FOAM = 30 * 60_000;
-      let lastLabelY = -99;
-      ctx!.font = '11px "JetBrains Mono Variable", ui-monospace, monospace';
-      ctx!.textAlign = 'right';
-      const seenRepo = new Set<string>();
+      // ── swells: every push from the last week, travelling in ──
+      // A push starts as a swell at the horizon and reaches the shore seven days
+      // later, then breaks. Its thickness is the commits it carried (1 thin, 10+
+      // thickest); a push GitHub couldn't count rides in at the thinnest weight.
+      // Private repos ride in unnamed and uncoloured.
+      const TRAVEL = 7 * 86_400_000;
+      const FOAM = 90 * 60_000;
+      const weight = (c: number | null) => (c == null ? 0 : Math.min(c, 10) - 1) / 9; // 0..1
+      const ago = (ms: number) =>
+        ms < 3_600_000 ? `${Math.max(1, Math.floor(ms / 60_000))}m` : ms < 86_400_000 ? `${Math.floor(ms / 3_600_000)}h` : `${Math.floor(ms / 86_400_000)}d`;
+      const labels: { score: number; y: number; text: string; col: RGB }[] = [];
       for (const p of pushRef.current) {
         const age = wall - Date.parse(p.at);
-        if (age < 0 || age > DAY + FOAM) continue;
+        if (age < 0 || age > TRAVEL + FOAM) continue;
         const col = p.private ? light.fg : routeRgb(light, p.repo);
-        if (age > DAY) {
-          // broken: foam along the shore, fading over half an hour
-          const f = 1 - (age - DAY) / FOAM;
-          ctx!.fillStyle = rgba(col, 0.35 * f * amp);
-          for (let x = (Date.parse(p.at) / 7919) % 23; x < W; x += 23) {
+        const w = weight(p.commits);
+        if (age > TRAVEL) {
+          // broken: foam along the shore, more of it for a bigger set, fading out
+          const f = 1 - (age - TRAVEL) / FOAM;
+          ctx!.fillStyle = rgba(col, (0.2 + 0.25 * w) * f * amp);
+          const gap = 23 - 10 * w;
+          for (let x = (Date.parse(p.at) / 7919) % gap; x < W; x += gap) {
             const fy = shoreY + swash0(t) - 4 - 6 * Math.abs(Math.sin(x * 0.07 + age / 4e5));
-            ctx!.fillRect(x, fy, 2 + 4 * Math.abs(Math.sin(x * 0.31)), 1);
+            ctx!.fillRect(x, fy, 2 + (4 + 4 * w) * Math.abs(Math.sin(x * 0.31)), 1);
           }
           continue;
         }
-        const prog = age / DAY;
+        const prog = age / TRAVEL;
         const y0 = hy + (shoreY - hy) * prog ** 1.6;
         const d = (y0 - hy) / (H - hy);
-        const a = (0.5 + 7 * d ** 1.6) * 1.5;
+        const a = (0.5 + 7 * d ** 1.6) * (1.2 + 0.6 * w);
         const scale = 0.12 + d;
         const k = d * N;
-        const curl = prog > 0.94 ? (prog - 0.94) / 0.06 : 0; // steepening before it breaks
-        ctx!.strokeStyle = rgba(col, (0.2 + 0.35 * prog) * amp);
-        ctx!.lineWidth = 1.2 + 1.3 * prog;
+        const curl = prog > 0.985 ? (prog - 0.985) / 0.015 : 0; // steepening in its last couple of hours
+        // nearer is bigger: perspective times the set's weight
+        // far swells stay faint so a busy week doesn't pile into a bright band at the horizon
+        ctx!.strokeStyle = rgba(col, (0.03 + 0.28 * d + 0.12 * w) * amp);
+        ctx!.lineWidth = (0.5 + 1.1 * d ** 0.8) * (1 + 2.4 * w);
         ctx!.beginPath();
         let labelY = y0;
         for (let x = -step; x <= W + step; x += step) {
           const y =
-            y0 - curl * 4 +
+            y0 - curl * (3 + 4 * w) +
             a * (0.6 * Math.sin((x * 0.011) / scale + t * 0.55 + k * 0.7) + 0.4 * Math.sin((x * 0.023) / scale - t * 0.32 + k * 1.9));
           if (x <= W - 20) labelY = y;
           x === -step ? ctx!.moveTo(x, y) : ctx!.lineTo(x, y);
         }
         ctx!.stroke();
-        ctx!.lineWidth = 1;
-        // the newest swell from each repo carries a label
-        const key = p.private ? `private:${p.repo}` : p.repo;
-        if (!seenRepo.has(key) && Math.abs(labelY - lastLabelY) > 14) {
-          seenRepo.add(key);
-          lastLabelY = labelY;
-          const hrs = Math.floor(age / 3_600_000);
-          ctx!.fillStyle = rgba(col, 0.75 * amp);
-          ctx!.fillText(`${p.private ? 'private' : p.repo} ${hrs}h`, W - 20, labelY - 7);
-        }
+        const n = p.commits;
+        labels.push({
+          score: (n ?? 0.5) * (0.3 + d),
+          y: labelY,
+          col,
+          text: `${p.private ? 'private' : p.repo}${n != null && n > 1 ? ` ×${n}` : ''} ${ago(age)}`,
+        });
+      }
+      ctx!.lineWidth = 1;
+      // only the biggest, nearest sets are named, and never on top of each other
+      ctx!.font = '11px "JetBrains Mono Variable", ui-monospace, monospace';
+      ctx!.textAlign = 'right';
+      const maxLabels = W < 700 ? 3 : 6;
+      const placed: number[] = [];
+      for (const l of labels.sort((p, q) => q.score - p.score)) {
+        if (placed.length >= maxLabels) break;
+        if (l.y - hy < 18 || placed.some((y) => Math.abs(y - l.y) < 16)) continue;
+        placed.push(l.y);
+        ctx!.fillStyle = rgba(l.col, 0.75 * amp);
+        ctx!.fillText(l.text, W - 20, l.y - 7);
       }
 
       // shoreline: the swash runs up and back on a ~11s set, riding the tide

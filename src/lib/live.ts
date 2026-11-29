@@ -27,6 +27,8 @@ export interface ActivityPush {
   /** ISO time of the push */
   at: string;
   private: boolean;
+  /** Commits this push carried; null when GitHub couldn't say. */
+  commits: number | null;
 }
 
 export interface Activity {

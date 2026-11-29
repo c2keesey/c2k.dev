@@ -14,7 +14,72 @@ interface GHEvent {
   type: string;
   repo: { name: string };
   created_at: string;
-  payload?: { head?: string };
+  payload?: { head?: string; before?: string; ref?: string; push_id?: number };
+}
+
+// ── commit counts per push ──
+// GitHub stopped sending commit counts in PushEvent payloads, so each push is
+// counted from the repo itself: compare before...head, or, when the push
+// rewrote history (no common ancestor), the commits on head since the previous
+// push to the same ref. A push is immutable, so its count is cached for good.
+// Unknown stays null: the page never guesses.
+const countCache = new Map<string, number | null>();
+const ZERO = /^0+$/;
+
+async function countCommits(
+  e: GHEvent,
+  prevAt: string | undefined,
+  headers: Record<string, string>,
+): Promise<number | null> {
+  const p = e.payload ?? {};
+  if (!p.head) return null;
+  const r = e.repo.name;
+  if (p.before && !ZERO.test(p.before)) {
+    const res = await fetch(`https://api.github.com/repos/${r}/compare/${p.before}...${p.head}`, {
+      headers,
+      signal: AbortSignal.timeout(4000),
+    }).catch(() => null);
+    if (res?.ok) {
+      const body = (await res.json()) as { total_commits?: number };
+      if (typeof body.total_commits === 'number') return body.total_commits;
+    }
+  }
+  if (!prevAt) return null;
+  const res = await fetch(
+    `https://api.github.com/repos/${r}/commits?sha=${p.head}&since=${encodeURIComponent(prevAt)}&per_page=100`,
+    { headers, signal: AbortSignal.timeout(4000) },
+  ).catch(() => null);
+  if (!res?.ok) return null;
+  const list = (await res.json()) as unknown[];
+  return Array.isArray(list) && list.length > 0 ? list.length : null;
+}
+
+/** Counts for every push, with a time budget: anything still fetching finishes into the cache for the next request. */
+async function countAll(pushes: GHEvent[], all: GHEvent[], headers: Record<string, string>, budgetMs = 4500) {
+  const key = (e: GHEvent) => String(e.payload?.push_id ?? `${e.repo.name}@${e.payload?.head}`);
+  const prevOf = (e: GHEvent) => {
+    const t = Date.parse(e.created_at);
+    let best: string | undefined;
+    for (const o of all) {
+      if (o.type !== 'PushEvent' || o === e) continue;
+      if (o.repo.name !== e.repo.name || o.payload?.ref !== e.payload?.ref) continue;
+      const ot = Date.parse(o.created_at);
+      if (ot < t && (!best || ot > Date.parse(best))) best = o.created_at;
+    }
+    return best;
+  };
+  const todo = pushes.filter((e) => !countCache.has(key(e)));
+  let i = 0;
+  const worker = async () => {
+    while (i < todo.length) {
+      const e = todo[i++];
+      const n = await countCommits(e, prevOf(e), headers).catch(() => null);
+      countCache.set(key(e), n);
+    }
+  };
+  const run = Promise.all(Array.from({ length: 8 }, worker));
+  await Promise.race([run, new Promise((r) => setTimeout(r, budgetMs))]);
+  return (e: GHEvent) => countCache.get(key(e)) ?? null;
 }
 
 interface GHRepo {
@@ -112,13 +177,20 @@ export async function GET() {
     // Every push in the window, newest first, for the home page's swells.
     // Private repos are marked so the page can leave their names off.
     const privateRepos = new Set(repos.filter((r) => r.private).map((r) => r.name));
-    const pushes = events
+    const pushEvents = events
       .filter((e) => e.type === 'PushEvent' && new Date(e.created_at).getTime() >= cutoff)
-      .slice(0, 300)
-      .map((e) => {
-        const name = e.repo.name.includes('/') ? e.repo.name.split('/').pop()! : e.repo.name;
-        return { repo: name, at: e.created_at, private: privateRepos.has(name) || !seen.has(name) };
-      });
+      .slice(0, 300);
+    // Counting needs a token: unauthenticated, GitHub allows 60 calls an hour.
+    const commitsOf = token ? await countAll(pushEvents, events, headers) : () => null;
+    const pushes = pushEvents.map((e) => {
+      const name = e.repo.name.includes('/') ? e.repo.name.split('/').pop()! : e.repo.name;
+      return {
+        repo: name,
+        at: e.created_at,
+        private: privateRepos.has(name) || !seen.has(name),
+        commits: commitsOf(e),
+      };
+    });
 
     return json({ repos, totalPushes, pushesByDay, pushes });
   } catch {
