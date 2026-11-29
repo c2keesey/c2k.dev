@@ -44,8 +44,10 @@ export interface Field {
   /** commits a day at the top of the shared scale */
   scaleMax: number;
   totalCommits: number;
-  /** the rhythm of all public work together, in days; null when there isn't one */
+  /** the rhythm of all the work together, in days; null when there isn't one */
   period: number | null;
+  /** every counted repo was read across all its branches (not just the default) */
+  allBranches: boolean;
 }
 
 /** gaussian, σ ≈ 3 days: a week of work reads as one swell, not seven spikes */
@@ -118,7 +120,7 @@ export function buildField(swells: SwellsResponse | null, activity: Activity | n
     const myPushes = repo ? pushes.filter((p) => p.repo === repo) : [];
     const pushes7d = repo && activity ? myPushes.length : null;
     const commits7d = repo && activity && myPushes.every((p) => p.commits != null) ? myPushes.reduce((a, p) => a + (p.commits ?? 0), 0) : null;
-    const base = { project, start, pushes7d, commits7d, lastPush: lastPushOf(repo), pending, why: days ? null : NO_HISTORY[project.id] ?? (pending ? 'counting' : 'no public repo') };
+    const base = { project, start, pushes7d, commits7d, lastPush: lastPushOf(repo), pending, why: days ? null : NO_HISTORY[project.id] ?? (pending ? 'counting' : 'no repo') };
     if (!days) {
       return { ...base, days: null, env: null, weeks: null, total: null, peak: null, last28: null, activeDays: null, period: null, energy: -1 };
     }
@@ -156,7 +158,9 @@ export function buildField(swells: SwellsResponse | null, activity: Activity | n
   const totalCommits = trains.reduce((a, t) => a + (t.total ?? 0), 0);
   const sum = new Array(364).fill(0);
   for (const t of trains) t.days?.forEach((v, i) => (sum[i] += v));
-  return { trains, start, end, whitecap, scaleMax, totalCommits, period: totalCommits ? autocorrPeriod(sum) : null };
+  const scopes = Object.values(swells?.projects ?? {}).filter((p) => p !== 'pending') as { scope?: string }[];
+  const allBranches = scopes.length > 0 && scopes.every((p) => p.scope === 'all-branches');
+  return { trains, start, end, whitecap, scaleMax, totalCommits, period: totalCommits ? autocorrPeriod(sum) : null, allBranches };
 }
 
 /** commits a day at a given √-scaled height (inverse of env) */

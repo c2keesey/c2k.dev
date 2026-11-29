@@ -1,6 +1,10 @@
 export const prerender = false;
 
 import { gh, ghHeaders, githubBlocked, store } from '@/lib/gh-cache';
+import { PROJECTS } from '@/data/projects';
+
+// repo names the site already shows in public; any other private repo is reported unnamed
+const NAMED = new Set(PROJECTS.map((p) => p.repo).filter(Boolean) as string[]);
 
 const GITHUB_USERNAME = 'c2keesey';
 
@@ -211,7 +215,14 @@ async function read(): Promise<unknown | null> {
       return { repo: name, at: e.created_at, private: privateRepos.has(name) || !seen.has(name), commits: commitsOf(e) };
     });
 
-    const body = { repos, totalPushes, pushesByDay, pushes };
+    // private repos leave the server unnamed unless projects.ts already names them
+    const hide = (name: string, priv: boolean) => (priv && !NAMED.has(name) ? 'private' : name);
+    const body = {
+      repos: repos.map((r) => ({ ...r, name: hide(r.name, r.private), description: r.private ? '' : r.description })),
+      totalPushes,
+      pushesByDay,
+      pushes: pushes.map((p) => ({ ...p, repo: hide(p.repo, p.private) })),
+    };
     snapshot.set('last', { at: Date.now(), body });
     return body;
   } catch {

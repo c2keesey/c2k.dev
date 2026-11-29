@@ -875,7 +875,13 @@ function SurfReport({ live, tide, field }: { live: NetworkLive; tide: TideData |
         </div>
       </div>
       <p className="chrome">
-        {field.totalCommits ? <>{field.totalCommits} commits to public default branches in 52 weeks · {thisWeek} this week</> : 'counting commits…'}
+        {field.totalCommits ? (
+          <>
+            {field.totalCommits} commits in 52 weeks{field.allBranches ? ', every branch' : ''} · {thisWeek} this week
+          </>
+        ) : (
+          'counting commits…'
+        )}
       </p>
     </aside>
   );
@@ -1044,7 +1050,7 @@ function RideIn({
 
       {!tr.days && (
         <p className="chrome absolute inset-x-0 text-center" style={{ top: chartBase - (desktop ? H * 0.11 : H * 0.08) }}>
-          {tr.why === 'private repo' ? 'the repo is private, so its commit history stays off the page' : tr.why === 'counting' ? 'GitHub is still counting this year' : 'no public repo to read a history from'}
+          {tr.why === 'company repo' ? "MAIA's repo belongs to the company, so its history stays off the page" : tr.why === 'counting' ? "still counting this year's commits" : 'no repo to read a history from'}
         </p>
       )}
       <div

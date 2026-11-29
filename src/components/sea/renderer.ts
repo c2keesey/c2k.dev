@@ -1142,16 +1142,15 @@ export class SeaRenderer {
 /** the ambient sea, exactly as the water shader computes it (for laying instruments on it) */
 export function ambientHeight(x: number, z: number, t: number, ampK = 1, lenK = 1) {
   const Wv = [
-    [0.08, 1.0, 71.0, 0.3],
-    [-0.21, 1.0, 43.0, 0.14],
-    [0.37, 1.0, 23.7, 0.075],
-    [-0.55, 1.0, 13.3, 0.042],
-    [0.72, 0.8, 8.1, 0.026],
-    [-0.9, 0.55, 4.9, 0.016],
-    [0.31, 1.0, 3.1, 0.009],
-    [-0.42, 0.7, 1.9, 0.006],
-  ];
-  const group = 0.55 + 0.45 * Math.sin((x * 0.021 + z * 0.013) * lenK + t * 0.07) * Math.sin(-x * 0.017 + z * 0.011 + 1.3);
+    [0.06, 1.0, 71.0, 0.3],
+    [-0.17, 1.0, 43.0, 0.16],
+    [0.25, 1.0, 23.7, 0.045],
+    [-0.35, 1.0, 13.3, 0.022],
+    [0.6, 0.8, 8.1, 0.014],
+    [-0.8, 0.6, 4.9, 0.01],
+    [0.31, 1.0, 3.1, 0.006],
+    [-0.42, 0.7, 1.9, 0.004],
+  ];  const group = 0.55 + 0.45 * Math.sin((x * 0.021 + z * 0.013) * lenK + t * 0.07) * Math.sin(-x * 0.017 + z * 0.011 + 1.3);
   let h = 0;
   for (let i = 0; i < 8; i++) {
     const [dx0, dz0, lam, a] = Wv[i];

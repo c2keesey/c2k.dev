@@ -54,16 +54,15 @@ float ambient(vec2 p, float t) {
   float h = 0.0;
   // (direction x, direction z, wavelength, amplitude)
   vec4 W[8] = vec4[8](
-    vec4(0.08, 1.0, 71.0, 0.30),
-    vec4(-0.21, 1.0, 43.0, 0.14),
-    vec4(0.37, 1.0, 23.7, 0.075),
-    vec4(-0.55, 1.0, 13.3, 0.042),
-    vec4(0.72, 0.8, 8.1, 0.026),
-    vec4(-0.9, 0.55, 4.9, 0.016),
-    vec4(0.31, 1.0, 3.1, 0.009),
-    vec4(-0.42, 0.7, 1.9, 0.006)
-  );
-  // groups: the chop comes and goes across the water
+    vec4(0.06, 1.0, 71.0, 0.30),
+    vec4(-0.17, 1.0, 43.0, 0.16),
+    vec4(0.25, 1.0, 23.7, 0.045),
+    vec4(-0.35, 1.0, 13.3, 0.022),
+    vec4(0.6, 0.8, 8.1, 0.014),
+    vec4(-0.8, 0.6, 4.9, 0.01),
+    vec4(0.31, 1.0, 3.1, 0.006),
+    vec4(-0.42, 0.7, 1.9, 0.004)
+  );  // groups: the chop comes and goes across the water
   float group = 0.55 + 0.45 * sin(dot(p, vec2(0.021, 0.013)) * u_sea.y + t * 0.07) * sin(dot(p, vec2(-0.017, 0.011)) + 1.3);
   for (int i = 0; i < 8; i++) {
     vec2 d = normalize(W[i].xy);
