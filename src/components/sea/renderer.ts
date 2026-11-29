@@ -53,6 +53,9 @@ export interface TrainScreen {
 }
 
 const N_DESKTOP = 168;
+/** where across a swell to look for its silhouette (in crest half-widths), and its height there */
+const SIL = [-0.25, 0, 0.25, 0.5, 0.75];
+const SIL_SHAPE = SIL.map((q) => (1 - 2 * q * q) * Math.exp(-q * q));
 const N_MOBILE = 110;
 const ROUTE_OF_REPO: Record<string, string> = Object.fromEntries(PROJECTS.filter((p) => p.repo).map((p) => [p.repo!, p.route]));
 
@@ -716,6 +719,7 @@ export class SeaRenderer {
 
     // crest polyline
     const pts = new Float32Array(2 * n);
+    let lastAmb = 0;
     let maxH = 0;
     for (let s = 0; s < n; s++) {
       const u = s / (n - 1);
@@ -725,9 +729,20 @@ export class SeaRenderer {
       maxH = Math.max(maxH, e);
       let y: number;
       if (gl) {
-        // exactly where the water shader puts this crest
-        const hgt = (e + bobU * (0.3 + e)) * slot.amp * ampK + ambientHeight(xw, slot.z, t, this.seaAmp, this.seaLen) * (1 - g1);
-        y = project(c, xw, hgt, slot.z, proj) ? proj.y : base0;
+        // where the water shader's crest meets the sky: its silhouette from this camera,
+        // the highest of a few points across the swell (the top of a hill seen from above
+        // is a little behind its peak)
+        const crestH = (e + bobU * (0.3 + e)) * slot.amp * ampK;
+        const amb = (s & 1) === 0 || s === n - 1 ? ambientHeight(xw, slot.z, t, this.seaAmp, this.seaLen) * (1 - g1) : lastAmb;
+        lastAmb = amb;
+        y = base0;
+        let best = Infinity;
+        for (let k = 0; k < SIL.length; k++) {
+          const dz = SIL[k] * slot.w;
+          const hgt = crestH * SIL_SHAPE[k] + amb;
+          if (project(c, xw, hgt, slot.z + dz, proj) && proj.y < best) best = proj.y;
+        }
+        if (best < Infinity) y = best;
       } else {
         const chop = this.waveAt(xw, slot.z, zc, t) * 0.5;
         y = base0 - kPx * ((e * slot.amp + bob * (0.3 + e)) * ampK + chop * (1 - g1));

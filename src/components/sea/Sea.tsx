@@ -133,6 +133,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
     let lastDraw = 0;
     let avg = 16;
     let frames = 0;
+    let resting = false;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const a = anim.current;
@@ -161,6 +162,15 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
       if (r.reduced && now - lastDraw < 1000 && !r.dirty && a.g === a.gTarget) return;
       r.dirty = false;
       lastDraw = now;
+      // once the network has fully taken over, the sea is still and hidden under it: rest
+      if (a.g === 1 && a.routeFade === 0 && r.water) {
+        if (!resting) {
+          r.frame(now);
+          resting = true;
+        }
+        return;
+      }
+      resting = false;
       r.frame(now);
       placeLabels(r);
       // adaptive resolution: when frames come slower than ~50fps, render the sea at a lower
@@ -168,7 +178,14 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
       if (!r.reduced && dt > 0) avg = avg * 0.95 + dt * 1000 * 0.05;
       if (++frames > 90 && !document.hidden) {
         const native = Math.min(window.devicePixelRatio || 1, 2);
-        if (avg > 20 && native * dprScale > 1.01) {
+        if (avg > 40 && r.water && native * dprScale <= 1.01) {
+          // even at one pixel per point the sea is too slow here: fall back to the line sea
+          const g = r.water.gl;
+          g.clearColor(0, 0, 0, 0);
+          g.clear(g.COLOR_BUFFER_BIT);
+          r.water = null;
+          frames = 0;
+        } else if (avg > 20 && native * dprScale > 1.01) {
           dprScale = Math.max(1 / native, dprScale - 0.25);
           resize();
           frames = 0;

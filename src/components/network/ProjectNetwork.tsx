@@ -184,14 +184,18 @@ export default function ProjectNetwork({ embedded = false, routesVisible = true 
                 />
                 {motion &&
                   Array.from({ length: density }, (_, k) => (
-                    <circle key={k} r={lit ? 2.2 : 1.6} fill={ROUTES[ra].stroke} filter="url(#packet-glow)">
+                    // the packet's glow is a soft halo circle riding with it: a blur filter on
+                    // forty moving packets repaints the whole map every frame
+                    <g key={k}>
+                      <circle r={lit ? 5.5 : 4} fill={ROUTES[ra].stroke} opacity={0.18} />
+                      <circle r={lit ? 2.2 : 1.6} fill={ROUTES[ra].stroke} />
                       <animateMotion
                         dur={`${Math.max(2.5, r.length / (55 * flow))}s`}
                         begin={`-${((i * 1.37 + k * 0.5) % 1) * Math.max(2.5, r.length / (55 * flow))}s`}
                         repeatCount="indefinite"
                         path={r.d}
                       />
-                    </circle>
+                    </g>
                   ))}
               </g>
             );

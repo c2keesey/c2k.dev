@@ -303,6 +303,10 @@ export class WaterGL {
   static create(canvas: HTMLCanvasElement): WaterGL | null {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
     if (!gl) return null;
+    // a software rasteriser can't keep up with a full-screen sea; the line sea is kinder there
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    if (/swiftshader|llvmpipe|software/i.test(renderer)) return null;
     try {
       return new WaterGL(gl);
     } catch (e) {
@@ -399,7 +403,14 @@ export class WaterGL {
     this.routes = routes;
   }
 
+  private stillKey = '';
+  /** stop drawing once the sea has lain flat under the network; the last frame stays */
   render(p: WaterParams) {
+    if (p.flat >= 0.999) {
+      const key = `${this.W}x${this.H}|${p.palette.rgb.bg.join()}`;
+      if (key === this.stillKey) return;
+      this.stillKey = key;
+    } else this.stillKey = '';
     const gl = this.gl;
     const L = this.loc;
     const pal = p.palette.rgb;
