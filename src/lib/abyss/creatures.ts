@@ -266,8 +266,8 @@ const siphonophore: Draw = (c, x, y, L, m) => {
   const s = L.scale;
   const glowMode = m === 'glow';
   const I = L.I;
-  const R = 24 * s;
-  const len = R * (2.6 + 4 * L.reach);
+  const R = 30 * s;
+  const len = R * (2.4 + 3.6 * L.reach);
   const top = y - R * 0.9;
   const N = 30;
   const pts: number[] = [];
@@ -276,13 +276,13 @@ const siphonophore: Draw = (c, x, y, L, m) => {
     pts.push(x + Math.sin(L.t * 0.6 + q * 4.5 + L.seed) * 9 * s * q + Math.sin(L.t * 1.3 + q * 9) * 2 * s * q, top + len * q);
   }
   if (glowMode) glow(c, x, top + len * 0.3, R * 2.6, L.rgb, 0.22 * I);
-  trail(c, pts, L.rgb, 0.8 * I, 0.15 * I, 1);
+  trail(c, pts, L.rgb, 0.9 * I, 0.2 * I, 1.4);
   // swimming bells at the top
   for (let k = 0; k < 3; k++) {
     const by = top - 6 * s - k * 9 * s;
-    const bw = (6.5 - k * 0.8) * s * (1 - 0.18 * L.beat);
+    const bw = (8 - k * 1) * s * (1 - 0.18 * L.beat);
     c.beginPath();
-    c.ellipse(x + Math.sin(L.t + k) * s, by, bw, 4.5 * s, 0, 0, TAU);
+    c.ellipse(x + Math.sin(L.t + k) * s, by, bw, 5.5 * s, 0, 0, TAU);
     if (!L.hollow) {
       c.fillStyle = rgba(L.rgb, 0.16 * I);
       c.fill();
@@ -498,7 +498,7 @@ export const FORM_DRAW: Record<Route, Draw> = {
 /** roughly how far each form reaches from its centre, for hit areas and culling */
 export function extent(route: Route, scale: number, reach: number) {
   const base = { core: 34, config: 40, claude: 26, automation: 28, software: 30, hardware: 50 }[route] * scale;
-  const down = { core: 30 * (1.4 + 2.6 * reach) + 10, config: 40, claude: 24 * (2.6 + 4 * reach), automation: 26 * (1.8 + 2.6 * reach), software: 34, hardware: 40 }[route] * scale;
+  const down = { core: 30 * (1.4 + 2.6 * reach) + 10, config: 40, claude: 30 * (2.4 + 3.6 * reach), automation: 26 * (1.8 + 2.6 * reach), software: 34, hardware: 40 }[route] * scale;
   return { r: base, up: base, down };
 }
 

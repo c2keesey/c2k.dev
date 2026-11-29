@@ -190,7 +190,9 @@ export function waterColor(s: Sky, depth: number): LCH {
   const surf = skyHue(s);
   const blueShift = 1 - Math.exp(-Math.max(0, depth) / 55);
   // a little moon and starlight lingers near the top even at night
-  const L = 0.085 + 0.8 * b ** 0.85 + 0.05 * Math.exp(-Math.max(0, depth) / 35) * (1 - s.light);
+  const raw = 0.085 + 0.8 * b ** 0.85 + 0.05 * Math.exp(-Math.max(0, depth) / 35) * (1 - s.light);
+  // the picture passes quickly through the middle tones, where neither ink would read
+  const L = raw < 0.42 ? 0.085 + (raw - 0.085) * (0.215 / 0.335) : raw > 0.58 ? 0.72 + (raw - 0.58) * (0.165 / 0.305) : 0.3 + smooth(0.42, 0.58, raw) * 0.42;
   const h = mixLch(surf, [L, 0.06, 258], 0.55 + 0.45 * blueShift)[2];
   const c = (0.035 + 0.045 * b) * (1 - 0.4 * smooth(600, 3000, depth));
   return [L, c, h];
@@ -203,10 +205,10 @@ export function waterColor(s: Sky, depth: number): LCH {
 export function backgroundAt(s: Sky, depth: number): LCH {
   if (depth <= 0) return skyHue(s);
   const w = waterColor(s, depth);
-  const raw = w[0];
-  const dark = 0.1 + (0.26 - 0.1) * clamp((raw - 0.085) / (0.5 - 0.085));
-  const light = 0.78 + (0.96 - 0.78) * clamp((raw - 0.5) / (0.885 - 0.5));
-  const L = raw < 0.5 ? dark : light;
+  const img = w[0];
+  const dark = 0.1 + (0.26 - 0.1) * clamp((img - 0.085) / (0.51 - 0.085));
+  const light = 0.78 + (0.96 - 0.78) * clamp((img - 0.51) / (0.885 - 0.51));
+  const L = img < 0.51 ? dark : light;
   return [L, w[1], w[2]];
 }
 

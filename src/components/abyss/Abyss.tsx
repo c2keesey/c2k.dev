@@ -355,33 +355,6 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
       {/* the dive */}
       <section ref={surfaceSec} id="surface" aria-label="Under the surface" className="relative" />
 
-      <section ref={deepSec} id="deep" aria-label="The projects, by depth" className={cn('relative transition-opacity duration-500', view === 'chart' && 'opacity-0')}>
-        {col &&
-          ZONES.map((z, i) => (
-            <header key={z.id} className="abyss-halo absolute left-0 w-full px-5 sm:px-10" style={{ top: col.zoneTops[z.id] + window.innerHeight * 0.1 }}>
-              <h2 className="font-display text-3xl text-foreground sm:text-4xl">
-                <Scramble text={z.name} />
-              </h2>
-              <p className="chrome mt-2">
-                {z.from.toLocaleString('en-US')}–{z.to.toLocaleString('en-US')} m
-              </p>
-              <p className="mt-3 max-w-[38ch] text-sm leading-relaxed text-muted-foreground">
-                {z.says}. {counts[z.id]} {counts[z.id] === 1 ? 'system lives' : 'systems live'} here, each pulsing at its real cadence ({z.heartbeat}).
-                {i === 0 && ' The brighter a form, the more was pushed to it this week.'}
-              </p>
-            </header>
-          ))}
-        {col && (
-          <footer className="abyss-halo absolute left-0 w-full px-5 sm:px-10" style={{ top: col.floorY + 24 }}>
-            <p className="font-display text-2xl text-foreground">Abyssal plain</p>
-            <p className="chrome mt-1">4,000 m, the floor of the column</p>
-            <Button variant="outline" size="sm" className="mt-4" onClick={surface}>
-              <ArrowUp className="size-3.5" aria-hidden /> Return to the surface
-            </Button>
-          </footer>
-        )}
-      </section>
-
       {/* the creatures' names: real buttons that follow the light */}
       <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden" aria-label="Projects" role="list" inert={view !== 'ocean' || busy}>
         {col?.slots.map((s) => (
@@ -418,6 +391,35 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
           </div>
         )}
       </div>
+
+      <section ref={deepSec} id="deep" aria-label="The projects, by depth" className={cn('relative transition-opacity duration-500', view === 'chart' && 'opacity-0')}>
+        {col &&
+          ZONES.map((z, i) => (
+            <header key={z.id} className="abyss-halo absolute left-0 w-full px-5 sm:px-10" style={{ top: col.zoneTops[z.id] + window.innerHeight * 0.1 }}>
+              <div className="abyss-pool inline-block max-w-[44ch]">
+              <h2 className="font-display text-3xl text-foreground sm:text-4xl">
+                <Scramble text={z.name} />
+              </h2>
+              <p className="chrome mt-2">
+                {z.from.toLocaleString('en-US')}–{z.to.toLocaleString('en-US')} m
+              </p>
+              <p className="mt-3 max-w-[38ch] text-sm leading-relaxed text-muted-foreground">
+                {z.says}. {counts[z.id]} {counts[z.id] === 1 ? 'system lives' : 'systems live'} here, each pulsing at its real cadence ({z.heartbeat}).
+                {i === 0 && ' The brighter a form, the more was pushed to it this week.'}
+              </p>
+              </div>
+            </header>
+          ))}
+        {col && (
+          <footer className="abyss-halo abyss-pool absolute left-0 px-5 sm:px-10" style={{ top: col.floorY + 24 }}>
+            <p className="font-display text-2xl text-foreground">Abyssal plain</p>
+            <p className="chrome mt-1">4,000 m, the floor of the column</p>
+            <Button variant="outline" size="sm" className="mt-4" onClick={surface}>
+              <ArrowUp className="size-3.5" aria-hidden /> Return to the surface
+            </Button>
+          </footer>
+        )}
+      </section>
 
       {/* phones: detail rises in a sheet */}
       {mobile && (

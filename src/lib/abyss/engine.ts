@@ -336,7 +336,8 @@ export class World {
     const under = men < 1;
     const deepPx = sy + H * 0.5 - g.deepTop;
     const depth = under ? Math.max(smooth(0.5, 1, P) * 4, this.col.metresAt(deepPx)) : 0;
-    const uiDepth = men < 0.5 ? depth : 0;
+    // the sonar chart is a dark instrument whatever the hour: its ink is always light
+    const uiDepth = this.phase !== 'ocean' ? Math.max(depth, 900) : men < 0.5 ? depth : 0;
     const pitch = smooth(0.72, 0.88, P) * 0.44 * (1 - smooth(0.95, 1.35, P)) + 0.05 * smooth(0.9, 1.3, P);
 
     // bubbles: a burst when you break the surface, then a trail while you descend
@@ -346,8 +347,8 @@ export class World {
       if (this.lastP > 0.5 && P <= 0.5 && this.drops.length < 40)
         for (let i = 0; i < 34; i++) this.drops.push({ x: Math.random() * W, y: Math.random() * H * 0.7, r: 2 + Math.random() * 7, v: 4 + Math.random() * 30, born: performance.now() + Math.random() * 300 });
       if (under && this.speed > 120 && depth < 600) {
-        const n = Math.min(6, this.speed / 600);
-        for (let i = 0; i < n; i++) if (Math.random() < n / 6) this.spawn(sy, W * (0.35 + Math.random() * 0.3), H * (0.85 + Math.random() * 0.2), 0.6);
+        const n = Math.min(2, this.speed / 1200);
+        for (let i = 0; i < 2; i++) if (Math.random() < n / 4) this.spawn(sy, W * (0.35 + Math.random() * 0.3), H * (0.85 + Math.random() * 0.2), 0.6);
       }
     }
     this.lastP = P;
@@ -584,7 +585,10 @@ export class World {
     }
 
     const showLife = (under && men < 0.6) || this.phase !== 'ocean';
-    if (!showLife) return;
+    if (!showLife) {
+      this.placeLabels(this.phase === 'ocean' ? this.oceanPositions(t) : null, sy);
+      return;
+    }
 
     // chart: range rings in the water
     if (chart > 0.01) {
@@ -866,10 +870,12 @@ export class World {
         if (el.style.visibility !== 'hidden') el.style.visibility = 'hidden';
         continue;
       }
+      // off-screen labels stay focusable (parked just outside the frame), so Tab can walk
+      // the whole column; focusing one brings the camera to it
       const p = st[s.id];
-      const off = p.y < -260 || p.y > this.H + 260;
-      el.style.visibility = off ? 'hidden' : 'visible';
-      if (!off) el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
+      const y = Math.max(-400, Math.min(this.H + 400, p.y));
+      if (el.style.visibility !== 'visible') el.style.visibility = 'visible';
+      el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
     }
     if (this.detail && this.selected && st?.[this.selected]) {
       const p = st[this.selected];

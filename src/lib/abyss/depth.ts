@@ -105,7 +105,7 @@ export function layoutColumn(vw: number, vh: number): Column {
     if (floorers.length) {
       y += vh * 0.25;
       floorers.forEach((p, i) => {
-        slots.push({ id: p.id, zone: z.id, y: y + vh * 0.3 + i * vh * 0.04, x: mobile ? [0.3, 0.62][i % 2] : [0.26, 0.6][i % 2], depth: 0, floor: true });
+        slots.push({ id: p.id, zone: z.id, y: y + vh * 0.3 + i * vh * (mobile ? 0.14 : 0.05), x: mobile ? [0.28, 0.58][i % 2] : [0.26, 0.6][i % 2], depth: 0, floor: true });
       });
       y += vh * 0.5;
     }

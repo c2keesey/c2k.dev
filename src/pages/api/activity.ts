@@ -86,7 +86,12 @@ interface GHRepo {
   description: string | null;
 }
 
+// The whole answer is cached briefly: every visitor's page polls this, and GitHub's
+// rate limit is shared with everything else using the token.
+let last: { at: number; body: unknown } | null = null;
+
 export async function GET() {
+  if (last && Date.now() - last.at < 120_000) return json(last.body);
   try {
     const headers: Record<string, string> = { 'User-Agent': 'c2k.dev' };
     const token = process.env.GITHUB_TOKEN;
@@ -101,7 +106,11 @@ export async function GET() {
         `https://api.github.com/users/${GITHUB_USERNAME}/events?per_page=100&page=${page}`,
         { signal: AbortSignal.timeout(5000), headers }
       );
-      if (!res.ok) break;
+      if (!res.ok) {
+        // nothing at all from GitHub: say so, rather than claim a quiet week
+        if (page === 1) throw new Error(`github ${res.status}`);
+        break;
+      }
       const batch = await res.json() as GHEvent[];
       if (batch.length === 0) break;
       events.push(...batch);
@@ -192,9 +201,13 @@ export async function GET() {
       };
     });
 
-    return json({ repos, totalPushes, pushesByDay, pushes });
+    const body = { repos, totalPushes, pushesByDay, pushes };
+    last = { at: Date.now(), body };
+    return json(body);
   } catch {
-    return json({ repos: [], totalPushes: 0, pushesByDay: [0,0,0,0,0,0,0], pushes: [] });
+    // stale beats nothing; nothing beats invented
+    if (last) return json(last.body);
+    return new Response(JSON.stringify({ status: 'unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
   }
 }
 

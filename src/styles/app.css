@@ -405,3 +405,16 @@ html.abyss body {
 html.abyss {
   scrollbar-gutter: stable;
 }
+/* blocks of writing in open water sit on a soft pool of the water's colour */
+.abyss-pool {
+  position: relative;
+  isolation: isolate;
+}
+.abyss-pool::before {
+  content: '';
+  position: absolute;
+  inset: -2.5rem -3rem;
+  z-index: -1;
+  background: radial-gradient(closest-side, color-mix(in oklch, var(--background) 82%, transparent), color-mix(in oklch, var(--background) 40%, transparent) 60%, transparent);
+  pointer-events: none;
+}

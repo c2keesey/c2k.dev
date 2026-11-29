@@ -121,14 +121,19 @@ void main(){
     col += mix(uShaft.yyy, vec3(uShaft.z, uShaft.z*.95, 1.), .5) * sh * fall * lightHere * (uInk > .5 ? .55 : 1.2);
   }
 
-  // the floor
+  // the floor: fine sediment in long ripples, catching what little light there is
   if (uFloor > 0. && rd.y < 0.) {
     float t = (uFloor - D) / -rd.y;
-    if (t > 0. && t < 700.) {
+    if (t > 0. && t < 900.) {
       vec2 q = rd.xz * t;
-      float sed = n2(q*.08)*.6 + n2(q*.31)*.3 + n2(q*1.3)*.1;
-      vec3 fl = water(uFloor) * (1.35 + .5*sed) + vec3(.012,.01,.02);
-      col = mix(col, fl, exp(-t*.006));
+      float sed = n2(q*.06)*.55 + n2(q*.23)*.3 + n2(q*1.1)*.15;
+      float ripple = .5 + .5*sin(q.y*.9 + n2(q*.05)*6.);
+      vec3 base = water(uFloor);
+      vec3 fl = base * (1.6 + .9*sed + .35*ripple) + vec3(.022,.02,.032) * (.7 + .6*sed);
+      float fog = exp(-t * .0045);
+      col = mix(col, fl, fog);
+      // a faint glow along the far edge where the floor meets the dark
+      col += vec3(.02,.018,.03) * exp(-abs(rd.y)*40.) * smoothstep(900., 0., uFloor - D);
     }
   }
 
@@ -153,7 +158,7 @@ void main(){
   }
 
   // sonar
-  col = mix(col, col*.42 + vec3(.004,.008,.02), uChart*.75);
+  col = mix(col, col*.22 + vec3(.006,.01,.026), uChart*.88);
   if (uPing.w > 0.) {
     float dd = length(fc - uPing.xy) - uPing.z;
     float wd = 2.2*uRes.y/900.;
