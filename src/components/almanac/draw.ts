@@ -45,6 +45,10 @@ export interface DrawState {
   weeks: number[] | null;
   game: { flow: (i: number) => number; density: (i: number) => number; level: (i: number) => number };
   reduced: boolean;
+  /** how fast the orrery is turning right now (0 stopped … 1) */
+  rate?: number;
+  /** display seconds per revolution, per body */
+  periods?: Record<string, number>;
   /** phones draw the bodies on the canvas (no DOM stations) */
   compact?: boolean;
   bodies?: { id: string; satellite: boolean; hollow: boolean; name: string; hidden?: boolean }[];
