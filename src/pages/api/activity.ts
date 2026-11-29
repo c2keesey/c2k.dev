@@ -82,11 +82,18 @@ async function countAll(pushes: GHEvent[], all: GHEvent[], headers: Record<strin
   return (e: GHEvent) => countCache.get(key(e)) ?? null;
 }
 
+let lastGood: unknown = null;
+
 interface GHRepo {
   description: string | null;
 }
 
+// one reading serves every visitor for a couple of minutes: GitHub's hourly budget is shared
+const FRESH = 2 * 60_000;
+let lastAt = 0;
+
 export async function GET() {
+  if (lastGood && Date.now() - lastAt < FRESH) return json(lastGood);
   try {
     const headers: Record<string, string> = { 'User-Agent': 'c2k.dev' };
     const token = process.env.GITHUB_TOKEN;
@@ -101,7 +108,11 @@ export async function GET() {
         `https://api.github.com/users/${GITHUB_USERNAME}/events?per_page=100&page=${page}`,
         { signal: AbortSignal.timeout(5000), headers }
       );
-      if (!res.ok) break;
+      // a failed first page means no reading at all, not a quiet week
+      if (!res.ok) {
+        if (page === 1) throw new Error(`events ${res.status}`);
+        break;
+      }
       const batch = await res.json() as GHEvent[];
       if (batch.length === 0) break;
       events.push(...batch);
@@ -192,9 +203,13 @@ export async function GET() {
       };
     });
 
-    return json({ repos, totalPushes, pushesByDay, pushes });
+    lastGood = { repos, totalPushes, pushesByDay, pushes };
+    lastAt = Date.now();
+    return json(lastGood);
   } catch {
-    return json({ repos: [], totalPushes: 0, pushesByDay: [0,0,0,0,0,0,0], pushes: [] });
+    // stale beats nothing; nothing beats invented zeros
+    if (lastGood) return json(lastGood);
+    return new Response(JSON.stringify({ status: 'unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
   }
 }
 

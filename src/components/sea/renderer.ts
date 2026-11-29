@@ -75,6 +75,7 @@ export class SeaRenderer {
   pushes: ActivityPush[] = [];
   tide: TideData | null = null;
   hover: string | null = null;
+  statusOf: Record<string, string> = {};
   focusRoute: string | null = null;
   selected: string | null = null;
   ride = 0; // 0 in the field … 1 ridden in to `selected`
@@ -309,6 +310,13 @@ export class SeaRenderer {
       });
     }
 
+    // the fog bank on the horizon. Out in the field it reaches just past the trains with no
+    // public history: those projects are out there, but there's nothing to see of them.
+    if (g1 < 0.99) {
+      const firstHidden = this.slots[this.measured];
+      const fogZ = firstHidden && fieldOn > 0 ? firstHidden.z - (firstHidden.z - (this.slots[this.measured - 1]?.z ?? firstHidden.z)) * 0.5 : Infinity;
+      items.push({ z: Number.isFinite(fogZ) ? fogZ : 1e9, draw: () => this.drawFog(c, fogZ, t, hy, fieldOn, g1) });
+    }
     items.sort((a, b) => b.z - a.z);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
@@ -423,6 +431,41 @@ export class SeaRenderer {
     ctx.restore();
     ctx.fillStyle = rgba(pal.fg, 0.1 + 0.25 * glow);
     ctx.fillRect(0, hy, W, 1);
+  }
+
+  private drawFog(c: Cam, fogZ: number, t: number, hy: number, fieldOn: number, g1: number) {
+    const { ctx, W, H } = this;
+    const pal = this.palette.rgb;
+    const out = { x: 0, y: 0, zc: 0 };
+    const reach = Number.isFinite(fogZ) && project(c, 0, 0, fogZ, out) ? out.y : hy + 40;
+    const bottom = hy + (Math.max(hy + 30, reach) - hy) * fieldOn + 36 * (1 - fieldOn);
+    if (bottom <= hy + 2) return;
+    const fog = mixRgb(pal.skyHorizon, pal.waterFar, 0.4);
+    const a = (this.palette.dark ? 0.62 : 0.7) * (1 - g1);
+    const gr = ctx.createLinearGradient(0, hy, 0, bottom);
+    gr.addColorStop(0, rgba(fog, a));
+    gr.addColorStop(0.55, rgba(fog, a * 0.75));
+    gr.addColorStop(1, rgba(fog, 0));
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, hy, W, bottom - hy);
+    // slow drifting banks within it
+    const band = bottom - hy;
+    for (let k = 0; k < 5; k++) {
+      const x = ((k * 0.27 + t * 0.004 * (1 + k * 0.3)) % 1.4 - 0.2) * W;
+      const y = hy + band * (0.3 + 0.12 * Math.sin(k * 2.1));
+      const rx = W * (0.18 + 0.05 * k), ry = band * 0.5;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rx);
+      g.addColorStop(0, rgba(fog, a * 0.35));
+      g.addColorStop(1, rgba(fog, 0));
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(1, ry / rx);
+      ctx.translate(-x, -y);
+      ctx.fillStyle = g;
+      ctx.fillRect(x - rx, y - rx, rx * 2, rx * 2);
+      ctx.restore();
+    }
+    void H;
   }
 
   /* ───────────── water ───────────── */
@@ -541,7 +584,7 @@ export class SeaRenderer {
 
     // trains rise out of flat water as the camera arrives, far ones first
     const far = i / 21;
-    const emerge = this.reduced ? (fieldOn > 0.5 ? 1 : 0) : smooth(0.35 + (1 - far) * 0.35, 0.72 + (1 - far) * 0.28, this.progress);
+    const emerge = this.reduced ? (fieldOn > 0.5 ? 1 : 0) : smooth(0.22 + (1 - far) * 0.3, 0.62 + (1 - far) * 0.36, this.progress);
     const zc = camDepth(c, slot.z);
     if (zc < 1) return { pts: new Float32Array(0), base: -999, left: { x: -999, y: -999 }, right: { x: -999, y: -999 }, alpha: 0 };
     const kPx = (c.f * Math.cos(c.pitch)) / zc;
@@ -719,6 +762,33 @@ export class SeaRenderer {
       }
     }
 
+    // the buoy at the crest's start: the project's status, breathing at the rate it actually runs
+    if (g2 < 0.5 && ride < 0.5 && emerge > 0.3) {
+      const status = this.statusOf[id] ?? tr.project.status;
+      const sc = pal.status[status] ?? pal.faint;
+      const bx = pts[0] - 1, by = pts[1];
+      const ba = alpha * (1 - g2 * 2) * Math.min(1, emerge * 1.5);
+      const period = { active: 2, periodic: 5, dormant: 8, none: 0 }[tr.project.activity];
+      if (period && !this.reduced && status !== 'standby') {
+        const ph = (t / period) % 1;
+        ctx.strokeStyle = rgba(sc, ba * 0.55 * (1 - ph));
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(bx, by, 2.4 + ph * 6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(bx, by, 2.4, 0, Math.PI * 2);
+      if (status === 'standby') {
+        ctx.strokeStyle = rgba(sc, ba);
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = rgba(sc, ba);
+        ctx.fill();
+      }
+    }
+
     // stations arriving
     if (target && g2 > 0.5) {
       ctx.fillStyle = rgba(col, (g2 - 0.5) * 2 * this.routeFade);
@@ -809,8 +879,11 @@ export class SeaRenderer {
       ctx.fillStyle = rgba(pal.fg, 0.16 * a);
       ctx.fillRect(Math.round(x), ch.base, 1, 5);
       const dt = new Date(tm);
-      ctx.fillStyle = rgba(pal.faint, a);
-      ctx.fillText(dt.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }) + (dt.getUTCMonth() === 0 ? ` ${dt.getUTCFullYear()}` : ''), x + 3, ch.base + 15);
+      const narrow = ch.x1 - ch.x0 < 640;
+      if (!narrow || dt.getUTCMonth() % 2 === 0) {
+        ctx.fillStyle = rgba(pal.faint, a);
+        ctx.fillText(dt.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }) + (dt.getUTCMonth() === 0 && !narrow ? ` ${dt.getUTCFullYear()}` : ''), x + 3, ch.base + 15);
+      }
       const nx = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 1));
       tm = nx.getTime();
     }
@@ -869,8 +942,11 @@ export class SeaRenderer {
       const dt = new Date(tm);
       ctx.fillStyle = rgba(pal.fg, 0.25 * a);
       ctx.fillRect(Math.round(x), sc.base + 3, 1, 4);
-      ctx.fillStyle = rgba(pal.faint, a);
-      ctx.fillText(dt.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }), x + 2, sc.base + 15);
+      const every = xAt(1) - xAt(0) < 640 ? 2 : 1;
+      if (dt.getUTCMonth() % every === 0) {
+        ctx.fillStyle = rgba(pal.faint, a);
+        ctx.fillText(dt.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }), x + 2, sc.base + 15);
+      }
       tm = Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 1);
     }
     if (this.hoverU != null) {

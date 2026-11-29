@@ -164,6 +164,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
     const r = rRef.current;
     if (!r) return;
     r.setField(field);
+    r.statusOf = Object.fromEntries(PROJECTS.map((p) => [p.id, live.statusOf(p)]));
     r.pushes = live.activity?.pushes ?? [];
     r.tide = tide;
     r.hover = hover;
@@ -188,7 +189,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
       }
       const dimmed = (r.selected && a.ride > 0.05) || (r.hover && r.hover !== tr.project.id);
       const mobile = r.W < 700;
-      const x = sc.left.x - (mobile ? 6 : 12);
+      const x = sc.left.x - (mobile ? 9 : 15);
       const y = sc.left.y - (mobile ? 4 : 9);
       el.style.transform = `translate(${x}px, ${y}px) translate(-100%, -50%)`;
       const op = show * (dimmed ? (a.ride > 0.05 ? 0 : 0.45) : 1) * (r.focusRoute && r.focusRoute !== tr.project.route ? 0.35 : 1);
@@ -541,6 +542,10 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
         style={{ cursor: hover && ocean && !selected ? 'pointer' : undefined }}
       >
 
+        <div className={cn('transition-opacity duration-300', arrived ? 'opacity-100' : 'opacity-0')}>
+          <ModeSwitch mode={mode} onMode={setMode} hidden={!!selected} />
+        </div>
+
         {/* labels on the crests: the field's keyboard way in */}
         <ol aria-label="Projects, as swells. Nearest first." className={cn(!ocean && 'hidden')}>
           {field.trains.map((tr, i) => (
@@ -612,10 +617,10 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
             open={!!selected}
             desktop={desktop}
             hoverU={hoverWeek && selected ? hoverWeek.u : null}
-            onClose={() => {
+            onClose={(viaKeyboard) => {
               const id = selected;
               setSelectedSafe(null);
-              if (id) labelRefs.current[id]?.focus({ preventScroll: true });
+              if (id && viaKeyboard) labelRefs.current[id]?.focus({ preventScroll: true });
             }}
             onSelect={(id) => setSelectedSafe(id)}
           />
@@ -693,7 +698,6 @@ function FieldChrome({
         )}
       </header>
 
-      <ModeSwitch mode={mode} onMode={onMode} hidden={riding} />
 
       {ocean && !riding && desktop && <SurfReport live={live} tide={tide} field={field} />}
 
@@ -872,7 +876,7 @@ function RideIn({
   open: boolean;
   desktop: boolean;
   hoverU: number | null;
-  onClose: () => void;
+  onClose: (viaKeyboard: boolean) => void;
   onSelect: (id: string) => void;
 }) {
   const p = tr.project;
@@ -916,14 +920,16 @@ function RideIn({
             <span>{p.tagline}</span>
           </div>
         </div>
-        <Button ref={closeRef} variant="outline" size="sm" className="ml-auto shrink-0" onClick={onClose}>
+        <Button ref={closeRef} variant="outline" size="sm" className="ml-auto shrink-0" onClick={(e) => onClose(e.detail === 0)}>
           <X className="size-3.5" /> Back to the swells
         </Button>
       </div>
 
       {/* chart caption, over the crest */}
       <div className="chrome absolute right-4 left-4 flex items-center justify-between sm:right-6 sm:left-6" style={{ top: chartBase - (desktop ? H * 0.22 : H * 0.16) - 34 }}>
-        <span>commits a day, √ scale · {fmtDate(field.start, true)} to {fmtDate(field.end - DAY, true)}</span>
+        <span>
+          commits a day, √ scale<span className="max-sm:hidden"> · {fmtDate(field.start, true)} to {fmtDate(field.end - DAY, true)}</span>
+        </span>
         <span className="tabular text-muted-foreground">
           {!tr.days ? (
             <>history: {tr.why}</>
@@ -932,7 +938,7 @@ function RideIn({
               week of {fmtDate(wk.start)} · <span className="text-foreground">{wk.count}</span> {wk.count === 1 ? 'commit' : 'commits'} · {fmtDate(wk.day)}: {wk.dayCount}
             </>
           ) : (
-            <>ember ticks: this week's pushes</>
+            <span className="max-sm:hidden">ember ticks: this week's pushes</span>
           )}
         </span>
       </div>
