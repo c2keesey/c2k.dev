@@ -29,7 +29,7 @@ type Popup = { kind: 'node'; id: string; x: number; y: number } | { kind: 'edge'
  * bare: drawn into a world that brings its own water and light (the Abyss sonar chart),
  * so no dot grid, mesh field or vignette of its own.
  */
-export default function ProjectNetwork({ bare = false }: { bare?: boolean } = {}) {
+export default function ProjectNetwork({ bare = false, notes }: { bare?: boolean; notes?: Record<string, string> } = {}) {
   const live = useNetworkLive();
   const mapRef = React.useRef<HTMLDivElement>(null);
   const [size, setSize] = React.useState<Size | null>(null);
@@ -225,6 +225,7 @@ export default function ProjectNetwork({ bare = false }: { bare?: boolean } = {}
             lit={litNodes ? litNodes.has(p.id) : null}
             level={game.levels.nodes[p.id] ?? 0}
             rate={game.activated ? game.rate(p.id) : null}
+            note={notes?.[p.id]}
             onHover={(v) => !selected && setHovered(v ? p.id : null)}
             onToggle={() => (selected === p.id ? select(null) : select(p.id))}
             onOpenShowcase={() => setDocked(true)}
@@ -262,6 +263,8 @@ interface StationProps {
   lit: boolean | null;
   level: number;
   rate: number | null;
+  /** a short reading the host world adds, e.g. the depth a station lives at */
+  note?: string;
   onHover: (v: boolean) => void;
   onToggle: () => void;
   onOpenShowcase: () => void;
@@ -269,7 +272,7 @@ interface StationProps {
   onContextMenu: (e: React.MouseEvent) => void;
 }
 
-function Station({ project: p, index, size, live, expanded, selected, lit, level, rate, onHover, onToggle, onOpenShowcase, onSelect, onContextMenu }: StationProps) {
+function Station({ project: p, index, size, live, expanded, selected, lit, level, rate, note, onHover, onToggle, onOpenShowcase, onSelect, onContextMenu }: StationProps) {
   const c = place(p, size);
   const r = ROUTES[p.route];
   const status = live.statusOf(p);
@@ -324,6 +327,7 @@ function Station({ project: p, index, size, live, expanded, selected, lit, level
           {p.tagline}
         </span>
         {rate !== null && <span className="chrome -mt-1 text-ember tabular">{rate.toFixed(2)}/s</span>}
+        {note && rate === null && <span className="chrome -mt-1 rounded-xs bg-background/85 px-1 tabular group-hover/sat:hidden group-focus-visible/sat:hidden">{note}</span>}
       </button>
     );
   }
@@ -367,7 +371,11 @@ function Station({ project: p, index, size, live, expanded, selected, lit, level
         </span>
         <span className="flex min-w-0 items-center gap-2 pl-3.5">
           <span className="truncate text-xs text-muted-foreground">{p.tagline}</span>
-          {rate !== null && <span className="chrome ml-auto shrink-0 text-ember tabular">{rate.toFixed(2)}/s</span>}
+          {rate !== null ? (
+            <span className="chrome ml-auto shrink-0 text-ember tabular">{rate.toFixed(2)}/s</span>
+          ) : note ? (
+            <span className="chrome ml-auto shrink-0 tabular">{note}</span>
+          ) : null}
         </span>
       </button>
 

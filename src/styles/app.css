@@ -419,7 +419,7 @@ html.abyss {
   position: absolute;
   inset: -2.5rem -3rem;
   z-index: -1;
-  background: radial-gradient(closest-side, color-mix(in oklch, var(--background) 94%, transparent), color-mix(in oklch, var(--background) 80%, transparent) 55%, transparent);
+  background: radial-gradient(closest-side, color-mix(in oklch, var(--background) 90%, transparent), color-mix(in oklch, var(--background) 62%, transparent) 50%, color-mix(in oklch, var(--background) 18%, transparent) 80%, transparent);
   pointer-events: none;
 }
 /* where text must read over moving light (labels, the gauge, the key), a plate of the

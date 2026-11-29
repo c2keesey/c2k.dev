@@ -83,7 +83,7 @@ export function layoutColumn(vw: number, vh: number): Column {
   const slots: Slot[] = [];
   const zoneTops = {} as Record<ZoneId, number>;
   const bands: Array<{ px0: number; px1: number; m0: number; m1: number }> = [];
-  let y = vh * 0.35; // a breath of open water below the surface
+  let y = vh * 0.16; // a breath of open water below the surface
   bands.push({ px0: 0, px1: y, m0: 6, m1: 14 });
   let lane = 0;
   for (const z of ZONES) {
@@ -105,14 +105,16 @@ export function layoutColumn(vw: number, vh: number): Column {
     if (floorers.length) {
       y += vh * 0.25;
       floorers.forEach((p, i) => {
-        slots.push({ id: p.id, zone: z.id, y: y + vh * 0.3 + i * vh * (mobile ? 0.14 : 0.05), x: mobile ? [0.28, 0.58][i % 2] : [0.26, 0.6][i % 2], depth: 0, floor: true });
+        slots.push({ id: p.id, zone: z.id, y: y + vh * 0.3 + i * vh * (mobile ? 0.14 : 0.05), x: mobile ? [0.26, 0.72][i % 2] : [0.26, 0.6][i % 2], depth: 0, floor: true });
       });
       y += vh * 0.5;
     }
     y += TAIL;
     bands.push({ px0: top, px1: y, m0: z.from === 0 ? 14 : z.from, m1: z.to });
   }
-  const floorY = y - vh * 0.1;
+  // the floor line runs just behind the hardware resting on it
+  const firstFloor = slots.filter((s) => s.floor).reduce((m, s) => Math.min(m, s.y), Infinity);
+  const floorY = Number.isFinite(firstFloor) ? firstFloor - vh * 0.06 : y - vh * 0.1;
   const height = y + vh * 0.2;
   bands[bands.length - 1].px1 = floorY;
   bands.push({ px0: floorY, px1: height, m0: FLOOR_M, m1: FLOOR_M });

@@ -8,6 +8,7 @@ import { EDGES_BY_NODE, PROJECTS, PROJECT_BY_ID, ROUTE_ORDER, type Project } fro
 import { useLive } from '@/hooks/use-live';
 import type { TideData } from '@/lib/ocean';
 import { cn } from '@/lib/utils';
+import { decode } from '@/lib/scramble';
 import { FORMS, ZONES, zoneOf } from '@/lib/abyss/depth';
 import { World, type Targets } from '@/lib/abyss/engine';
 import { HourDial } from './HourDial';
@@ -42,6 +43,7 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
   const depthRef = React.useRef<HTMLSpanElement>(null);
   const zoneRef = React.useRef<HTMLSpanElement>(null);
   const tideRef = React.useRef<HTMLSpanElement>(null);
+  const chartDepthRef = React.useRef<HTMLSpanElement>(null);
 
   const [ready, setReady] = React.useState(false);
   const [under, setUnder] = React.useState(false);
@@ -71,7 +73,13 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
       onUnder: setUnder,
       onDepth: ({ metres, zone, under: u, tide: td }) => {
         if (depthRef.current) depthRef.current.textContent = u ? `${Math.round(metres).toLocaleString('en-US')} m` : 'surface';
-        if (zoneRef.current) zoneRef.current.textContent = u ? (zone ?? '') : 'Ocean Beach';
+        if (chartDepthRef.current) chartDepthRef.current.textContent = `${Math.round(metres).toLocaleString('en-US')} m`;
+        const zt = u ? (zone ?? '') : 'Ocean Beach';
+        // crossing into a new zone, the gauge decodes its name
+        if (zoneRef.current && zoneRef.current.dataset.zone !== zt) {
+          zoneRef.current.dataset.zone = zt;
+          decode(zoneRef.current, zt, { duration: 600 });
+        }
         if (tideRef.current) tideRef.current.textContent = td ? `tide ${td}` : 'tide --';
       },
       onPhaseDone: (p) => {
@@ -239,10 +247,17 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
         const nodes: Targets['nodes'] = {};
         document.querySelectorAll<HTMLElement>('[data-chart] [data-node]').forEach((el) => {
           const r = el.getBoundingClientRect();
-          nodes[el.dataset.node!] = { x: r.left + r.width / 2, y: r.top + r.height / 2, w: 14, h: 14, diamond: PROJECT_BY_ID[el.dataset.node!]?.kind === 'satellite' };
+          nodes[el.dataset.node!] = { x: r.left + r.width / 2, y: r.top + r.height / 2, w: 18, h: 18, diamond: PROJECT_BY_ID[el.dataset.node!]?.kind === 'satellite' };
         });
         if (Object.keys(nodes).length < PROJECTS.length && tries++ < 30) return requestAnimationFrame(measure);
         for (const p of PROJECTS) nodes[p.id] ??= { x: window.innerWidth / 2, y: window.innerHeight + 40, w: 14, h: 14, diamond: p.kind === 'satellite' };
+        // stations below the fold: their returns line up along the bottom edge, in list
+        // order, as if waiting to scroll into view
+        const below = Object.entries(nodes).filter(([, n]) => n.y > window.innerHeight - 24).sort((a, b) => a[1].y - b[1].y);
+        below.forEach(([, n], i) => {
+          n.x = 24 + ((i + 0.5) / below.length) * (window.innerWidth - 48);
+          n.y = window.innerHeight - 18 - (i % 2) * 10;
+        });
         launch({ nodes, edges: [] });
       };
       requestAnimationFrame(measure);
@@ -342,6 +357,11 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
 
   const w = worldRef.current;
   const col = w?.col;
+  // the sonar chart marks every station with the depth it lives at in the column
+  const soundings = React.useMemo(
+    () => Object.fromEntries((col?.slots ?? []).map((s) => [s.id, `${Math.round(s.depth).toLocaleString('en-US')} m`])),
+    [col],
+  );
   const selectedProject = selected ? PROJECT_BY_ID[selected] : null;
   const counts = Object.fromEntries(ZONES.map((z) => [z.id, PROJECTS.filter((p) => zoneOf(p) === z.id).length]));
 
@@ -412,7 +432,7 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
             </header>
           ))}
         {col && (
-          <footer className="abyss-halo abyss-pool absolute left-0 px-5 sm:px-10" style={{ top: col.floorY + 24 }}>
+          <footer className="abyss-halo abyss-pool absolute left-0 px-5 sm:px-10" style={{ top: col.floorY + window.innerHeight * 0.3 }}>
             <p className="font-display text-2xl text-foreground">Abyssal plain</p>
             <p className="chrome mt-1">4,000 m, the floor of the column</p>
             <Button variant="outline" size="sm" className="mt-4" onClick={surface}>
@@ -442,10 +462,17 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
                 <MobileNetwork />
               </div>
             ) : (
-              <ProjectNetwork bare />
+              <ProjectNetwork bare notes={soundings} />
             )}
           </React.Suspense>
         </div>
+      )}
+
+      {/* the instrument's own line: where you are taking the reading from */}
+      {chartMounted && view === 'chart' && !mobile && !busy && (
+        <p className="chrome abyss-plate fixed bottom-4 left-1/2 z-30 -translate-x-1/2 px-2 py-1 tabular" aria-live="off">
+          sounding from <span ref={chartDepthRef} className="text-muted-foreground" /> · {PROJECTS.length} returns · one sweep every 7 s
+        </p>
       )}
 
       {/* chrome: the mode switch and the hour, top centre */}

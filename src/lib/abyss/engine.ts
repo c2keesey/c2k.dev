@@ -161,7 +161,7 @@ export class World {
     this.H = window.innerHeight;
     this.col = layoutColumn(this.W, this.H);
     this.els.deep.style.height = `${Math.round(this.col.height)}px`;
-    this.els.surface.style.height = `${Math.round(this.H * 1.6)}px`;
+    this.els.surface.style.height = `${Math.round(this.H * 1.45)}px`;
     this.surface.resize(this.W, this.H);
     this.water?.resize(this.W, this.H);
     const fx = this.fx.canvas;
@@ -427,12 +427,7 @@ export class World {
     } else if (tr?.kind === 'toOcean') {
       chart = 1 - smooth(150, 1000, u);
     }
-    if (this.phase === 'chart' && this.motion) {
-      // an idle ping every 9s, faint
-      const k = ((now - this.chartPing) % 9000) / 9000;
-      pingR = maxR * k ** 0.8;
-      pingA = 0.07 * (1 - k);
-    }
+
 
     const waterVisible = under && !!this.water;
     this.frameN = (this.frameN + 1) % 1000;
@@ -469,7 +464,7 @@ export class World {
         speed: this.motion ? this.speed : 0,
         glow: sc.glow,
         moonFrac: sky.moon.alt > 0 ? sky.moon.fraction : 0,
-        floor: depth > FLOOR_M - 600 ? FLOOR_M : 0,
+        floor: (g.deepTop + this.col.floorY - sy) / H,
         motion: this.motion ? 1 : 0,
         ink: pal.darkInk ? 1 : 0,
         zenith: sc.zenith,
@@ -590,25 +585,8 @@ export class World {
       return;
     }
 
-    // chart: range rings in the water
-    if (chart > 0.01) {
-      c.strokeStyle = rgba(pal.rgb.fg, 0.07 * chart);
-      c.lineWidth = 1;
-      const cx = W / 2, cy = H / 2;
-      for (let r = 120; r < Math.hypot(W, H) * 0.6; r += 120) {
-        c.beginPath();
-        c.arc(cx, cy, r, 0, Math.PI * 2);
-        c.stroke();
-      }
-      c.strokeStyle = rgba(pal.rgb.fg, 0.04 * chart);
-      c.beginPath();
-      for (let a = 0; a < 12; a++) {
-        const th = (a / 12) * Math.PI * 2;
-        c.moveTo(cx + Math.cos(th) * 60, cy + Math.sin(th) * 60);
-        c.lineTo(cx + Math.cos(th) * W, cy + Math.sin(th) * W);
-      }
-      c.stroke();
-    }
+    // the sonar instrument: range rings, bearings, a sweep, and returns that linger
+    if (chart > 0.01) this.drawSonar(c, chart, pal);
 
     if (this.phase === 'chart') {
       this.placeLabels(null, sy);
@@ -663,7 +641,24 @@ export class World {
 
     // DOM chart reveal / hide, in step with the glyphs
     if (this.chartEl) {
-      if (tr?.kind === 'toChart') {
+      if (tr?.kind === 'toChart' && W < 1024) {
+        // phones: a side-scan line runs down the screen and the line view resolves behind it
+        const f = ease(seg(u, TO_CHART_MS - 900, TO_CHART_MS));
+        this.chartEl.style.clipPath = `inset(0 0 ${((1 - f) * 100).toFixed(1)}% 0)`;
+        this.chartEl.style.opacity = '1';
+        if (f > 0 && f < 1) {
+          const phos = oklchToRgb([0.82, 0.11, 190]);
+          c.globalCompositeOperation = 'lighter';
+          const g = c.createLinearGradient(0, f * H - 60, 0, f * H);
+          g.addColorStop(0, rgba(phos, 0));
+          g.addColorStop(1, rgba(phos, 0.22));
+          c.fillStyle = g;
+          c.fillRect(0, f * H - 60, W, 60);
+          c.fillStyle = rgba(phos, 0.8);
+          c.fillRect(0, f * H - 1, W, 2);
+          c.globalCompositeOperation = 'source-over';
+        }
+      } else if (tr?.kind === 'toChart') {
         const r = maxR * 1.3 * ease(seg(u, TO_CHART_MS - 520, TO_CHART_MS));
         this.chartEl.style.clipPath = `circle(${r.toFixed(0)}px at 50% 50%)`;
         this.chartEl.style.opacity = '1';
@@ -671,6 +666,8 @@ export class World {
         this.chartEl.style.opacity = String(1 - seg(u, 0, 160));
       }
     }
+
+    if (!tr && this.phase === 'ocean') this.drawAmbience(c, ocean, sy, depth, pal, mt);
 
     const glowing = (id: string) => {
       if (this.hovered) return id === this.hovered || isNeighbour(this.hovered, id);
@@ -763,6 +760,17 @@ export class World {
       if (lit === false) I *= 0.22;
       if (lit === true) I = Math.min(1.15, I * 1.25);
       I *= 1 - 0.0 * S.m;
+      // in mid-tone water (golden hour, the edge of the light) additive light washes out:
+      // the form carries a pool of darker water with it, and burns a little brighter
+      if (!ink && S.m < 0.999) {
+        const local = waterColor(this.sky, s.depth)[0];
+        if (local > 0.24) {
+          const k = smooth(0.24, 0.46, local);
+          c.globalCompositeOperation = 'source-over';
+          glow(c, S.x, S.y + ex.down * 0.25, ex.r * 2.4, oklchToRgb([local * 0.45, 0.04, 285]), 0.55 * k * (1 - S.m));
+          I *= 1 + 0.45 * k;
+        }
+      }
       c.globalCompositeOperation = ink ? 'source-over' : 'lighter';
 
       if (S.m < 0.999) {
@@ -852,6 +860,7 @@ export class World {
       if (kind === 'toChart') {
         this.phase = 'chart';
         this.chartPing = performance.now();
+        this.sonarT0 = performance.now();
         if (this.chartEl) this.chartEl.style.clipPath = 'circle(150% at 50% 50%)';
         this.hooks.onPhaseDone?.('chart');
       } else {
@@ -859,6 +868,231 @@ export class World {
         this.hooks.onPhaseDone?.('ocean');
       }
     }
+  }
+
+  /* ── the column between the creatures: sounding line, zone layers, lights below ── */
+
+  private drawAmbience(c: CanvasRenderingContext2D, ocean: Record<string, Pt>, sy: number, depth: number, pal: Palette, mt: number) {
+    const W = this.W, H = this.H;
+    const { deepTop } = this.geom();
+    const ink = pal.darkInk;
+    const fg = pal.rgb.fg;
+    const mobile = W < 700;
+
+    // a sounding line down the left edge: ticks every 10 m, labels every 100 (500 below
+    // 1,000), spaced by the column's own scale, so you can see the metres speed up
+    const x0 = mobile ? 4 : 10;
+    c.globalCompositeOperation = 'source-over';
+    c.strokeStyle = rgba(fg, ink ? 0.22 : 0.16);
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(x0 + 0.5, 0);
+    c.lineTo(x0 + 0.5, H);
+    c.stroke();
+    const m0 = this.col.metresAt(sy - deepTop - 40);
+    const m1 = this.col.metresAt(sy - deepTop + H + 40);
+    const step = m1 - m0 > 900 ? 50 : 10;
+    c.font = '10px "JetBrains Mono Variable", ui-monospace, monospace';
+    c.textAlign = 'left';
+    for (let m = Math.ceil(m0 / step) * step; m <= m1 && m <= 4000; m += step) {
+      const y = deepTop + this.col.pxAt(m) - sy;
+      const major = m % (m >= 1000 ? 500 : 100) === 0;
+      c.strokeStyle = rgba(fg, (ink ? 0.3 : 0.22) * (major ? 1.6 : 1));
+      c.beginPath();
+      c.moveTo(x0 + 0.5, Math.round(y) + 0.5);
+      c.lineTo(x0 + (major ? 9 : 4), Math.round(y) + 0.5);
+      c.stroke();
+      if (major && !mobile && m > 0 && Math.abs(m - depth) > 6) {
+        c.fillStyle = rgba(fg, ink ? 0.55 : 0.42);
+        c.fillText(`${m.toLocaleString('en-US')} m`, x0 + 13, y + 3.5);
+      }
+    }
+
+    // zone boundaries: a shimmering layer where the light changes (a thermocline)
+    for (const z of ZONES) {
+      if (z.from === 0) continue;
+      const y = deepTop + this.col.pxAt(z.from) - sy;
+      if (y < -40 || y > H + 40) continue;
+      c.globalCompositeOperation = ink ? 'source-over' : 'lighter';
+      for (let k = 0; k < 3; k++) {
+        c.strokeStyle = rgba(ink ? fg : [0.55, 0.7, 1], (ink ? 0.07 : 0.06) * (1 - k * 0.25));
+        c.lineWidth = 1;
+        c.beginPath();
+        for (let x = 0; x <= W; x += 12) {
+          const yy = y + k * 7 + Math.sin(x * 0.012 + mt * (0.6 + k * 0.2) + k) * 4 + Math.sin(x * 0.031 - mt * 0.9) * 2;
+          x === 0 ? c.moveTo(x, yy) : c.lineTo(x, yy);
+        }
+        c.stroke();
+      }
+      for (let i = 0; i < 26; i++) {
+        const gx = ((i * 97.3 + mt * 9 * (i % 3 ? 1 : -1)) % W + W) % W;
+        const gy = y + 6 + Math.sin(i * 1.7 + mt * 0.8) * 9;
+        glow(c, gx, gy, 3 + (i % 4), ink ? fg : [0.6, 0.78, 1], (ink ? 0.12 : 0.16) * (0.5 + 0.5 * Math.sin(mt * 1.3 + i)));
+      }
+    }
+
+    // hardware resting on the floor lights the sediment around it
+    for (const s of this.col.slots) {
+      if (!s.floor) continue;
+      const o = ocean[s.id];
+      if (o.y < -200 || o.y > H + 200) continue;
+      const p = PROJECT_BY_ID[s.id];
+      const d = this.derived[s.id];
+      const beat = this.motion ? heartbeat(mt, d.period, d.seed) : 0.4;
+      c.save();
+      c.globalCompositeOperation = ink ? 'source-over' : 'lighter';
+      c.translate(o.x, o.y + 44);
+      c.scale(1, 0.22);
+      glow(c, 0, 0, 190, oklchToRgb(ROUTE_LIGHT[p.route]), (0.16 + 0.1 * beat) * d.I);
+      c.restore();
+    }
+
+    // lights below: what you are sinking toward glimmers in the dark ahead of you,
+    // dimmer the farther down it lives, beating at its real cadence
+    if (!ink || depth > 40) {
+      c.globalCompositeOperation = ink ? 'source-over' : 'lighter';
+      for (const s of this.col.slots) {
+        const o = ocean[s.id];
+        const dist = o.y - H;
+        if (dist <= 0 || dist > H * 3.2) continue;
+        const p = PROJECT_BY_ID[s.id];
+        const d = this.derived[s.id];
+        const status = this.readings.statusOf(p);
+        if (status === 'offline') continue;
+        const near = smooth(0, H * 0.6, dist);
+        const far = Math.exp(-dist / (H * 1.3));
+        const y = H * 0.7 + H * 0.27 * (1 - Math.exp(-dist / (H * 1.1)));
+        const beat = this.motion ? heartbeat(mt, d.period, d.seed) : 0.4;
+        const a = (status === 'standby' ? 0.45 : 1) * near * far ** 0.6 * (0.55 + 0.45 * beat) * Math.min(1, d.I + 0.2);
+        const r = (p.kind === 'project' ? 26 : 16) * (0.45 + far);
+        const col = oklchToRgb((ink ? ROUTE_INK : ROUTE_LIGHT)[p.route]);
+        glow(c, o.x, y, r * 2.4, col, 0.35 * a);
+        glow(c, o.x, y, r, col, a);
+        glow(c, o.x, y, r * 0.25, [1, 1, 1], 0.5 * a);
+      }
+    }
+    c.globalCompositeOperation = 'source-over';
+  }
+
+  private sonarT0 = 0;
+  private chromeCache: { at: number; rects: DOMRect[] } = { at: 0, rects: [] };
+  /** where the chart's own chrome sits, so the instrument's numbers stay out of its way */
+  private chromeRects() {
+    const now = performance.now();
+    if (now - this.chromeCache.at > 1000) {
+      const els = [
+        ...(this.chartEl?.querySelectorAll<HTMLElement>('h1, aside, nav, .panel') ?? []),
+        document.querySelector<HTMLElement>('[aria-label="How to see the projects"]')?.parentElement ?? null,
+      ].filter(Boolean) as HTMLElement[];
+      this.chromeCache = { at: now, rects: els.map((e) => (e.tagName === 'H1' ? (e.parentElement ?? e) : e).getBoundingClientRect()) };
+    }
+    return this.chromeCache.rects;
+  }
+  private drawSonar(c: CanvasRenderingContext2D, chart: number, pal: Palette) {
+    const W = this.W, H = this.H;
+    const cx = W / 2, cy = H / 2;
+    const now = performance.now();
+    if (!this.sonarT0) this.sonarT0 = now;
+    const phos = oklchToRgb([0.82, 0.11, 190]);
+    const fg = pal.rgb.fg;
+    const maxR = Math.hypot(W, H) * 0.62;
+    const ringGap = Math.max(110, Math.round(Math.min(W, H) / 6.5));
+    const small = W < 1024;
+    if (small) chart *= 0.55; // the line view sits on top: keep the instrument behind it
+    c.globalCompositeOperation = 'source-over';
+    c.lineWidth = 1;
+    // range rings, numbered by ring
+    c.font = '10px "JetBrains Mono Variable", ui-monospace, monospace';
+    c.textAlign = 'left';
+    let n = 0;
+    for (let r = ringGap; r < maxR; r += ringGap) {
+      n++;
+      c.strokeStyle = rgba(phos, (n % 2 ? 0.08 : 0.13) * chart);
+      c.beginPath();
+      c.arc(cx, cy, r, 0, Math.PI * 2);
+      c.stroke();
+    }
+    // bearings on the frame itself, like the bezel of an instrument: a tick every 5°,
+    // longer every 10°, numbered every 30° wherever no chrome sits
+    const inset = 8;
+    const edge = (th: number) => {
+      const dx = Math.cos(th), dy = Math.sin(th);
+      const tx = dx ? (dx > 0 ? W - inset - cx : inset - cx) / dx : Infinity;
+      const ty = dy ? (dy > 0 ? H - inset - cy : inset - cy) / dy : Infinity;
+      const t = Math.min(tx, ty);
+      return { x: cx + dx * t, y: cy + dy * t, dx, dy };
+    };
+    const busy = this.chromeRects();
+    const edgeR = Math.min(W, H) * 0.47;
+    for (let deg = 0; deg < 360; deg += 5) {
+      const th = ((deg - 90) * Math.PI) / 180;
+      const e = edge(th);
+      const len = deg % 30 === 0 ? 12 : deg % 10 === 0 ? 7 : 4;
+      c.strokeStyle = rgba(phos, (deg % 30 === 0 ? 0.4 : 0.22) * chart);
+      c.beginPath();
+      c.moveTo(e.x, e.y);
+      c.lineTo(e.x - e.dx * len, e.y - e.dy * len);
+      c.stroke();
+      if (deg % 30 === 0 && !small) {
+        const lx = e.x - e.dx * (len + 12), ly = e.y - e.dy * (len + 12) + 3.5;
+        if (!busy.some((r) => lx > r.left - 24 && lx < r.right + 24 && ly > r.top - 12 && ly < r.bottom + 12)) {
+          c.fillStyle = rgba(fg, 0.45 * chart);
+          c.textAlign = 'center';
+          c.fillText(String(deg).padStart(3, '0'), lx, ly);
+        }
+      }
+    }
+    // cross hairs through own position
+    c.strokeStyle = rgba(phos, 0.06 * chart);
+    c.beginPath();
+    c.moveTo(cx - edgeR, cy);
+    c.lineTo(cx + edgeR, cy);
+    c.moveTo(cx, cy - edgeR);
+    c.lineTo(cx, cy + edgeR);
+    c.stroke();
+
+    if (!this.motion || this.phase !== 'chart') return;
+    const phone = W < 1024;
+    // the sweep: one turn every 7s, with a fading wake of phosphor behind it
+    const PERIOD = 7000;
+    const ang = (((now - this.sonarT0) % PERIOD) / PERIOD) * Math.PI * 2 - Math.PI / 2;
+    c.globalCompositeOperation = 'lighter';
+    const WAKE = 0.9;
+    const steps = 24;
+    for (let k = 0; k < steps; k++) {
+      const a0 = ang - (WAKE * k) / steps;
+      const a1 = ang - (WAKE * (k + 1)) / steps;
+      c.fillStyle = rgba(phos, 0.05 * (1 - k / steps) ** 1.6 * chart);
+      c.beginPath();
+      c.moveTo(cx, cy);
+      c.arc(cx, cy, maxR, a1, a0);
+      c.closePath();
+      c.fill();
+    }
+    c.strokeStyle = rgba(phos, 0.35 * chart);
+    c.beginPath();
+    c.moveTo(cx, cy);
+    c.lineTo(cx + Math.cos(ang) * maxR, cy + Math.sin(ang) * maxR);
+    c.stroke();
+    // returns: each station lights where the beam last crossed it and fades over the turn
+    if (this.targets && !phone) {
+      for (const [id, tg] of Object.entries(this.targets.nodes)) {
+        const b = Math.atan2(tg.y - cy, tg.x - cx);
+        let since = (ang - b) % (Math.PI * 2);
+        if (since < 0) since += Math.PI * 2;
+        const age = since / (Math.PI * 2); // 0 just swept … 1 a full turn ago
+        const a = Math.exp(-age * 3.2) * chart;
+        if (a < 0.02) continue;
+        const col = oklchToRgb(ROUTE_LIGHT[PROJECT_BY_ID[id].route]);
+        if (tg.diamond) glow(c, tg.x, tg.y, 26, col, 0.55 * a);
+        else {
+          // a halo around the card's edge, behind it
+          for (const fx of [-0.42, -0.14, 0.14, 0.42]) glow(c, tg.x + tg.w * fx, tg.y, tg.h * 0.9, col, 0.2 * a);
+        }
+        if (age < 0.04) glow(c, tg.x, tg.y, 40, phos, 0.35 * (1 - age / 0.04) * chart);
+      }
+    }
+    c.globalCompositeOperation = 'source-over';
   }
 
   /** labels (real buttons) follow their creatures in the same frame */

@@ -63,7 +63,7 @@ vec2 surfGrad(vec2 q, float t){
     float dz = q.y - s.x;
     float w = 2.2 + 3.*s.y;
     float cr = exp(-dz*dz/(2.*w*w));
-    g.y += -dz/(w*w) * cr * (.6 + 1.6*s.y) + sin(q.x*.05 + s.x)*.02*cr;
+    g.y += -dz/(w*w) * cr * (.28 + .7*s.y) + sin(q.x*.05 + s.x)*.02*cr;
   }
   return g;
 }
@@ -121,20 +121,20 @@ void main(){
     col += mix(uShaft.yyy, vec3(uShaft.z, uShaft.z*.95, 1.), .5) * sh * fall * lightHere * (uInk > .5 ? .55 : 1.2);
   }
 
-  // the floor: fine sediment in long ripples, catching what little light there is
-  if (uFloor > 0. && rd.y < 0.) {
-    float t = (uFloor - D) / -rd.y;
-    if (t > 0. && t < 900.) {
-      vec2 q = rd.xz * t;
-      float sed = n2(q*.06)*.55 + n2(q*.23)*.3 + n2(q*1.1)*.15;
-      float ripple = .5 + .5*sin(q.y*.9 + n2(q*.05)*6.);
-      vec3 base = water(uFloor);
-      vec3 fl = base * (1.6 + .9*sed + .35*ripple) + vec3(.022,.02,.032) * (.7 + .6*sed);
-      float fog = exp(-t * .0045);
-      col = mix(col, fl, fog);
-      // a faint glow along the far edge where the floor meets the dark
-      col += vec3(.02,.018,.03) * exp(-abs(rd.y)*40.) * smoothstep(900., 0., uFloor - D);
-    }
+  // the floor: the abyssal plain rises into view where the column ends (uFloor is its
+  // line on screen, 0 top … 1 bottom, >1 still below). Fine sediment in long ripples,
+  // receding to a soft horizon
+  if (uFloor < 1.2 && yTop > uFloor) {
+    float v = yTop - uFloor;
+    float t = .35 / (v + .02);
+    vec2 q = vec2(uv.x * t * 6., t * 6. + uTime * .0);
+    float sed = n2(q * .9) * .55 + n2(q * 3.1) * .3 + n2(q * 9.) * .15;
+    float ripple = .5 + .5 * sin(q.y * 2.2 + n2(q * .4) * 5.);
+    vec3 base = water(4000.);
+    vec3 fl = base * (2.2 + 1.4 * sed) + vec3(.05, .045, .07) * (.5 + .9 * sed) * (.7 + .4 * ripple);
+    float fog = smoothstep(0., .25, v);
+    col = mix(col, fl, fog);
+    col += vec3(.04, .035, .06) * exp(-v * 60.);
   }
 
   // marine snow: three layers, streaming upward as you sink
@@ -146,7 +146,7 @@ void main(){
     vec2 p = vec2(uv.x, uv.y - uSnow*(.35 + fl*.3)) * sc + vec2(fl*13.1, uTime*.015*uMotion*(1.+fl));
     vec2 id = floor(p); vec2 f = fract(p) - .5;
     float r = h21(id + fl);
-    if (r > .55) {
+    if (r > mix(.56, .4, smoothstep(120., 900., uDepth))) {
       vec2 off = vec2(h21(id*1.3+2.), h21(id*.7+5.)) - .5;
       vec2 d = f - off*.7;
       d.y /= 1. + min(abs(uSpeed)*.002, 5.);
@@ -191,7 +191,8 @@ export interface WaterFrame {
   speed: number; // px/s
   glow: number;
   moonFrac: number;
-  floor: number; // metres, 0 = none
+  /** where the floor line sits on screen: 0 top … 1 bottom (above 1: still below) */
+  floor: number;
   motion: number; // 0 reduced, 1 full
   ink: number;
   zenith: RGB;
