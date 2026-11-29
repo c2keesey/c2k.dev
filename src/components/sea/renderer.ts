@@ -930,8 +930,17 @@ export class SeaRenderer {
       const x = ch.x0 + u * (ch.x1 - ch.x0);
       ctx.fillStyle = rgba(pal.fg, 0.1 * a);
       ctx.fillRect(Math.round(x), ch.base - ch.height - 8, 1, ch.height + 8);
-      ctx.fillStyle = rgba(pal.faint, a);
-      ctx.fillText(sm.name, x + 4, ch.base - ch.height - 2);
+      if (ch.x1 - ch.x0 >= 640) {
+        ctx.fillStyle = rgba(pal.faint, a);
+        ctx.fillText(sm.name, x + 4, ch.base - ch.height - 2);
+      } else {
+        ctx.save();
+        ctx.translate(x, ch.base - ch.height - 8);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = rgba(pal.ember, 0.8 * a);
+        ctx.fillRect(-2, -2, 4, 4);
+        ctx.restore();
+      }
     }
     // the week's pushes: the live swells, landing on the end of the year
     if (tr?.project.repo) {

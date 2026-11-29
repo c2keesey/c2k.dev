@@ -976,7 +976,7 @@ function RideIn({
           <div className="chrome mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
             <StatusBadge status={status}>{STATUS_META[status].label}</StatusBadge>
             <span className={r.text}>{r.name}</span>
-            <span>{p.tagline}</span>
+            <span className="max-sm:hidden">{p.tagline}</span>
           </div>
         </div>
         <Button ref={closeRef} variant="outline" size="sm" className="ml-auto shrink-0" onClick={(e) => onClose(e.detail === 0)}>
