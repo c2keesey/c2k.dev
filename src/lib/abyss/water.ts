@@ -108,7 +108,7 @@ void main(){
     for (int i=0;i<32;i++){ if(i>=uSwN) break; vec4 s=uSw[i]; float dz=q.y-s.x; float w=1.4+2.*s.y;
       float cr = exp(-dz*dz/(2.*w*w)); ridge += cr*(.35+.9*s.y); above += uSwCol[int(s.z)] * cr * (.25+.6*s.y) * uLight; }
     col = mix(col, above, att);
-    col = mix(col, water(D + 60.) * .8, mirror * .5 * exp(-t * .01));
+    col = mix(col, water(D + 60.) * .85, mirror * .3 * exp(-t * .01));
   }
 
   // light shafts along the refracted sun

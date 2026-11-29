@@ -415,6 +415,14 @@ html.abyss {
   position: absolute;
   inset: -2.5rem -3rem;
   z-index: -1;
-  background: radial-gradient(closest-side, color-mix(in oklch, var(--background) 82%, transparent), color-mix(in oklch, var(--background) 40%, transparent) 60%, transparent);
+  background: radial-gradient(closest-side, color-mix(in oklch, var(--background) 94%, transparent), color-mix(in oklch, var(--background) 80%, transparent) 55%, transparent);
   pointer-events: none;
+}
+/* where text must read over moving light (labels, the gauge, the key), a plate of the
+   water's own colour sits behind it; the palette guarantees ink on that plate */
+.abyss-plate {
+  background: color-mix(in oklch, var(--background) 88%, transparent);
+  border-radius: var(--radius-xs);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }

@@ -246,11 +246,11 @@ export function paletteAt(s: Sky, depth: number): Palette {
   const fg0: LCH = darkInk ? [0.24, 0.02, 50] : [0.95, 0.012, 75];
   const fg = ensureContrast(fg0, bg, 12, darkInk);
   const muted = ensureContrast(mixLch(fg, bg, 0.28), bg, 7.5, darkInk);
-  const faint = ensureContrast(mixLch(fg, bg, 0.45), bg, 4.8, darkInk);
+  const faint = ensureContrast(mixLch(fg, bg, 0.45), bg, 5, darkInk);
   const lift = (d: number): LCH => [clamp(bg[0] + (darkInk ? -d : d)), bg[1] + 0.004, bg[2]];
   const base = darkInk ? LIGHT : DARK;
   const acc: Record<string, LCH> = {};
-  for (const k in base) acc[k] = ensureContrast(base[k], bg, 4.6, darkInk);
+  for (const k in base) acc[k] = ensureContrast(base[k], bg, 5, darkInk);
 
   const v: Record<string, string> = {
     'color-scheme': darkInk ? 'light' : 'dark',

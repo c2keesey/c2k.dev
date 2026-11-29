@@ -463,7 +463,7 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
 
       {/* depth gauge, right edge */}
       <aside aria-label="Depth" className={cn('abyss-halo fixed right-3 bottom-3 z-30 flex flex-col items-end gap-3 transition-opacity duration-300 sm:top-1/2 sm:right-5 sm:bottom-auto sm:-translate-y-1/2', view === 'chart' && 'opacity-0', !under && 'max-sm:opacity-0')}>
-        <div className="flex flex-col items-end">
+        <div className="abyss-plate flex flex-col items-end px-2 py-1">
           <span ref={depthRef} className="font-mono text-sm text-foreground tabular sm:text-base" aria-live="off">surface</span>
           <span ref={zoneRef} className="chrome">Ocean Beach</span>
           <span ref={tideRef} className="chrome hidden sm:block">tide --</span>
@@ -481,7 +481,7 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
 
       {/* how to read the water: routes are forms */}
       <nav aria-label="Forms" className={cn('fixed bottom-3 left-3 z-30 hidden transition-opacity duration-300 sm:left-5 md:block', under && view === 'ocean' ? 'opacity-100' : 'pointer-events-none opacity-0')}>
-        <ul className="abyss-halo flex flex-wrap items-center gap-1">
+        <ul className="abyss-plate flex flex-wrap items-center gap-1 p-0.5">
           {ROUTE_ORDER.map((r) => {
             const on = routeFocus === r;
             return (
@@ -573,14 +573,14 @@ function CreatureLabel({
             side === 'right' ? (big ? 'left-[calc(100%+6px)] items-start text-left' : 'left-[calc(100%+2px)] items-start text-left') : big ? 'right-[calc(100%+6px)] items-end text-right' : 'right-[calc(100%+2px)] items-end text-right',
           )}
         >
-          <span className={cn('flex gap-x-2 max-sm:flex-col max-sm:gap-0', side === 'left' ? 'items-end sm:items-center' : 'items-start sm:items-center')}>
+          <span className={cn('abyss-plate flex gap-x-2 px-1.5 py-0.5 max-sm:flex-col max-sm:gap-0', side === 'left' ? 'items-end sm:items-center' : 'items-start sm:items-center')}>
             <span className={cn('font-mono font-medium', big ? 'text-sm' : 'text-xs', r.text)}>
               <Scramble text={p.name} />
             </span>
             <span className={cn('chrome', STATUS_META[status].text)}>{STATUS_META[status].label}</span>
           </span>
-          <span className={cn('text-xs text-muted-foreground transition-opacity duration-200', selected ? 'opacity-0' : 'opacity-0 group-hover/c:opacity-100 group-focus-visible/c:opacity-100')}>{p.tagline}</span>
-          <span className={cn('chrome transition-opacity duration-200', selected ? 'opacity-0' : 'opacity-0 group-hover/c:opacity-100 group-focus-visible/c:opacity-100')}>
+          <span className={cn('abyss-plate px-1.5 text-xs text-muted-foreground transition-opacity duration-200', selected ? 'opacity-0' : 'opacity-0 group-hover/c:opacity-100 group-focus-visible/c:opacity-100')}>{p.tagline}</span>
+          <span className={cn('chrome abyss-plate px-1.5 transition-opacity duration-200', selected ? 'opacity-0' : 'opacity-0 group-hover/c:opacity-100 group-focus-visible/c:opacity-100')}>
             {EDGES_BY_NODE[p.id].length} links
             {p.repo && (
               <>
