@@ -48,9 +48,9 @@ export interface Field {
   period: number | null;
 }
 
-/** gaussian, σ ≈ 2.2 days: a week of work reads as one swell, not seven spikes */
+/** gaussian, σ ≈ 3 days: a week of work reads as one swell, not seven spikes */
 const SMOOTH = (() => {
-  const k = Array.from({ length: 13 }, (_, i) => Math.exp(-((i - 6) ** 2) / (2 * 2.2 ** 2)));
+  const k = Array.from({ length: 19 }, (_, i) => Math.exp(-((i - 9) ** 2) / (2 * 3 ** 2)));
   const s = k.reduce((a, b) => a + b, 0);
   return k.map((v) => v / s);
 })();

@@ -414,3 +414,8 @@ html {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
 }
+
+/* Instruments laid on the sea keep a halo of the ground colour, so they read over any water */
+.on-sea {
+  text-shadow: 0 0 3px var(--background), 0 0 8px var(--background), 0 0 14px color-mix(in oklch, var(--background) 70%, transparent);
+}

@@ -14,6 +14,7 @@ import { currentPalette, onSky, skyNow } from '@/lib/sky-clock';
 import { buildField, DAY, fmtDate, type Field, type Train } from '@/lib/swells';
 import { cn } from '@/lib/utils';
 import { SeaRenderer, type ChartRect, type Target } from './renderer';
+import { WaterGL } from './water-gl';
 import { SkyClock } from './SkyClock';
 
 /**
@@ -53,6 +54,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
 
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const bgRef = React.useRef<HTMLDivElement>(null);
+  const glRef = React.useRef<HTMLCanvasElement>(null);
   const rRef = React.useRef<SeaRenderer | null>(null);
   const labelRefs = React.useRef<Record<string, HTMLButtonElement | null>>({});
   const rhythmRefs = React.useRef<Record<string, HTMLSpanElement | null>>({});
@@ -100,6 +102,8 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
     r.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     rRef.current = r;
     r.bg = bgRef.current;
+    // the sea's surface in WebGL when the browser has it; the overlay draws lines otherwise
+    if (glRef.current && !new URLSearchParams(location.search).has('lines')) r.water = WaterGL.create(glRef.current);
     let dprScale = 1; // lowered when frames run long, raised again when there's room
     const resize = () => {
       const W = document.documentElement.clientWidth;
@@ -109,6 +113,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
       canvas.height = Math.round(H * dpr);
       canvas.style.width = `${W}px`;
       canvas.style.height = `${H}px`;
+      r.water?.resize(W, H, dpr);
       r.resize(W, H, dpr);
       window.dispatchEvent(new Event('sea-resize'));
     };
@@ -222,7 +227,11 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
       const x = sc.left.x - (mobile ? 9 : 15);
       const y = sc.left.y - (mobile ? 4 : 9);
       el.style.transform = `translate(${x}px, ${y}px) translate(-100%, -50%)`;
-      const op = show * (dimmed ? (a.ride > 0.05 ? 0 : 0.3) : 1) * (r.focusRoute && r.focusRoute !== tr.project.route ? 0.35 : 1);
+      // names fade where perspective packs the crests too close to read (focus still shows them)
+      const prev = r.field!.trains[r.field!.trains.indexOf(tr) - 1];
+      const gapPx = prev && r.screens[prev.project.id] ? r.screens[prev.project.id].base - sc.base : 99;
+      const room = document.activeElement === el || r.hover === tr.project.id ? 1 : Math.max(0, Math.min(1, (gapPx - 9) / 5));
+      const op = show * room * (dimmed ? (a.ride > 0.05 ? 0 : 0.3) : 1) * (r.focusRoute && r.focusRoute !== tr.project.route ? 0.35 : 1);
       el.style.opacity = String(op);
       el.style.pointerEvents = op > 0.2 && a.arrived ? 'auto' : 'none';
       // the rhythm a crest rolls in at, written at its present-day end
@@ -584,6 +593,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
   return (
     <>
       <div ref={bgRef} aria-hidden="true" className="pointer-events-none fixed inset-0 -z-20" />
+      <canvas ref={glRef} aria-hidden="true" className="pointer-events-none fixed inset-0 -z-[15] h-full w-full" />
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10" />
 
       {/* the field: fixed over the sea, live once the camera has arrived */}
@@ -611,7 +621,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
                 }}
                 type="button"
                 className={cn(
-                  'absolute top-0 left-0 flex items-baseline gap-1.5 rounded-xs px-1 font-mono whitespace-nowrap opacity-0 will-change-transform focus-visible:outline-2',
+                  'on-sea absolute top-0 left-0 flex items-baseline gap-1.5 rounded-xs px-1 font-mono whitespace-nowrap opacity-0 will-change-transform focus-visible:outline-2',
                   desktop ? 'text-xs' : 'min-h-6 items-center text-2xs',
                 )}
                 style={{ transition: 'opacity 150ms' }}
@@ -664,7 +674,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
                   ref={(el) => {
                     rhythmRefs.current[tr.project.id] = el;
                   }}
-                  className="chrome pointer-events-none absolute top-0 left-0 opacity-0 tabular"
+                  className="chrome on-sea pointer-events-none absolute top-0 left-0 opacity-0 tabular"
                 >
                   @ {tr.period}d
                 </span>
@@ -673,7 +683,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
           </div>
         )}
         {ocean && (
-          <div ref={axisRef} aria-hidden="true" className="chrome pointer-events-none absolute top-0 left-0 flex justify-between opacity-0">
+          <div ref={axisRef} aria-hidden="true" className="chrome on-sea pointer-events-none absolute top-0 left-0 flex justify-between opacity-0">
             <span>{fmtDate(field.start, true)}</span>
             <span>this week</span>
           </div>
@@ -761,7 +771,7 @@ function FieldChrome({
   const ocean = mode === 'ocean';
   const title = ocean ? 'Swells' : 'Project network';
   return (
-    <div className={cn('pointer-events-none absolute inset-0 transition-opacity duration-300', arrived ? 'opacity-100' : 'opacity-0')}>
+    <div className={cn('on-sea pointer-events-none absolute inset-0 transition-opacity duration-300', arrived ? 'opacity-100' : 'opacity-0')}>
       <header className={cn('absolute top-5 left-4 z-30 flex flex-col gap-1.5 sm:left-6', riding && 'opacity-0')}>
         <h2 className="font-display text-2xl text-foreground">
           <Scramble text={title} trigger="manual" replayKey={`${title}:${arrived}`} />

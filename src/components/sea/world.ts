@@ -31,7 +31,7 @@ export function homePose(W: number, H: number): Pose {
 export function fieldPose(W: number, H: number): Pose {
   const f = focal(W, H);
   const horizon = W < 700 ? 0.1 : 0.125;
-  return { z: 420, h: 60, pitch: Math.atan(((0.5 - horizon) * H) / f) };
+  return { z: 120, h: 26, pitch: Math.atan(((0.5 - horizon) * H) / f) };
 }
 
 export const focal = (W: number, H: number) => Math.max(H, W * 0.55);
@@ -89,10 +89,11 @@ export const smooth = (a: number, b: number, t: number) => {
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /**
- * Where each train sits in the water: depths chosen so that, from the field pose, the
- * trains are spread down the screen from just under the horizon to the bottom, a little
- * closer together far away. Widths taper with distance but less than true perspective
- * would, so a year still reads across the far trains.
+ * Where each train sits in the water. True perspective: the trains are evenly spaced in
+ * the world, all the same width and on the same height scale, so the near swells are big
+ * and the far ones compress toward the horizon. The spacing is chosen so that, from the
+ * field pose, the nearest crest sits low on the screen and the last measured one about a
+ * third of the way down; the unmeasured carry on further out, into the fog.
  */
 export interface Slot {
   z: number;
@@ -100,40 +101,39 @@ export interface Slot {
   hw: number;
   /** crest height for a full-scale day, metres */
   amp: number;
-  /** screen row at the field pose, for layout of labels */
+  /** screen row at the field pose */
   row: number;
-  /** spacing to the next nearer slot, metres */
+  /** spacing to the next train out, metres */
   gap: number;
   /** world x of the span's centre (spans sit right of centre, leaving room for names) */
   xShift: number;
+  /** crest half-width across the swell, metres */
+  w: number;
 }
 
 export function layoutSlots(n: number, W: number, H: number, measured = n): Slot[] {
   const c = cam(fieldPose(W, H), W, H);
   const mobile = W < 700;
-  const top = mobile ? 0.21 : 0.215;
-  const bottom = mobile ? 0.86 : 0.8;
-  // trains with a measured history get most of the water; the unmeasured lie further
-  // out, closer together, in the haze toward the horizon
-  const split = measured < n ? 0.68 : 1;
-  const rows: number[] = [];
+  const nearRow = H * (mobile ? 0.84 : 0.79);
+  const lastRow = H * (mobile ? 0.3 : 0.33);
+  const m = Math.max(2, Math.min(measured, n));
+  const z0 = depthAtRow(c, nearRow);
+  const zl = depthAtRow(c, lastRow);
+  const G = (zl - z0) / (m - 1);
+  const zc0 = camDepth(c, z0);
+  // the nearest crest spans the screen (less the name column); the rest share its width
+  const left = mobile ? 0.36 : 0.16;
+  const right = mobile ? 0.97 : 0.93;
+  const hw = (((right - left) * W) / 2) * zc0 / c.f;
+  const xShift = (((left + right) / 2 - 0.5) * W * zc0) / c.f;
+  // a full-scale day stands about a quarter of the screen tall on the nearest crest
+  const amp = (H * (mobile ? 0.13 : 0.16) * zc0) / (c.f * Math.cos(c.pitch));
+  const slots: Slot[] = [];
   for (let i = 0; i < n; i++) {
-    const t = i < measured ? (measured > 1 ? (i / (measured - 1)) * split : 0) : split + ((i - measured + 1) / (n - measured)) * (1 - split); // 0 near … 1 far
-    rows.push(H * (bottom - (bottom - top) * Math.pow(t, 0.86)));
+    const z = z0 + i * G;
+    const out = { x: 0, y: 0, zc: 0 };
+    project(c, 0, 0, z, out);
+    slots.push({ z, hw, amp, row: out.y, gap: G, xShift, w: G * 0.46 });
   }
-  const slots = rows.map((row, i) => {
-    const z = depthAtRow(c, row);
-    const zc = camDepth(c, z);
-    const t = i / (n - 1);
-    const left = mobile ? 0.37 + 0.02 * t : 0.17 + 0.05 * t;
-    const right = mobile ? 0.965 - 0.02 * t : 0.9 - 0.06 * t;
-    // centre the span on screen: world x = 0 is the screen centre
-    const spanPx = (right - left) * W;
-    const hw = ((spanPx / 2) * zc) / c.f;
-    const gapPx = i === 0 ? H * 0.04 : rows[i - 1] - row;
-    const ampPx = Math.max(12, (mobile ? 2.4 : 2.9) * Math.max(gapPx, H * 0.018)) * (1 - 0.25 * t);
-    return { z, hw, amp: (ampPx * zc) / (c.f * Math.cos(c.pitch)), row, gap: 0, xShift: ((left + right) / 2 - 0.5) * W * zc / c.f };
-  });
-  slots.forEach((s, i) => (s.gap = i === 0 ? 30 : s.z - slots[i - 1].z));
-  return slots as Slot[];
+  return slots;
 }

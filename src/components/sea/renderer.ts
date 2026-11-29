@@ -13,6 +13,7 @@ import { moonIllumination, moonPosition, seasonMarks } from '@/lib/sky';
 import { sunPosition, tideAt, tideLevel, type TideData } from '@/lib/ocean';
 import { DAY, type Field, type Train } from '@/lib/swells';
 import { PROJECTS } from '@/data/projects';
+import type { WaterGL } from './water-gl';
 import {
   cam,
   camDepth,
@@ -114,6 +115,7 @@ export class SeaRenderer {
   private palT0 = 0;
   private palDur = 1;
   setPalette(p: Palette) {
+    queueMicrotask(() => this.syncWater());
     this.palFrom = this.palette.rgb;
     this.palDur = p.dark !== this.palTarget.dark ? 1.6 : 1;
     this.palTarget = p;
@@ -129,6 +131,15 @@ export class SeaRenderer {
   }
 
   private glint: RGB = [255, 160, 80];
+  private cam: Cam | null = null;
+  private horizonRaw = 0;
+  private sunY: number | null = null;
+  /** the WebGL sea; when present the overlay draws instruments only */
+  water: WaterGL | null = null;
+  private trainK: { amp: number; lift: number }[] = [];
+  /** the sea grows as you head offshore: bigger, longer swells out in the field */
+  seaAmp = 1;
+  seaLen = 1;
   private lastNow = 0;
   private dt = 1 / 60;
   private measured = 22;
@@ -146,6 +157,15 @@ export class SeaRenderer {
       this.measured = m;
       this.slots = layoutSlots(22, this.W, this.H, m);
     } else this.measured = m;
+    if (f !== this.syncedField) this.syncWater();
+  }
+
+  private syncedField: Field | null = null;
+  /** hand the trains (and where they sit) to the water shader */
+  syncWater() {
+    if (!this.water || !this.field || !this.slots.length) return;
+    this.syncedField = this.field;
+    this.water.setTrains(this.field, this.slots, this.field.trains.map((t) => this.palette.rgb.routes[t.project.route]));
   }
 
   resize(W: number, H: number, dpr: number) {
@@ -153,6 +173,7 @@ export class SeaRenderer {
     this.H = H;
     this.dpr = dpr;
     this.slots = layoutSlots(22, W, H, this.measured);
+    this.syncWater();
     this.resampled.clear();
     // push swells: placed so that, from the beach, a push sits where the home page has
     // always drawn it (horizon to shore over seven days), then fixed in the world
@@ -239,6 +260,8 @@ export class SeaRenderer {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
     const pose = lerpPose(homePose(W, H), fieldPose(W, H), this.progress);
+    this.seaAmp = 1 + 5 * smooth(0, 1, this.progress);
+    this.seaLen = 1 + 2.2 * smooth(0, 1, this.progress);
     const c = cam(pose, W, H);
     const g = this.graph;
     const g1 = smooth(0.0, 0.5, g); // flatten into rows
@@ -246,14 +269,19 @@ export class SeaRenderer {
     const hy0 = horizonY(c);
     const hy = hy0 + (-60 - hy0) * g1;
     this.horizon = hy;
+    this.horizonRaw = hy0;
+    this.cam = c;
 
     /* ── sky and water: painted by CSS behind the canvas, repainted only when they move ── */
     ctx.clearRect(0, 0, W, H);
     const sun = sunPosition(this.wall);
     const fov = 110 * (W / Math.max(W, H * 1.2));
-    const sx = W * (0.5 + (sun.az - 270) / fov);
+    const sunDir = dirOf(sun.alt, sun.az);
+    const sunScr = projectDir(c, sunDir);
+    const sx = sunScr ? sunScr.x : W * (0.5 + (sun.az - 270) / fov);
     const pxPerDeg = c.f / 57.3;
-    const sunIn = sx > -W * 0.3 && sx < W * 1.3;
+    const sunIn = !!sunScr && sx > -W * 0.3 && sx < W * 1.3;
+    this.sunY = sunScr ? sunScr.y : null;
     const glow = sunIn ? P.glow : 0;
     this.paintBackground(hy, sx, glow);
     if (hy > 0) this.drawSky(t, hy, sx, sun.alt, pxPerDeg, glow, sunIn, fov);
@@ -266,7 +294,8 @@ export class SeaRenderer {
     // no sun on the water: a moon that's up and in the window lays its own path
     if (glitter < 0.05 && this.palette.dark) {
       const moon = moonPosition(this.wall);
-      const mx = W * (0.5 + (moon.az - 270) / fov);
+      const mScr = projectDir(c, dirOf(moon.alt, moon.az));
+      const mx = mScr ? mScr.x : -1e4;
       if (moon.alt > 0 && mx > -W * 0.2 && mx < W * 1.2) {
         glitter = 0.55 * moonIllumination(this.wall).fraction * clamp(1 - moon.alt / 50, 0.3, 1);
         lx = mx;
@@ -296,12 +325,16 @@ export class SeaRenderer {
     const shoreZ = 0;
     const swash = this.reduced ? 0 : Math.sin(t * ((2 * Math.PI) / 11)) * 0.35 + Math.sin(t * 0.9) * 0.08;
     const shoreWorld = shoreZ + (0.5 - this.shore) * 0.6 + swash;
-    for (const l of amb) {
-      if (l.z < shoreWorld) continue;
-      items.push({ z: l.z, draw: () => this.drawAmbient(c, l.z, l.a, t, lx, glitter, hy, g1, step) });
+    const gl = this.water;
+    if (!gl) {
+      for (const l of amb) {
+        if (l.z < shoreWorld) continue;
+        items.push({ z: l.z, draw: () => this.drawAmbient(c, l.z, l.a, t, lx, glitter, hy, g1, step) });
+      }
+      // the shoreline, seen from the beach
+      items.push({ z: shoreWorld, draw: () => this.drawShore(c, shoreWorld, t, step, g1) });
     }
-    // the shoreline, seen from the beach
-    items.push({ z: shoreWorld, draw: () => this.drawShore(c, shoreWorld, t, step, g1) });
+    const glPushes: { z: number; amp: number }[] = [];
 
     // the week's pushes, each a swell seven days from horizon to shore
     const TRAVEL = 7 * DAY;
@@ -313,10 +346,11 @@ export class SeaRenderer {
       const z = this.pushZ(prog);
       const col = p.private ? pal.fg : (ROUTE_OF_REPO[p.repo] && pal.routes[ROUTE_OF_REPO[p.repo]]) || pal.ember;
       const w = p.commits == null ? 0 : (Math.min(p.commits, 10) - 1) / 9;
+      glPushes.push({ z, amp: (0.05 + 0.12 * w) * (1 - g1) * (1 + 2 * smooth(0, 1, this.progress)) });
       items.push({
         z,
         draw: () => {
-          const ly = this.drawPush(c, z, w, col, t, step, prog, g1);
+          const ly = gl ? this.pushLabelY(c, z) : this.drawPush(c, z, w, col, t, step, prog, g1);
           if (ly != null) labels.push({ score: (p.commits ?? 0.5) * (0.3 + (ly - hy) / H), y: ly, col, text: `${p.private ? 'private' : p.repo}${p.commits != null && p.commits > 1 ? ` ×${p.commits}` : ''} ${ago(age)}` });
         },
       });
@@ -328,20 +362,52 @@ export class SeaRenderer {
     // from the beach the trains are already out there: a thin band of colour on the horizon
     const trainsOn = Math.max(0.4, fieldOn);
     if (field) {
+      this.trainK = [];
       field.trains.forEach((tr, i) => {
         const slot = this.slots[i];
         if (!slot) return;
         const id = tr.project.id;
-        const want = (this.hover === id && this.ride < 0.5 ? 1 : 0) + (this.selected === id ? 0 : 0);
+        const want = this.hover === id && this.ride < 0.5 ? 1 : 0;
         const l = (this.lift[id] ?? 0) + (want - (this.lift[id] ?? 0)) * (this.reduced ? 1 : 1 - Math.exp(-dt / 0.11));
         this.lift[id] = l;
+        const others = this.selected && this.selected !== id ? this.ride : 0;
+        this.trainK[i] = { amp: this.emergeOf(i) * (1 - g1) * (1 - 0.88 * others), lift: l };
         items.push({ z: slot.z, draw: () => (screens[id] = this.drawTrain(c, tr, i, slot, t, trainsOn, l, glitter, lx, g1, g2)) });
+      });
+    }
+
+    // the sea itself, lit by the real sky
+    if (gl) {
+      const moon = moonPosition(this.wall);
+      const moonUp = moon.alt > 0 && this.palette.dark;
+      const hoverIdx = this.hover && field ? field.trains.findIndex((x) => x.project.id === this.hover) : -1;
+      const firstHidden = this.slots[this.measured];
+      gl.render({
+        cam: c,
+        horizon: hy,
+        time: t,
+        amb: 1 - g1,
+        seaAmp: this.seaAmp,
+        seaLen: this.seaLen,
+        flat: g1,
+        dim: this.selected ? this.ride * 0.7 : 0,
+        palette: this.palette,
+        sunDir: sunDir,
+        sunInt: sun.alt > -1 ? clamp((sun.alt + 1) / 4, 0, 1) * (this.palette.dark ? 0.8 : 0.6) : 0,
+        moonDir: dirOf(moon.alt, moon.az),
+        moonInt: moonUp ? moonIllumination(this.wall).fraction * 0.9 : 0,
+        shoreZ: shoreWorld,
+        fogBankZ: firstHidden && fieldOn > 0 ? firstHidden.z - firstHidden.gap * 0.5 : 1e9,
+        hover: hoverIdx,
+        factor: (i) => this.trainK[i]?.amp ?? 0,
+        lift: (i) => this.trainK[i]?.lift ?? 0,
+        pushes: glPushes,
       });
     }
 
     // the fog bank on the horizon. Out in the field it reaches just past the trains with no
     // public history: those projects are out there, but there's nothing to see of them.
-    if (g1 < 0.99) {
+    if (g1 < 0.99 && !gl) {
       const firstHidden = this.slots[this.measured];
       const fogZ = firstHidden && fieldOn > 0 ? firstHidden.z - (firstHidden.z - (this.slots[this.measured - 1]?.z ?? firstHidden.z)) * 0.5 : Infinity;
       items.push({ z: Number.isFinite(fogZ) ? fogZ : 1e9, draw: () => this.drawFog(c, fogZ, t, hy, fieldOn, g1) });
@@ -399,9 +465,10 @@ export class SeaRenderer {
     }
     // the moon, where it really is, lit as it really is
     const moon = moonPosition(this.wall);
-    const mx = W * (0.5 + (moon.az - 270) / fov);
+    const mScr = projectDir(this.cam!, dirOf(moon.alt, moon.az));
+    const mx = mScr ? mScr.x : -999;
     if (moon.alt > -1 && mx > -20 && mx < W + 20) {
-      const my = hy - moon.alt * pxPerDeg;
+      const my = mScr!.y + (hy - this.horizonRaw);
       if (my > -20) {
         const ill = moonIllumination(this.wall);
         const r = 6.5;
@@ -428,7 +495,7 @@ export class SeaRenderer {
       }
     }
     if (sunIn && alt > -1 && alt < 40) {
-      const sy = hy - alt * pxPerDeg;
+      const sy = (this.sunY ?? hy - alt * pxPerDeg) + (hy - this.horizonRaw);
       const rad = 5;
       const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, rad * 9);
       halo.addColorStop(0, rgba(pal.ember, 0.16));
@@ -443,6 +510,19 @@ export class SeaRenderer {
     ctx.restore();
     ctx.fillStyle = rgba(pal.fg, 0.1 + 0.25 * glow);
     ctx.fillRect(0, hy, W, 1);
+  }
+
+  /** how far a train has risen out of flat water as the camera arrives */
+  private emergeOf(i: number) {
+    const far = i / 21;
+    const fieldOn = smooth(0.25, 0.85, this.progress);
+    return this.reduced ? (fieldOn > 0.5 ? 1 : 0) : smooth(0.05 + (1 - far) * 0.25, 0.45 + (1 - far) * 0.45, this.progress);
+  }
+
+  private pushLabelY(c: Cam, z: number) {
+    const out = { x: 0, y: 0, zc: 0 };
+    if (!project(c, 0, 0, z, out) || out.y > this.H + 20 || out.y < this.horizon) return null;
+    return out.y;
   }
 
   bg: HTMLElement | null = null;
@@ -604,14 +684,18 @@ export class SeaRenderer {
 
     // trains rise out of flat water as the camera arrives, far ones first
     const far = i / 21;
-    const emerge = this.reduced ? (fieldOn > 0.5 ? 1 : 0) : smooth(0.12 + (1 - far) * 0.3, 0.5 + (1 - far) * 0.45, this.progress);
+    const emerge = this.emergeOf(i);
     const zc = camDepth(c, slot.z);
     if (zc < 1) return { pts: new Float32Array(0), base: -999, left: { x: -999, y: -999 }, right: { x: -999, y: -999 }, alpha: 0 };
     const kPx = (c.f * Math.cos(c.pitch)) / zc;
-    const liftPx = lift * Math.min(34, slot.gap * kPx * 0.9 + 14);
+    const gl = !!this.water;
+    // on the real sea a hovered crest rises out of the water; on the line sea it lifts its line
+    const liftPx = gl ? 0 : lift * Math.min(34, slot.gap * kPx * 0.9 + 14);
     const base0 = c.H / 2 - (c.f * (-c.h * Math.cos(c.pitch) + (slot.z - c.z) * Math.sin(c.pitch))) / zc - liftPx;
-    const bob = this.reduced || !tr.period ? 0 : Math.sin((t * 2 * Math.PI) / tr.period) * 0.035 * slot.amp;
-    const ampK = emerge * (1 - g1) * (1 - 0.88 * others) * (1 + 0.15 * lift);
+    const bobU = this.reduced || !tr.period ? 0 : Math.sin((t * 2 * Math.PI) / tr.period) * (gl ? 0.04 : 0.035);
+    const bob = bobU * slot.amp;
+    const ampK = emerge * (1 - g1) * (1 - 0.88 * others) * (1 + (gl ? 0.45 : 0.15) * lift);
+    const proj = { x: 0, y: 0, zc: 0 };
 
     // flat chart rows (the ocean, flattened)
     // flat chart rows (the ocean, flattened). On the map they lie along their stations' rows
@@ -627,6 +711,8 @@ export class SeaRenderer {
     const nearK = 1 - far;
     let alpha = (has ? 0.5 + 0.45 * nearK : 0.28 + 0.2 * nearK) * fieldOn * focusDim * hoverDim;
     alpha = Math.min(1, alpha + lift * 0.4 + ride) * (1 - 0.9 * others);
+    // on the real sea the crest lines are quiet instruments laid on the water
+    if (gl) alpha *= 0.5 + 0.5 * Math.max(lift, ride);
 
     // crest polyline
     const pts = new Float32Array(2 * n);
@@ -637,8 +723,15 @@ export class SeaRenderer {
       let x = W / 2 + (c.f * xw) / zc;
       const e = has ? this.envAt(tr, u) : 0;
       maxH = Math.max(maxH, e);
-      const chop = this.waveAt(xw, slot.z, zc, t) * 0.5;
-      let y = base0 - kPx * ((e * slot.amp + bob * (0.3 + e)) * ampK + chop * (1 - g1));
+      let y: number;
+      if (gl) {
+        // exactly where the water shader puts this crest
+        const hgt = (e + bobU * (0.3 + e)) * slot.amp * ampK + ambientHeight(xw, slot.z, t, this.seaAmp, this.seaLen) * (1 - g1);
+        y = project(c, xw, hgt, slot.z, proj) ? proj.y : base0;
+      } else {
+        const chop = this.waveAt(xw, slot.z, zc, t) * 0.5;
+        y = base0 - kPx * ((e * slot.amp + bob * (0.3 + e)) * ampK + chop * (1 - g1));
+      }
       if (g1 > 0) {
         x += (fx0 + u * (fx1 - fx0) - x) * g1;
         y += (flatY - y) * g1;
@@ -661,8 +754,23 @@ export class SeaRenderer {
     const target = this.targets?.[id];
     const segs = target && g2 > 0 ? Math.max(1, target.segments.length) : 1;
 
+    // on the real sea the crest hides the instruments behind it: erase them under its face
+    if (gl && g1 < 0.99 && ride < 0.5) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.moveTo(pts[0], pts[1] + 1.5);
+      for (let s = 1; s < n; s++) ctx.lineTo(pts[2 * s], pts[2 * s + 1] + 1.5);
+      const bottom = Math.max(base0 + 2, pts[1]);
+      ctx.lineTo(pts[2 * n - 2], bottom);
+      ctx.lineTo(pts[0], bottom);
+      ctx.closePath();
+      ctx.fillStyle = `rgba(0,0,0,${(1 - g1).toFixed(3)})`;
+      ctx.fill();
+      ctx.restore();
+    }
     // water under the crest hides what's behind it
-    if (has && g1 < 0.99 && alpha > 0.01) {
+    if (!gl && has && g1 < 0.99 && alpha > 0.01) {
       ctx.beginPath();
       ctx.moveTo(pts[0], pts[1]);
       for (let s = 1; s < n; s++) ctx.lineTo(pts[2 * s], pts[2 * s + 1]);
@@ -689,7 +797,7 @@ export class SeaRenderer {
     }
 
     // echoes: the train rolling in behind its front crest, once per rhythm period
-    if (has && tr.period && !this.reduced && g1 < 0.5 && ride < 0.3) {
+    if (!gl && has && tr.period && !this.reduced && g1 < 0.5 && ride < 0.3) {
       const ph = (t / tr.period) % 1;
       const next = this.slots[i + 1];
       const dz = next ? (next.z - slot.z) * 0.36 : slot.gap * 0.5;
@@ -716,7 +824,7 @@ export class SeaRenderer {
     }
 
     // the crest itself
-    const lw = (has ? 1 + 0.9 * nearK : 1) + lift * 0.7 + ride * 0.8;
+    const lw = (gl ? (has ? 0.9 + 0.5 * nearK : 0.9) : has ? 1 + 0.9 * nearK : 1) + lift * 0.7 + ride * 0.8;
     const per = Math.ceil((n - 1) / segs);
     for (let sg = 0; sg < segs; sg++) {
       const a = sg * per;
@@ -757,7 +865,7 @@ export class SeaRenderer {
         s === 0 ? path.moveTo(x, y) : path.lineTo(x, y);
       }
       // a soft bloom under crests that carry water
-      if (has && maxH > 0.04 && g1 < 0.6) {
+      if (!gl && has && maxH > 0.04 && g1 < 0.6) {
         const st = ctx.strokeStyle;
         ctx.setLineDash([]);
         ctx.strokeStyle = rgba(col, segAlpha * 0.12 * (1 - g1));
@@ -846,7 +954,7 @@ export class SeaRenderer {
         for (let s = s0; s <= s1; s++) {
           const x = pts[2 * s], y = pts[2 * s + 1];
           const j = Math.sin(s * 12.9898 + w) * 0.5 + 0.5;
-          ctx.fillRect(x - 0.5, y - 1.5 - j * 2, 1.2 + j, 1);
+          if (!gl) ctx.fillRect(x - 0.5, y - 1.5 - j * 2, 1.2 + j, 1);
           if (!this.reduced && Math.random() < 0.035 * emerge * this.dt * 60 && this.spray.length < 500) {
             this.spray.push({ x, y: y - 2, vx: 0.15 + Math.random() * 0.35, vy: -(0.25 + Math.random() * 0.55), life: 0, max: 0.8 + Math.random() * 0.9, col: mixRgb(pal.fg, col, 0.3) });
           }
@@ -1030,6 +1138,46 @@ export class SeaRenderer {
 }
 
 /* ───────────── helpers ───────────── */
+
+/** the ambient sea, exactly as the water shader computes it (for laying instruments on it) */
+export function ambientHeight(x: number, z: number, t: number, ampK = 1, lenK = 1) {
+  const Wv = [
+    [0.08, 1.0, 71.0, 0.3],
+    [-0.21, 1.0, 43.0, 0.14],
+    [0.37, 1.0, 23.7, 0.075],
+    [-0.55, 1.0, 13.3, 0.042],
+    [0.72, 0.8, 8.1, 0.026],
+    [-0.9, 0.55, 4.9, 0.016],
+    [0.31, 1.0, 3.1, 0.009],
+    [-0.42, 0.7, 1.9, 0.006],
+  ];
+  const group = 0.55 + 0.45 * Math.sin((x * 0.021 + z * 0.013) * lenK + t * 0.07) * Math.sin(-x * 0.017 + z * 0.011 + 1.3);
+  let h = 0;
+  for (let i = 0; i < 8; i++) {
+    const [dx0, dz0, lam, a] = Wv[i];
+    const len = Math.hypot(dx0, dz0);
+    const k = (2 * Math.PI) / (lam * lenK);
+    const om = Math.sqrt(9.81 * k) * 0.8;
+    h += a * ampK * (i < 2 ? 1 : group) * Math.sin(((dx0 / len) * x + (dz0 / len) * z) * k + om * t + i * 2.39);
+  }
+  return h;
+}
+
+/** a direction from altitude and azimuth (degrees), in the sea's world: +z west, +x north */
+export function dirOf(alt: number, az: number): [number, number, number] {
+  const a = ((az - 270) * Math.PI) / 180;
+  const e = (alt * Math.PI) / 180;
+  return [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)];
+}
+
+/** where a direction (the sun, the moon) lands on screen, or null when it's behind you */
+export function projectDir(c: Cam, d: [number, number, number]) {
+  const s = Math.sin(c.pitch), co = Math.cos(c.pitch);
+  const zc = d[2] * co - d[1] * s;
+  if (zc < 0.05) return null;
+  const yc = d[1] * co + d[2] * s;
+  return { x: c.W / 2 + (c.f * d[0]) / zc, y: c.H / 2 - (c.f * yc) / zc };
+}
 
 export function rgba([r, g, b]: RGB, a: number) {
   return `rgba(${r},${g},${b},${clamp(a, 0, 1).toFixed(3)})`;
