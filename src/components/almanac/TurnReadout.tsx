@@ -23,7 +23,9 @@ export default function TurnReadout() {
   const markRef = React.useRef<SVGCircleElement>(null);
   const handRef = React.useRef<SVGLineElement>(null);
   const [trace, setTrace] = React.useState<{ d: string; base: number; marks: { x: number; y: number; type: string; ft: number; t: number }[] } | null>(null);
-  const W = 360, H = 64;
+  const [W, setW] = React.useState(360);
+  const H = 64;
+  React.useEffect(() => setW(Math.min(360, window.innerWidth - 48)), []);
   const [still, setStill] = React.useState(false);
   React.useEffect(() => setStill(window.matchMedia('(prefers-reduced-motion: reduce)').matches), []);
 
@@ -47,7 +49,7 @@ export default function TurnReadout() {
       .map((e) => ({ x: ((e.t - base) / 86_400_000) * W, y: y(e.ft), type: e.type, ft: e.ft, t: e.t }));
     setTrace({ d: pts.join(' '), base, marks });
     (root.current as HTMLDivElement & { _y?: (v: number) => number })._y = y;
-  }, [tide]);
+  }, [tide, W]);
 
   React.useEffect(() => {
     let raf = 0;
@@ -91,7 +93,7 @@ export default function TurnReadout() {
       off();
       cancelAnimationFrame(raf);
     };
-  }, [tide]);
+  }, [tide, W]);
 
   return (
     <div ref={root} className="pointer-events-none absolute top-[16dvh] left-5 z-10 flex flex-col gap-3 sm:left-10 lg:top-[20dvh] lg:left-[8vw]" style={{ opacity: 0, visibility: 'hidden' }} aria-hidden="true">

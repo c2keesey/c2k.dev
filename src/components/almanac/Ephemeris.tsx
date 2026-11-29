@@ -60,7 +60,7 @@ export function Ephemeris({ list, tide, live }: { list: Body[]; tide: TideData |
   const pushes = live.activity ? live.activity.totalPushes : null;
 
   return (
-    <aside aria-label="Readings for now" className="absolute top-16 right-6 z-30 w-[15.5rem] xl:right-8">
+    <aside aria-label="Readings for now" className="absolute top-16 right-6 z-30 w-[13rem] xl:right-8 xl:w-[15.5rem]">
       <dl className="flex flex-col gap-3 font-mono text-xs">
         <Row k={fmtDay(t)} v={fmtHM(t)} />
         <Row k="tide" v={tn ? `${tn.ft.toFixed(1)} ft ${tn.rising ? 'rising' : 'falling'}` : '--'} sub={next ? `${next.type === 'H' ? 'high' : 'low'} ${next.ft.toFixed(1)} ft at ${fmtHM(next.t)}` : undefined} />
@@ -96,13 +96,13 @@ function Row({ k, v, sub }: { k: string; v: string; sub?: string }) {
 /** How to read the almanac. */
 export function OceanKey() {
   return (
-    <div className="chrome absolute bottom-5 left-6 z-30 flex max-w-[26rem] flex-col gap-1.5 xl:left-8">
+    <div className="chrome absolute bottom-5 left-6 z-30 flex max-w-[17rem] flex-col gap-1.5 xl:left-8 xl:max-w-[26rem]">
       <span className="flex items-center gap-3">
         <span className="flex items-center gap-1.5"><span className="inline-block size-2 rounded-full bg-muted-foreground" aria-hidden />project</span>
         <span className="flex items-center gap-1.5"><span className="inline-block size-1.5 rotate-45 rounded-[1px] bg-muted-foreground" aria-hidden />small build</span>
         <span className="flex items-center gap-1.5"><span className="inline-block size-2 rounded-full ring-1 ring-muted-foreground ring-inset" aria-hidden />standby</span>
       </span>
-      <span className="flex items-center gap-3">
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap">
         <span className="flex items-center gap-1.5"><span className="inline-block h-px w-4 bg-muted-foreground" aria-hidden />rhythm from commits</span>
         <span className="flex items-center gap-1.5"><span className="inline-block w-4 border-t border-dashed border-muted-foreground" aria-hidden />no public history</span>
       </span>

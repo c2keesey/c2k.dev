@@ -125,21 +125,22 @@ void main() {
     col = mix(uWater, uHorizon, fres * 0.6);
 
     float h = waveH(p, t);
-    // pointer ripples
+    float rip = 0.0;
+    // pointer ripples, and the stones the bodies drop as the almanac resolves
     for (int i = 0; i < 8; i++) {
       vec4 r = uRipple[i];
       if (r.w <= 0.0) continue;
       float rr = r.z * 0.9;
       float dd = length(p - r.xy);
       float fall = exp(-pow(dd - rr, 2.0) / 0.02) * max(0.0, 1.0 - r.z / 2.6);
-      h += fall * 0.04 * r.w * sin(dd * 40.0 - r.z * 6.0);
+      rip += fall * 0.04 * r.w * sin(dd * 40.0 - r.z * 6.0);
     }
 
     // the contour field: straight swell lines bending into rings about the centre
     float sLines = uCenter.y - p.y;                 // distance west of the centre
     float rad = length(p - uCenter);
     float sRings = rad - t * 0.012;
-    float s = mix(sLines, sRings, uRing) + h * mix(2.2, 0.35, uRing);
+    float s = mix(sLines, sRings, uRing) + h * mix(2.2, 0.35, uRing) + rip * 2.2;
     float near = 1.0 - smoothstep(2.0, 30.0, dist);
     float base = mix(0.045, 0.165, near);
     // spring and neap: line strength follows the year's weekly commits, newest at the centre

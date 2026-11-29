@@ -82,7 +82,8 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
       const R = Math.min(size.w * 0.4, size.h * 0.3);
       return { cx: size.w / 2, cy: Math.max(R * 1.2 + 64, size.h * 0.4), R };
     }
-    const R = Math.min(size.h * 0.37, size.w * 0.27);
+    // narrower desktops keep room either side for the readings and the key
+    const R = Math.min(size.h * 0.37, size.w * (size.w < 1280 ? 0.22 : 0.27));
     return { cx: size.w / 2, cy: size.h * 0.545, R };
   }, [size, desktop]);
 
@@ -176,6 +177,7 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
     let lastRevealed = false;
     let interactive: boolean | null = null;
     const labelVis = new Map<string, number>();
+    const dropped = new Set<string>();
 
     const frame = (now: number) => {
       const L = live$.current;
@@ -290,7 +292,13 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
           el.style.setProperty('--lx', ((ox / len) * 9 + (ox >= 0 ? 6 : -6)).toFixed(1));
           el.style.setProperty('--ly', ((oy / len) * 9).toFixed(1));
           el.style.setProperty('--ax', ox >= 0 ? '0%' : '-100%');
-          el.style.opacity = String(smoothstep(0.35 + s * 0.4, 0.65 + s * 0.35, reveal));
+          const op = smoothstep(0.35 + s * 0.4, 0.65 + s * 0.35, reveal);
+          el.style.opacity = String(op);
+          // each body lands on the water like a stone as the almanac resolves
+          if (op > 0.5 && !dropped.has(b.id)) {
+            dropped.add(b.id);
+            if (!L.reduced) scene.ripples.push({ x, y: y + stage.getBoundingClientRect().top, t0: performance.now() });
+          } else if (op < 0.05) dropped.delete(b.id);
         }
       }
       posRef.current = pos;
