@@ -21,7 +21,11 @@ function subscribe(url: string, intervalMs: number, cb: () => void) {
       try {
         const res = await fetch(url, { cache: 'no-store' });
         if (!res.ok) throw new Error(String(res.status));
-        entry.data = await res.json();
+        const body = await res.json();
+        // endpoints say {status:'unavailable'} when their source can't answer: keep the
+        // last good reading (or none) and report the failure, never treat it as data
+        if (body && typeof body === 'object' && (body as { status?: string }).status === 'unavailable') throw new Error('unavailable');
+        entry.data = body;
         entry.syncedAt = Date.now();
         entry.failed = false;
       } catch {

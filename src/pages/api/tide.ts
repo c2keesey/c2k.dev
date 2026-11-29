@@ -34,7 +34,7 @@ export async function GET() {
   } catch {
     // stale beats nothing; nothing beats invented
     if (cache) return respond(cache.body);
-    return new Response(JSON.stringify({ status: 'unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ status: 'unavailable' }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
   }
 }
 

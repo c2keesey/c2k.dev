@@ -672,7 +672,7 @@ function YearOfCommits({ weeks, total, active, colour }: { weeks: number[] | nul
       <div className="flex min-w-0 flex-col">
         <span className="chrome">{at != null && weeks ? `week of ${weekLabel(at)}` : 'commits / 52 weeks'}</span>
         <span className="font-mono text-sm text-foreground tabular">{at != null && weeks ? `${weeks[at]} commits` : total ?? '--'}</span>
-        <span className="chrome">{active != null ? `${active} weeks with commits` : 'private or still counting'}</span>
+        <span className="chrome">{active != null ? `${active} weeks with commits` : 'weekly counts unavailable'}</span>
       </div>
       {weeks && (
         <svg
