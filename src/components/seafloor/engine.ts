@@ -729,7 +729,9 @@ export class SeafloorEngine {
     } else u.uFocus.value.w = 0;
 
     // cables and glows
-    const cableA = this.cablesVisible * smoothstep(0.62, 0.86, d);
+    // phones: the network is a list of lines, so the cables let go as the summits gather onto it
+    const phoneFade = this.opts.mobile ? 1 - smoothstep(0.18, 0.48, m) : 1;
+    const cableA = this.cablesVisible * smoothstep(0.62, 0.86, d) * phoneFade;
     this.cableMat.uniforms.uAlpha.value = cableA;
     this.cableMat.uniforms.uWidth.value = lerp(1.6, 1.25, em) * (this.opts.mobile ? 1.2 : 1);
     this.cableGlow.uniforms.uAlpha.value = cableA * lerp(0.22, 0.1, day) * (1 - em * 0.6);
