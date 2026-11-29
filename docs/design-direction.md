@@ -31,6 +31,17 @@ Status: idea, proposed for the home page's ocean background.
 ### About page (2026-11-26)
 > "remove about page completely"
 
+### Two modes for projects, round-2 feedback (2026-11-28)
+> "i like the fullscreen feel and header removal in 305. i think the scroll down is cleanest flow But it doesn't really mesh well with the project network. So I actually want to have 2 modes, I think, of like seeing things as a project network graph, and then instead we can have a different way of viewing my projects which integrates better with the ocean and waves and that whole theming. i dont like 303 or 304. Maybe one of them could be like going under the sea, and then one of them is like the elaboration of the waves."
+
+(305 = full-screen one-page variant; 301 = scroll from shore out to sea; 303 = pan the horizon sideways; 304 = quiet text links.)
+
+### Day-cycle theme (2026-11-28)
+> "maybe like the theme to not just be light and dark, but to have it like be a continuous cycling of colors and theme that track the day and the sun and whatever is in there. Like some of the features in the actual platform track the time of day."
+
+### Swells: 7 days, sized by commits (2026-11-28)
+> "make the waves 7d till crash and make each wave a commit or if thats too much like 1-10 commits and that varies by thickness"
+
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
 
