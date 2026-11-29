@@ -1,0 +1,70 @@
+---
+/**
+ * The almanac's shell: full screen, no header, no navbar. The page's colours follow the
+ * real hour (src/lib/daylight.ts), so there is no theme toggle; the hour dial in the
+ * corner previews other hours instead.
+ *
+ * The inline script paints a first approximation of the hour before anything loads (the
+ * sun's altitude decides light or dark), and the world island takes over from there.
+ */
+import '@/styles/app.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+const { title, description = 'Christopher Keesey: the systems I build, live.' } = Astro.props;
+const pageTitle = title ? `${title} · c2k` : 'c2k';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#0d0b13" />
+    <title>{pageTitle}</title>
+    <script is:inline>
+      // first paint: is the sun over Ocean Beach up? (same maths as src/lib/ocean.ts)
+      (function () {
+        var R = Math.PI / 180, t = Date.now();
+        var d = t / 864e5 + 2440587.5 - 2451545, g = (357.529 + 0.98560028 * d) * R, q = 280.459 + 0.98564736 * d;
+        var L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * R, e = (23.439 - 3.6e-7 * d) * R;
+        var ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
+        var H = ((18.697374558 + 24.06570982441908 * d) % 24) * 15 * R - 122.5107 * R - ra, phi = 37.7594 * R;
+        var alt = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H)) / R;
+        var s = document.documentElement.style;
+        if (alt > 3) {
+          document.documentElement.dataset.theme = 'warm';
+          s.setProperty('--background', 'oklch(0.94 0.025 70)');
+          s.setProperty('--foreground', 'oklch(0.24 0.02 50)');
+          s.colorScheme = 'light';
+        } else if (alt > -8) {
+          s.setProperty('--background', 'oklch(0.21 0.06 305)');
+        }
+      })();
+    </script>
+  </head>
+  <body class="min-h-dvh">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-sm focus:bg-popover focus:px-3 focus:py-2 focus:text-sm">Skip to content</a>
+    <slot name="world" />
+    <main id="main">
+      <slot />
+    </main>
+    <slot name="corner" />
+  </body>
+</html>
+
+<style is:global>
+  html {
+    background: var(--background);
+    transition: none;
+  }
+  body {
+    background: transparent;
+  }
+</style>

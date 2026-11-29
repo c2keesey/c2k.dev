@@ -1,0 +1,113 @@
+/*
+ * The station: one element per project that is a body in orbit (ocean mode) and a
+ * station on the network (graph mode). --k (0 → 1) is how far it has turned into a
+ * station; the rAF loop writes it, and its position, every frame.
+ */
+.st {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+  --k: 0;
+  --lx: 12;
+  --ly: 0;
+  --ax: 0%;
+}
+
+/* the card grows out of the body: clipped to a small rounded square at k = 0 */
+.st-card {
+  clip-path: inset(
+    calc((1 - var(--k)) * (50% - 6px)) calc((1 - var(--k)) * (50% - 6px))
+      round calc(8px + (1 - var(--k)) * 12px)
+  );
+  background-color: color-mix(in oklch, var(--card) calc(var(--k) * 100%), transparent) !important;
+  border-color: color-mix(in oklch, var(--border) calc(var(--k) * 100%), transparent);
+}
+.st-card[data-expanded] {
+  background-color: color-mix(in oklch, var(--popover) 95%, transparent) !important;
+}
+.st-card > .st-card-inner {
+  opacity: clamp(0, calc((var(--k) - 0.55) * 3), 1);
+}
+
+.st-sat {
+  opacity: clamp(0, calc((var(--k) - 0.35) * 2), 1);
+  transform: translateX(-50%) scale(calc(0.55 + 0.45 * var(--k)));
+  transform-origin: 50% 9px;
+}
+
+.st-body {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+  opacity: clamp(0, calc(1 - var(--k) * 1.6), 1);
+  pointer-events: none;
+  color: var(--node-color);
+}
+.st-body-disc {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--node-color);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--node-color) 18%, transparent);
+}
+.st-body-disc[data-hollow] {
+  background: color-mix(in oklch, var(--background) 70%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--node-color);
+}
+.st-body-diamond {
+  display: block;
+  width: 7px;
+  height: 7px;
+  rotate: 45deg;
+  border-radius: 1.5px;
+  background: var(--node-color);
+}
+.st-body-diamond[data-hollow] {
+  background: color-mix(in oklch, var(--background) 70%, transparent);
+  box-shadow: inset 0 0 0 1.25px var(--node-color);
+}
+
+.st-hit {
+  position: absolute;
+  left: -13px;
+  top: -13px;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+}
+.st-label {
+  position: absolute;
+  left: 13px;
+  top: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(calc(var(--lx) * 1px), calc(var(--ly) * 1px)) translate(var(--ax), -50%);
+  opacity: clamp(0, calc(1 - var(--k) * 2.5), 1);
+}
+
+/* the dials' readings and the stage chrome resolve rather than fade */
+.almanac-stage[data-interactive='false'] {
+  pointer-events: none;
+}
+.almanac-stage[data-interactive='false'] * {
+  pointer-events: none !important;
+}
+
+/* the mode switch */
+.mode-switch {
+  touch-action: none;
+}
+.mode-switch-knob {
+  transition: left 300ms var(--ease-snap), width 300ms var(--ease-snap);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-body-disc {
+    animation: none !important;
+  }
+}

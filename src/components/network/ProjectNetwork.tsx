@@ -23,7 +23,7 @@ import { CARD_H, EXPANDED_W, cardWidth, place, placeLabels, routeEdges, type Siz
 
 /* ───────────── the island ───────────── */
 
-type Popup = { kind: 'node'; id: string; x: number; y: number } | { kind: 'edge'; index: number; x: number; y: number };
+export type Popup = { kind: 'node'; id: string; x: number; y: number } | { kind: 'edge'; index: number; x: number; y: number };
 
 export default function ProjectNetwork() {
   const live = useNetworkLive();
@@ -386,7 +386,7 @@ function Station({ project: p, index, size, live, expanded, selected, lit, level
 
 /* ───────────── showcase dock ───────────── */
 
-function ShowcaseDock({ project, side, live, onClose, onSelect }: { project: Project; side: 'left' | 'right'; live: NetworkLive; onClose: () => void; onSelect: (id: string) => void }) {
+export function ShowcaseDock({ project, side, live, onClose, onSelect }: { project: Project; side: 'left' | 'right'; live: NetworkLive; onClose: () => void; onSelect: (id: string) => void }) {
   const [host, setHost] = React.useState<HTMLDivElement | null>(null);
   const closeRef = React.useRef<HTMLButtonElement>(null);
   useShowcaseMount(project.showcase, host);
@@ -428,7 +428,7 @@ function ShowcaseDock({ project, side, live, onClose, onSelect }: { project: Pro
 
 /* ───────────── chrome: header, legend, telemetry ───────────── */
 
-function Header({ live }: { live: NetworkLive }) {
+export function Header({ live }: { live: NetworkLive }) {
   const { online, total } = live.nominal;
   return (
     <div className="pointer-events-none absolute top-5 left-6 z-30 flex flex-col gap-1.5">
@@ -446,7 +446,7 @@ function Header({ live }: { live: NetworkLive }) {
   );
 }
 
-function Legend({ routeFocus, onRouteFocus }: { routeFocus: Route | null; onRouteFocus: (r: Route | null) => void }) {
+export function Legend({ routeFocus, onRouteFocus }: { routeFocus: Route | null; onRouteFocus: (r: Route | null) => void }) {
   const projects = PROJECTS.filter((p) => p.kind === 'project').length;
   return (
     <nav aria-label="Routes" className="absolute bottom-4 left-6 z-30 flex flex-col gap-2">
@@ -487,7 +487,7 @@ function Legend({ routeFocus, onRouteFocus }: { routeFocus: Route | null; onRout
   );
 }
 
-function Telemetry({ live }: { live: NetworkLive }) {
+export function Telemetry({ live }: { live: NetworkLive }) {
   const s = live.system?.status === 'online' ? live.system : null;
   const unreachable = live.systemFailed || live.system?.status === 'offline';
   const days = live.activity?.pushesByDay ?? null;
@@ -517,7 +517,7 @@ function Telemetry({ live }: { live: NetworkLive }) {
 
 /* ───────────── network optimizer (the hidden idle game) ───────────── */
 
-function useOptimizer() {
+export function useOptimizer() {
   const ref = React.useRef<NetworkOptimizer | null>(null);
   const [, force] = React.useReducer((n: number) => n + 1, 0);
   const [popup, setPopup] = React.useState<(Popup & { rel: { x: number; y: number } }) | null>(null);
@@ -579,9 +579,9 @@ function useOptimizer() {
   };
 }
 
-type Game = ReturnType<typeof useOptimizer>;
+export type Game = ReturnType<typeof useOptimizer>;
 
-function GameHud({ tp, rate }: { tp: number; rate: number }) {
+export function GameHud({ tp, rate }: { tp: number; rate: number }) {
   return (
     <div className="panel absolute right-6 bottom-4 z-30 flex items-center gap-4 px-3.5 py-2" aria-live="off">
       <span className="chrome">network optimizer</span>
@@ -592,7 +592,7 @@ function GameHud({ tp, rate }: { tp: number; rate: number }) {
   );
 }
 
-function UpgradePopup({ game }: { game: Game }) {
+export function UpgradePopup({ game }: { game: Game }) {
   const { popup, opt } = game;
   const ref = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
