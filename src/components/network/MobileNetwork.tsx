@@ -98,7 +98,7 @@ function StationRow({ project: p, live, active, onOpen }: { project: Project; li
         active && 'bg-surface',
       )}
     >
-      <span className="relative z-10 mt-1 grid size-5 shrink-0 place-items-center">
+      <span className="relative z-10 mt-1 grid size-5 shrink-0 place-items-center" data-pip={p.id}>
         {satellite ? (
           <span className="grid size-3 rotate-45 place-items-center rounded-[2px] border-2 border-(--line) bg-background" />
         ) : (

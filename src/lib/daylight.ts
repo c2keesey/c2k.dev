@@ -237,6 +237,7 @@ export function palette(t: number): Palette {
 let lastKey = '';
 /** Write a palette onto <html>. Cheap to call every frame: skips if nothing visible changed. */
 export function applyPalette(p: Palette) {
+  if ((window as unknown as { __noPal?: boolean }).__noPal) return;
   const key = `${p.vars['--background']}|${p.vars['--foreground']}|${p.vars['--primary']}`;
   if (key === lastKey) return;
   lastKey = key;

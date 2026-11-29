@@ -8,7 +8,7 @@ type Mode = 'ocean' | 'graph';
  * wind and unwind the almanac by hand. The knob tracks the real progress of the switch,
  * so it sweeps across while the orbits unwind.
  */
-export function ModeSwitch({ mode, uRef, onMode, onDrag, onRelease }: { mode: Mode; uRef: React.RefObject<number>; onMode: (m: Mode) => void; onDrag: (v: number) => void; onRelease: () => void }) {
+export function ModeSwitch({ mode, uRef, onMode, onDrag, onRelease, compact = false }: { mode: Mode; uRef: React.RefObject<number>; onMode: (m: Mode) => void; onDrag: (v: number) => void; onRelease: () => void; compact?: boolean }) {
   const track = React.useRef<HTMLDivElement>(null);
   const knob = React.useRef<HTMLSpanElement>(null);
   const drag = React.useRef<{ x0: number; moved: boolean } | null>(null);
@@ -30,7 +30,7 @@ export function ModeSwitch({ mode, uRef, onMode, onDrag, onRelease }: { mode: Mo
   };
 
   return (
-    <div className="absolute top-4 left-1/2 z-40 flex -translate-x-1/2 flex-col items-center gap-1">
+    <div className={cn('z-40 flex flex-col items-center gap-1', compact ? 'relative self-start' : 'absolute top-4 left-1/2 -translate-x-1/2')}>
       <div
         ref={track}
         role="group"
@@ -86,7 +86,7 @@ export function ModeSwitch({ mode, uRef, onMode, onDrag, onRelease }: { mode: Mo
           </button>
         ))}
       </div>
-      <span className="chrome text-faint-foreground">drag to wind</span>
+      {!compact && <span className="chrome text-faint-foreground">drag to wind</span>}
     </div>
   );
 }

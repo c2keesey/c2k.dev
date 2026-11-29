@@ -54,7 +54,7 @@ export function OceanEntry({ body, at, center, size, live, onClose, onSelect, on
       </header>
       <div className="min-h-0 overflow-y-auto overscroll-contain px-3.5 pt-3 pb-3.5">
         <p className="text-xs text-muted-foreground">{p.tagline}</p>
-        <Rhythm body={body} />
+        <RhythmBlock body={body} width={W - 28} />
         <div className="mt-3 border-t border-border pt-3">
           <ProjectFacts project={p} live={live} onSelect={onSelect} />
         </div>
@@ -68,7 +68,7 @@ export function OceanEntry({ body, at, center, size, live, onClose, onSelect, on
   );
 }
 
-function Rhythm({ body: b }: { body: Body }) {
+export function RhythmBlock({ body: b, width }: { body: Body; width: number }) {
   const r = ROUTES[b.project.route];
   if (b.charted === 'uncharted') {
     return (
@@ -85,7 +85,7 @@ function Rhythm({ body: b }: { body: Body }) {
         <Cell k="commits / 52w" v={b.commits52 != null ? String(b.commits52) : '--'} sub={b.activeDays52 != null ? `${b.activeDays52} working days` : undefined} />
         <Cell k={b.charted === 'dormant' ? 'last push' : 'last active'} v={b.lastActive ? fmtAgo(Date.now() - b.lastActive) : '--'} />
       </dl>
-      {b.weeks && <Weeks weeks={b.weeks.slice(-52)} color={r.stroke} />}
+      {b.weeks && <Weeks weeks={b.weeks.slice(-52)} color={r.stroke} width={width} />}
     </div>
   );
 }
@@ -101,10 +101,10 @@ function Cell({ k, v, sub }: { k: string; v: string; sub?: string }) {
 }
 
 /** commits per week for a year, oldest left; hover any week for its count */
-function Weeks({ weeks, color }: { weeks: number[]; color: string }) {
+function Weeks({ weeks, color, width }: { weeks: number[]; color: string; width: number }) {
   const [hover, setHover] = React.useState<number | null>(null);
   const max = Math.max(1, ...weeks);
-  const Wd = W - 28, H = 44, gap = 1;
+  const Wd = width, H = 44, gap = 1;
   const bw = (Wd - gap * (weeks.length - 1)) / weeks.length;
   const total = weeks.reduce((a, b) => a + b, 0);
   return (

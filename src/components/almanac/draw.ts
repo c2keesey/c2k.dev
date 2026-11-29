@@ -45,6 +45,9 @@ export interface DrawState {
   weeks: number[] | null;
   game: { flow: (i: number) => number; density: (i: number) => number; level: (i: number) => number };
   reduced: boolean;
+  /** phones draw the bodies on the canvas (no DOM stations) */
+  compact?: boolean;
+  bodies?: { id: string; satellite: boolean; hollow: boolean; name: string; hidden?: boolean }[];
 }
 
 const rgba = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${clamp(a).toFixed(3)})`;
@@ -132,6 +135,7 @@ function pointAlong(pts: Pt[], f: number): Pt {
 
 export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
   const { W, H, cx, cy, R, u, reveal, pal } = s;
+  const words = !s.compact;
   ctx.clearRect(0, 0, W, H);
   if (reveal <= 0.001) return;
   const fg = pal.rgb.fg;
@@ -196,6 +200,7 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
       ctx.stroke();
       ctx.setLineDash([]);
       const lp = P(cx, cy, Ry + R * 0.13 + 8, th);
+      if (!words) continue;
       ctx.fillStyle = rgba(faint, dialA);
       ctx.textAlign = Math.sin(th) > 0.2 ? 'left' : Math.sin(th) < -0.2 ? 'right' : 'center';
       const days = Math.round((m.t - s.now) / 86_400_000);
@@ -241,10 +246,7 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
       ctx.stroke();
-      const lp = P(cx, cy, Rt - band - 18, hrs(e.t));
-      ctx.fillStyle = rgba(ember, 0.9 * dialA);
-      ctx.textAlign = 'center';
-      ctx.fillText(`${e.kind === 'rise' ? 'sunrise' : 'sunset'} ${fmtHM(e.t)}`, lp.x, lp.y);
+      // (the times are in the readings; inside the dial they'd sit on the orbits)
     }
     // hour ticks, with the hour every three
     ctx.font = '10px "JetBrains Mono Variable", ui-monospace, monospace';
@@ -261,6 +263,13 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
       ctx.stroke();
+      const hour = ((hh % 24) + 24) % 24;
+      if (hour % 6 === 0 && Math.abs(k) > 0 && words) {
+        const lp = P(cx, cy, Rt - band + 15, th);
+        ctx.fillStyle = rgba(faint, 0.9 * dialA);
+        ctx.textAlign = 'center';
+        ctx.fillText(String(hour).padStart(2, '0'), lp.x, lp.y);
+      }
     }
     // the tide itself, as a polar curve: higher water further out
     if (s.tide) {
@@ -292,6 +301,7 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
         ctx.arc(p.x, p.y, 2.2, 0, TAU);
         ctx.fill();
         const lp = P(cx, cy, Rt + band + 9, th);
+        if (!words) continue;
         ctx.fillStyle = rgba(faint, dialA * (e.t < s.now ? 0.7 : 1));
         ctx.textAlign = Math.sin(th) > 0.25 ? 'left' : Math.sin(th) < -0.25 ? 'right' : 'center';
         ctx.fillText(`${e.type === 'H' ? 'high' : 'low'} ${e.ft.toFixed(1)}ft ${fmtHM(e.t)}`, lp.x, lp.y);
@@ -311,10 +321,6 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
       const th = hrs(transit);
       const m = P(cx, cy, Rt - band - 24, th);
       drawMoon(ctx, m.x, m.y, 6.5, moonIllumination(transit), fg, dialA);
-      const lp = P(cx, cy, Rt - band - 40, th);
-      ctx.fillStyle = rgba(faint, dialA);
-      ctx.textAlign = 'center';
-      ctx.fillText(`moon south ${fmtHM(transit)}`, lp.x, lp.y);
     }
   }
 
@@ -335,7 +341,7 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
     const k = ease(s.k[ring.id] ?? 0);
     const lit = s.litRing === ring.id;
     const draw = smoothstep(0.15, 0.85, reveal);
-    const a = (lit ? 0.5 : 0.13) * (1 - k) * draw;
+    const a = ((lit ? 0.5 : 0.13) * (1 - k) + 0.3 * Math.sin(Math.PI * k) * (1 - k * 0.5)) * draw;
     if (a < 0.005) continue;
     const col = route(ring.id);
     ctx.strokeStyle = rgba(col, a);
@@ -381,7 +387,7 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
     const dim = !!s.litEdges && !lit;
     const oceanA = lit ? 0.85 : dim ? 0.04 : 0.16;
     const graphA = lit ? 1 : dim ? 0.12 : 0.5;
-    const alpha = (oceanA + (graphA - oceanA) * k) * smoothstep(0.5, 1, reveal);
+    const alpha = (oceanA + (graphA - oceanA) * k) * (1 - 0.55 * Math.sin(Math.PI * k)) * smoothstep(0.5, 1, reveal);
     if (alpha < 0.005) return;
     const ra = route(e.from), rb = route(e.to);
     const A = pts[0], B = pts[pts.length - 1];
@@ -429,6 +435,47 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
       }
     }
   });
+
+  // ── bodies (phones) ──
+  if (s.bodies) {
+    const a = smoothstep(0.4, 1, reveal);
+    const placed: { l: number; t: number; r: number; b: number }[] = [];
+    ctx.font = '500 10px "JetBrains Mono Variable", ui-monospace, monospace';
+    ctx.textBaseline = 'middle';
+    const order = [...s.bodies].sort((x, y) => Number(x.satellite) - Number(y.satellite));
+    for (const b of order) {
+      if (b.hidden) continue;
+      const q = s.pos[b.id];
+      if (!q) continue;
+      const col = route(b.id);
+      ctx.fillStyle = b.hollow ? rgba(pal.rgb.bg, a) : rgba(col, a);
+      ctx.strokeStyle = rgba(col, a);
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      if (b.satellite) {
+        ctx.moveTo(q.x, q.y - 3.6);
+        ctx.lineTo(q.x + 3.6, q.y);
+        ctx.lineTo(q.x, q.y + 3.6);
+        ctx.lineTo(q.x - 3.6, q.y);
+        ctx.closePath();
+      } else ctx.arc(q.x, q.y, 4.2, 0, TAU);
+      ctx.fill();
+      if (b.hollow) ctx.stroke();
+      if (b.satellite) continue;
+      const ox = q.x - cx, oy = q.y - cy;
+      const len = Math.hypot(ox, oy) || 1;
+      const w = ctx.measureText(b.name).width;
+      const right = ox >= 0;
+      const lx = q.x + (ox / len) * 7 + (right ? 5 : -5 - w);
+      const ly = q.y + (oy / len) * 7;
+      const box = { l: lx - 2, t: ly - 7, r: lx + w + 2, b: ly + 7 };
+      if (box.l < 2 || box.r > W - 2 || placed.some((o) => box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t)) continue;
+      placed.push(box);
+      ctx.fillStyle = rgba(col, a);
+      ctx.textAlign = 'left';
+      ctx.fillText(b.name, lx, ly);
+    }
+  }
 
   // ── the centre ──
   const cA = clamp(1 - u * 2) * smoothstep(0, 0.5, reveal);

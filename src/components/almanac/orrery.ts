@@ -89,7 +89,8 @@ export function bodies(rhythm: RhythmResponse | null, pushes: ActivityPush[] | n
       // public, but no commits in a year: the dormant belt, by years since the last push
       const pushed = r.pushedAt ? Date.parse(r.pushedAt) : null;
       const yrs = pushed != null ? (now - pushed) / (365.25 * DAY) : 3;
-      return { ...common, charted: 'dormant', norm: 0.82 + 0.17 * Math.min(1, Math.log1p(yrs) / Math.log1p(6)), period: 0, theta0: 2 * Math.PI * (yrs % 1), lastActive: pushed };
+      // no rhythm to phase by, so a dormant body starts wherever its name puts it
+      return { ...common, charted: 'dormant', norm: 0.82 + 0.17 * Math.min(1, Math.log1p(yrs) / Math.log1p(6)), period: 0, theta0: 2 * Math.PI * hash(p.id + 'θ'), lastActive: pushed };
     }
     if (pushInterval) {
       // a private repo that projects.ts names: only this week's pushes are known

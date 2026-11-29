@@ -87,7 +87,7 @@
   white-space: nowrap;
   pointer-events: none;
   transform: translate(calc(var(--lx) * 1px), calc(var(--ly) * 1px)) translate(var(--ax), -50%);
-  opacity: clamp(0, calc(1 - var(--k) * 2.5), 1);
+  opacity: calc(clamp(0, calc(1 - var(--k) * 2.5), 1) * var(--lo, 1));
 }
 
 /* the dials' readings and the stage chrome resolve rather than fade */
@@ -110,4 +110,17 @@
   .st-body-disc {
     animation: none !important;
   }
+}
+
+/* phones: the strip map's stations stay empty until their body lands */
+.compact-flying [data-pip] {
+  opacity: 0;
+}
+/* the strip map's own title would repeat the almanac's */
+.compact-list > div > header:first-child {
+  display: none;
+}
+/* while the switch turns, the cards skip their frosted blur: 22 moving backdrops cost frames */
+.almanac-stage[data-moving='true'] .st-card {
+  backdrop-filter: none !important;
 }

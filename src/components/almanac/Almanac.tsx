@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RelativeTime, ROUTES, Scramble, StatusBadge, StatusDot, STATUS_META, type Route } from '@/components/system';
 import { cn } from '@/lib/utils';
@@ -8,7 +7,7 @@ import { EDGES, EDGES_BY_NODE, PROJECTS, PROJECT_BY_ID, neighbours, type Project
 import { ProjectFacts, useNetworkLive, type NetworkLive } from '@/components/network/shared';
 import { CARD_H, EXPANDED_W, cardWidth, place, placeLabels, routeEdges, type Size } from '@/components/network/layout';
 import { GameHud, Header, Legend, ShowcaseDock, Telemetry, UpgradePopup, useOptimizer } from '@/components/network/ProjectNetwork';
-import MobileNetwork from '@/components/network/MobileNetwork';
+import { Compact } from './Compact';
 import { clock } from '@/lib/daylight';
 import { useRhythm, useTide } from './data';
 import { bodies, ringRadius, type Body } from './orrery';
@@ -174,6 +173,7 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
     let lastSettled = true;
     let lastRevealed = false;
     let interactive: boolean | null = null;
+    const labelVis = new Map<string, number>();
 
     const frame = (now: number) => {
       const L = live$.current;
@@ -214,6 +214,12 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
       if (st !== lastSettled) {
         lastSettled = st;
         setSettled(st);
+        stage.dataset.moving = String(!st);
+      }
+
+      if (!L.desktop) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        return;
       }
 
       // time stops while you look at something, while the switch turns, and in graph mode
@@ -284,6 +290,31 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
       }
       posRef.current = pos;
 
+      // ocean labels: place the important ones first, hide any that would collide
+      const placed: { l: number; t: number; r: number; b: number }[] = [];
+      const prio = [...L.list].sort((a, b) => {
+        const pa = a.id === L.selected || a.id === L.hovered ? -2 : a.project.kind === 'project' ? -1 : 0;
+        const pb = b.id === L.selected || b.id === L.hovered ? -2 : b.project.kind === 'project' ? -1 : 0;
+        return pa - pb || a.norm - b.norm;
+      });
+      for (const b of prio) {
+        const q = pos[b.id];
+        const ox = q.x - g.cx, oy = q.y - g.cy;
+        const len = Math.hypot(ox, oy) || 1;
+        const w = b.project.name.length * (b.project.kind === 'project' ? 7.3 : 6.7) + 8;
+        const x0 = q.x + (ox / len) * 9 + (ox >= 0 ? 6 : -6 - w);
+        const y0 = q.y + (oy / len) * 9 - 8;
+        const box = { l: x0, t: y0, r: x0 + w, b: y0 + 16 };
+        const hitsLabel = placed.some((o) => box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t);
+        const hitsBody = L.list.some((o) => o.id !== b.id && pos[o.id].x > box.l - 5 && pos[o.id].x < box.r + 5 && pos[o.id].y > box.t - 5 && pos[o.id].y < box.b + 5);
+        const show = b.id === L.selected || b.id === L.hovered || (!hitsLabel && !hitsBody);
+        if (show) placed.push(box);
+        const prev = labelVis.get(b.id) ?? (show ? 1 : 0);
+        const next = prev + ((show ? 1 : 0) - prev) * Math.min(1, dt * 10);
+        labelVis.set(b.id, next);
+        els.current.get(b.id)?.style.setProperty('--lo', next.toFixed(3));
+      }
+
       const pal = paletteAt(clock.now());
       drawAlmanac(ctx, {
         W: sz.w,
@@ -351,17 +382,8 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
     >
       <canvas ref={canvasRef} className="absolute inset-0" data-stage-bg aria-hidden />
 
-      {/* graph mode on phones is the strip map; the orrery stays above it */}
-      {!desktop && size && (
-        <CompactAlmanac
-          list={list}
-          live={live}
-          mode={mode}
-          onMode={(m) => switchTo(m)}
-          revealed={revealed}
-          geo={geo}
-        />
-      )}
+      {/* phones get their own composition */}
+      {!desktop && size && revealed && <Compact list={list} live={live} tide={tide} mode={mode} onMode={(m) => switchTo(m)} uRef={uRef} reduced={reduced} />}
 
       {/* connection labels on lit routes, once the routes are routes */}
       {desktop && size && graphSettled && litEdges &&
@@ -392,6 +414,7 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
             live={live}
             ocean={oceanSettled}
             graph={graphSettled}
+            half={half}
             expanded={graphSettled && selected === p.id && !docked}
             selected={selected === p.id}
             hovered={hovered === p.id}
@@ -507,6 +530,7 @@ interface StationProps {
   live: NetworkLive;
   ocean: boolean;
   graph: boolean;
+  half: Mode;
   expanded: boolean;
   selected: boolean;
   hovered: boolean;
@@ -530,7 +554,7 @@ function rhythmLine(b: Body | undefined) {
 }
 
 function Station(props: StationProps) {
-  const { project: p, body, index, size, center, live, ocean, graph, expanded, selected, hovered, lit, level, rate, register, onHover, onToggle, onOpenShowcase, onSelect, onContextMenu } = props;
+  const { project: p, body, index, size, center, live, ocean, graph, half, expanded, selected, hovered, lit, level, rate, register, onHover, onToggle, onOpenShowcase, onSelect, onContextMenu } = props;
   const r = ROUTES[p.route];
   const status = live.statusOf(p);
   const id = `node-${p.id}`;
@@ -552,7 +576,7 @@ function Station(props: StationProps) {
   React.useEffect(() => {
     if (satellite && expanded) toggleRef.current?.focus({ preventScroll: true });
   }, [satellite, expanded]);
-  const nameEl = <Scramble text={p.name} trigger="manual" replayKey={graph ? 'g' : 'o'} delay={120 + index * 30} duration={600} />;
+  const nameEl = <Scramble text={p.name} trigger="manual" replayKey={half} delay={40 + index * 22} duration={600} />;
 
   const hover = {
     onPointerEnter: () => onHover(true),
@@ -683,11 +707,3 @@ function Station(props: StationProps) {
   );
 }
 
-/* ───────────── phones ───────────── */
-
-function CompactAlmanac(props: { list: Body[]; live: NetworkLive; mode: Mode; onMode: (m: Mode) => void; revealed: boolean; geo: { cx: number; cy: number; R: number } | null }) {
-  void props;
-  return null;
-}
-
-export { X };

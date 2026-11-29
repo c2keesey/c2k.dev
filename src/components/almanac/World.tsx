@@ -100,6 +100,7 @@ export default function World() {
     };
 
     let last = -1;
+    let lastApply = 0;
     let lastT = clock.now();
     let lastWall = performance.now();
     const ft: number[] = [];
@@ -114,7 +115,12 @@ export default function World() {
       lastT = t;
       lastWall = now;
       const p = paletteAt(t);
-      applyPalette(p);
+      // the CSS palette restyles the whole page, so while the scroll spins the clock it
+      // updates at ~12Hz; the sky and sea (drawn from the palette directly) stay at full rate
+      if (Math.abs(scene.scrubRate) < 0.3 || now - lastApply > 80) {
+        applyPalette(p);
+        lastApply = now;
+      }
       const td = tide.data && 'extremes' in tide.data ? tide.data : null;
       const tn = td ? tideAt(td, t) : null;
       scene.tide = tn && td ? tideLevel(td, tn.ft) : null;

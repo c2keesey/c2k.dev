@@ -3,7 +3,7 @@ import { Sparkline } from '@/components/system';
 import type { NetworkLive } from '@/components/network/shared';
 import { clock } from '@/lib/daylight';
 import { tideAt, type TideData } from '@/lib/ocean';
-import { moonIllumination, moonPhaseName, season } from '@/lib/sky';
+import { moonIllumination, moonPhaseName, moonTransit, season, sunEvents } from '@/lib/sky';
 import type { Body } from './orrery';
 import { fmtDay, fmtHM } from './time';
 
@@ -39,6 +39,8 @@ export function Ephemeris({ list, tide, live }: { list: Body[]; tide: TideData |
   const next = tide?.extremes.find((e) => e.t > t) ?? null;
   const moon = moonIllumination(t);
   const s = season(t);
+  const transit = moonTransit(t);
+  const sun = sunEvents(t).filter((e) => e.t > t).slice(0, 2);
 
   const weeks = React.useMemo(() => {
     let any = false;
@@ -62,11 +64,12 @@ export function Ephemeris({ list, tide, live }: { list: Body[]; tide: TideData |
       <dl className="flex flex-col gap-3 font-mono text-xs">
         <Row k={fmtDay(t)} v={fmtHM(t)} />
         <Row k="tide" v={tn ? `${tn.ft.toFixed(1)} ft ${tn.rising ? 'rising' : 'falling'}` : '--'} sub={next ? `${next.type === 'H' ? 'high' : 'low'} ${next.ft.toFixed(1)} ft at ${fmtHM(next.t)}` : undefined} />
-        <Row k="moon" v={`${moonPhaseName(moon.phase)}, ${Math.round(moon.fraction * 100)}% lit`} sub={oceanTide(moon.phase)} />
+        <Row k="sun" v={sun.map((e) => `${e.kind === 'rise' ? 'rises' : 'sets'} ${fmtHM(e.t)}`).join(', ') || '--'} sub="ember ticks on the dial" />
+        <Row k="moon" v={`${moonPhaseName(moon.phase)}, ${Math.round(moon.fraction * 100)}% lit`} sub={`${oceanTide(moon.phase)}${transit ? `, due south ${fmtHM(transit)}` : ''}`} />
         <Row
           k="work tide"
-          v={work ? `${work}: ${thisWeek} commits this week` : '--'}
-          sub={median != null ? `median week ${median}, public repos, default branch` : undefined}
+          v={work ? `${work}, ${thisWeek} commits this week` : '--'}
+          sub={median != null ? `median week ${median} (public repos, main branches)` : undefined}
         />
         <Row k="season" v={s.season} sub={`${s.next.name} in ${Math.round((s.next.t - t) / 86_400_000)}d`} />
         <div className="flex items-end justify-between gap-3">

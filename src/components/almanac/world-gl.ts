@@ -50,6 +50,7 @@ uniform vec3 uSwellCol[${MAX_SWELLS}];
 uniform int uSwellN;
 uniform vec4 uRipple[8];   // world x, z, age s, strength
 uniform float uFade;       // overall line strength (fades lines during theme crossings etc.)
+uniform float uGraph;      // 0..1 graph mode: the water quietens under the network
 
 float waveH(vec2 p, float t) {
   float h = 0.0;
@@ -137,7 +138,7 @@ void main() {
     float sLines = uCenter.y - p.y;                 // distance west of the centre
     float rad = length(p - uCenter);
     float sRings = rad - t * 0.012;
-    float s = mix(sLines, sRings, uRing) + h * mix(2.2, 0.7, uRing);
+    float s = mix(sLines, sRings, uRing) + h * mix(2.2, 0.35, uRing);
     float near = 1.0 - smoothstep(2.0, 30.0, dist);
     float base = mix(0.045, 0.165, near);
     // spring and neap: line strength follows the year's weekly commits, newest at the centre
@@ -145,7 +146,8 @@ void main() {
     int wi = int(floor(wk));
     float env = mix(uEnv[wi], uEnv[min(wi + 1, 51)], fract(wk));
     float inRing = step(uRingIn, rad) * (1.0 - smoothstep(uRingOut, uRingOut + 0.4, rad));
-    base *= mix(1.0, 0.45 + 1.6 * env * inRing + (1.0 - inRing) * 0.3, uRing);
+    base *= mix(1.0, 0.35 + 1.5 * env * inRing + (1.0 - inRing) * 0.25, uRing);
+    base *= 1.0 - 0.4 * uGraph;
     float m = lineMask(s / uSpacing, mix(1.0, 1.0 + 0.8 * env * inRing, uRing));
 
     // the beach: no water lines landward of the shore
@@ -297,7 +299,7 @@ export class WorldGL {
     gl.vertexAttribDivisor(tl, 1);
     gl.bindVertexArray(null);
 
-    const names = ['uRes', 'uDpr', 'uTime', 'uCamPos', 'uF', 'uR', 'uU', 'uTan', 'uBg', 'uFg', 'uZenith', 'uHorizon', 'uWater', 'uEmber', 'uPink', 'uPrimary', 'uGlow', 'uDark', 'uLight', 'uSun', 'uSunAlt', 'uMoon', 'uMoonLit', 'uMoonCol', 'uGlitterSun', 'uGlitterMoon', 'uRing', 'uCenter', 'uRingIn', 'uRingOut', 'uEnv', 'uShoreZ', 'uSpacing', 'uSwell', 'uSwellCol', 'uSwellN', 'uRipple', 'uFade'];
+    const names = ['uRes', 'uDpr', 'uTime', 'uCamPos', 'uF', 'uR', 'uU', 'uTan', 'uBg', 'uFg', 'uZenith', 'uHorizon', 'uWater', 'uEmber', 'uPink', 'uPrimary', 'uGlow', 'uDark', 'uLight', 'uSun', 'uSunAlt', 'uMoon', 'uMoonLit', 'uMoonCol', 'uGlitterSun', 'uGlitterMoon', 'uRing', 'uCenter', 'uRingIn', 'uRingOut', 'uEnv', 'uShoreZ', 'uSpacing', 'uSwell', 'uSwellCol', 'uSwellN', 'uRipple', 'uFade', 'uGraph'];
     for (const n of names) this.u[n] = gl.getUniformLocation(this.prog, n);
     for (const n of ['uLst', 'uLat', 'uTrail', 'uF', 'uR', 'uU', 'uTan', 'uDpr', 'uFg', 'uDark', 'uTwinkle']) this.su[n] = gl.getUniformLocation(this.starProg, n);
   }
@@ -379,6 +381,7 @@ export class WorldGL {
     gl.uniform1f(u.uShoreZ, SHORE_Z + 0.5 * (tide - 0.5));
     gl.uniform1f(u.uSpacing, 0.16);
     gl.uniform1f(u.uFade, 1);
+    gl.uniform1f(u.uGraph, scene.mode * clamp((scene.descent - 0.6) / 0.3));
 
     // swells
     const sw = new Float32Array(MAX_SWELLS * 4);
