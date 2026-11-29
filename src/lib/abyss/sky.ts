@@ -189,7 +189,8 @@ export function waterColor(s: Sky, depth: number): LCH {
   const b = lightAtDepth(s.light, depth);
   const surf = skyHue(s);
   const blueShift = 1 - Math.exp(-Math.max(0, depth) / 55);
-  const L = 0.085 + 0.8 * b ** 0.85;
+  // a little moon and starlight lingers near the top even at night
+  const L = 0.085 + 0.8 * b ** 0.85 + 0.05 * Math.exp(-Math.max(0, depth) / 35) * (1 - s.light);
   const h = mixLch(surf, [L, 0.06, 258], 0.55 + 0.45 * blueShift)[2];
   const c = (0.035 + 0.045 * b) * (1 - 0.4 * smooth(600, 3000, depth));
   return [L, c, h];

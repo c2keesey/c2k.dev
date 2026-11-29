@@ -395,3 +395,13 @@ html.abyss body {
 @media (prefers-reduced-motion: reduce) {
   .abyss-open { animation: none; }
 }
+/* on the sonar chart the water behind is already dark and moving: frosting it every frame
+   costs more than it shows */
+[data-chart] .panel {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: color-mix(in oklch, var(--popover) 88%, transparent);
+}
+html.abyss {
+  scrollbar-gutter: stable;
+}

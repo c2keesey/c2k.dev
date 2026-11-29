@@ -112,6 +112,7 @@ export class World {
   private lastP = 0;
   private styleEl: HTMLStyleElement;
   private chartPing = 0;
+  private frameN = 0;
   private trails: Record<string, Pt[]> = {};
   private drops: Array<{ x: number; y: number; r: number; v: number; born: number }> = [];
 
@@ -433,8 +434,10 @@ export class World {
     }
 
     const waterVisible = under && !!this.water;
+    this.frameN = (this.frameN + 1) % 1000;
+    const skipWater = this.phase === 'chart' && this.frameN % 2 === 1;
     this.vis(this.cv.water, waterVisible);
-    if (waterVisible) {
+    if (waterVisible && !skipWater) {
       const az = (sky.sun.az - 270) * (Math.PI / 180);
       const alt = sky.sun.alt * (Math.PI / 180);
       const maz = (sky.moon.az - 270) * (Math.PI / 180);
@@ -486,6 +489,23 @@ export class World {
     if (animating || scrolled) this.kick();
   }
 
+  private inkCache = new Map<number, boolean>();
+  private inkSky = 0;
+  /** bioluminescence can't be seen in bright water: draw as ink where the water is light */
+  private localInk(depth: number) {
+    if (this.inkSky !== this.skyAt) {
+      this.inkSky = this.skyAt;
+      this.inkCache.clear();
+    }
+    const k = Math.round(depth / 4);
+    let v = this.inkCache.get(k);
+    if (v === undefined) {
+      v = waterColor(this.sky, k * 4)[0] > 0.46;
+      this.inkCache.set(k, v);
+    }
+    return v;
+  }
+
   private vis(el: HTMLElement, on: boolean) {
     const v = on ? 'visible' : 'hidden';
     if (el.style.visibility !== v) el.style.visibility = v;
@@ -515,6 +535,8 @@ export class World {
       const nowMs = performance.now();
       c.lineWidth = 1;
       const bc = inkWorld ? pal.rgb.fg : ([1, 1, 1] as RGB);
+      const night = this.sky.light < 0.32 && !inkWorld;
+      const spark: RGB = [0.35, 0.75, 1];
       this.bubbles = this.bubbles.filter((b) => {
         b.y -= b.vy * dt;
         b.vy = Math.min(260, b.vy + 40 * dt);
@@ -530,6 +552,12 @@ export class World {
         c.stroke();
         c.fillStyle = rgba(bc, 0.7 * a);
         c.fillRect(x - b.r * 0.35, y - b.r * 0.45, Math.max(1, b.r * 0.3), Math.max(1, b.r * 0.3));
+        // at night the churned water lights up: dinoflagellates flash where you broke through
+        if (night && age < 2.2 && b.ph > 3.5) {
+          c.globalCompositeOperation = 'lighter';
+          glow(c, x, y, 5 + b.r * 2, spark, 0.9 * (1 - age / 2.2));
+          c.globalCompositeOperation = 'source-over';
+        }
         return true;
       });
     }
@@ -676,12 +704,12 @@ export class World {
       }
       const da = this.derived[e.from], db = this.derived[e.to];
       const ra = PROJECT_BY_ID[e.from].route, rb = PROJECT_BY_ID[e.to].route;
-      const ink = inkWorld && depth < 60;
+      const ink = this.localInk(depth);
       const ca = oklchToRgb((ink ? ROUTE_INK : ROUTE_LIGHT)[ra]);
       const cb = oklchToRgb((ink ? ROUTE_INK : ROUTE_LIGHT)[rb]);
       const base = (ink ? 0.32 : 0.2) * Math.min(da.I, db.I) * (1 - 0.5 * Math.max(a.m, b.m) * (1 - straight));
       // mid-flight the threads let go, and take hold again as straight routes on the chart
-      const held = tr ? Math.max(straight, 1 - Math.max(a.m, b.m)) : 1;
+      const held = (tr ? Math.max(straight, 1 - Math.max(a.m, b.m)) : 1) * (tr ? 1 : 1 / (1 + Math.max(0, Math.abs(dy) - H * 0.7) / (H * 0.8)));
       if (held < 0.02) return;
       const alpha = (lit === true ? 0.75 : lit === false ? 0.05 : base + straight * 0.3) * held;
       c.globalCompositeOperation = ink ? 'source-over' : 'lighter';
@@ -716,8 +744,7 @@ export class World {
       if (S.y + ex.down < -40 || S.y - ex.up - 40 > H) continue;
       const status = this.readings.statusOf(p);
       const lit = glowing(s.id);
-      const local = waterColor(this.sky, s.depth)[0];
-      const ink = inkWorld && local > 0.5 && depth < 120;
+      const ink = this.localInk(s.depth);
       const mode: Mode = ink ? 'ink' : 'glow';
       let I = d.I;
       let rgb = oklchToRgb((ink ? ROUTE_INK : ROUTE_LIGHT)[p.route]);
@@ -821,7 +848,7 @@ export class World {
       if (kind === 'toChart') {
         this.phase = 'chart';
         this.chartPing = performance.now();
-        if (this.chartEl) this.chartEl.style.clipPath = 'none';
+        if (this.chartEl) this.chartEl.style.clipPath = 'circle(150% at 50% 50%)';
         this.hooks.onPhaseDone?.('chart');
       } else {
         this.phase = 'ocean';

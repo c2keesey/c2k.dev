@@ -172,16 +172,22 @@ export default function ProjectNetwork({ bare = false }: { bare?: boolean } = {}
                   style={{ animationDuration: `${(lit ? 1.2 : 3) / flow}s` }}
                 />
                 {motion &&
-                  Array.from({ length: density }, (_, k) => (
-                    <circle key={k} r={lit ? 2.2 : 1.6} fill={ROUTES[ra].stroke} filter="url(#packet-glow)">
-                      <animateMotion
-                        dur={`${Math.max(2.5, r.length / (55 * flow))}s`}
-                        begin={`-${((i * 1.37 + k * 0.5) % 1) * Math.max(2.5, r.length / (55 * flow))}s`}
-                        repeatCount="indefinite"
-                        path={r.d}
-                      />
-                    </circle>
-                  ))}
+                  Array.from({ length: density }, (_, k) => {
+                    const dur = Math.max(2.5, r.length / (55 * flow));
+                    const motionEl = <animateMotion dur={`${dur}s`} begin={`-${((i * 1.37 + k * 0.5) % 1) * dur}s`} repeatCount="indefinite" path={r.d} />;
+                    // bare (the sonar chart): an SVG blur filter per packet costs ~1s to first paint over
+                    // live water, so the glow is a soft halo circle instead
+                    return bare ? (
+                      <g key={k}>
+                        <circle r={lit ? 6 : 4.5} fill={ROUTES[ra].stroke} opacity={0.22}>{motionEl}</circle>
+                        <circle r={lit ? 2.2 : 1.6} fill={ROUTES[ra].stroke}>{motionEl}</circle>
+                      </g>
+                    ) : (
+                      <circle key={k} r={lit ? 2.2 : 1.6} fill={ROUTES[ra].stroke} filter="url(#packet-glow)">
+                        {motionEl}
+                      </circle>
+                    );
+                  })}
               </g>
             );
           })}

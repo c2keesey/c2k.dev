@@ -110,6 +110,16 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
     };
   }, []);
 
+  // once you're in the water, have the chart's code ready so the switch never waits on it
+  React.useEffect(() => {
+    if (!under) return;
+    const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => number }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200));
+    idle(() => {
+      if (window.innerWidth >= 1024) import('@/components/network/ProjectNetwork');
+      else import('@/components/network/MobileNetwork');
+    });
+  }, [under]);
+
   // readings in
   React.useEffect(() => {
     worldRef.current?.setReadings({
@@ -244,6 +254,12 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
     const html = document.documentElement;
     const prev = html.style.overflow;
     html.style.overflow = 'hidden';
+    return () => {
+      html.style.overflow = prev;
+    };
+  }, [view]);
+  React.useEffect(() => {
+    if (view !== 'chart') return;
     const el = chartRef.current;
     const onWheel = (e: WheelEvent) => {
       const t = e.target as HTMLElement;
@@ -252,10 +268,7 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
       toOcean();
     };
     el?.addEventListener('wheel', onWheel, { passive: true });
-    return () => {
-      html.style.overflow = prev;
-      el?.removeEventListener('wheel', onWheel);
-    };
+    return () => el?.removeEventListener('wheel', onWheel);
   }, [view, busy, toOcean]);
 
   // the showcase dock holds the page still too
@@ -340,11 +353,7 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
       <canvas ref={fxCv} aria-hidden className="pointer-events-none fixed inset-0 -z-10 h-full w-full" />
 
       {/* the dive */}
-      <section ref={surfaceSec} id="surface" aria-label="Under the surface" className="relative">
-        <div className="sticky top-[38vh] mx-auto flex max-w-5xl flex-col items-start px-4 sm:px-6">
-          <p className="abyss-halo chrome">{PROJECTS.length} systems live below the surface</p>
-        </div>
-      </section>
+      <section ref={surfaceSec} id="surface" aria-label="Under the surface" className="relative" />
 
       <section ref={deepSec} id="deep" aria-label="The projects, by depth" className={cn('relative transition-opacity duration-500', view === 'chart' && 'opacity-0')}>
         {col &&
