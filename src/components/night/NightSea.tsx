@@ -125,6 +125,17 @@ export default function NightSea({ atSea = false }: { atSea?: boolean }) {
     }
   };
 
+  // closing a card hands focus back to the light or star it came from
+  const lastSel = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const prev = lastSel.current;
+    lastSel.current = n.selected;
+    if (prev && !n.selected && !docked) {
+      const sel = night.mode === 'ocean' ? `[data-sea="${prev}"]` : `[data-star="${prev}"]`;
+      document.querySelector<HTMLButtonElement>(sel)?.focus({ preventScroll: true });
+    }
+  }, [n.selected, docked]);
+
   const mode = n.mode;
   const showSea = here && settled === 'ocean';
   const showChart = here && settled === 'chart';
@@ -136,9 +147,11 @@ export default function NightSea({ atSea = false }: { atSea?: boolean }) {
 
   return (
     <div ref={layerRef} className="night-layer pointer-events-none fixed inset-0 z-20" onFocus={onFocusIn}>
-      <h2 className="sr-only">Projects</h2>
+      <h2 id="projects-heading" tabIndex={-1} className="sr-only">
+        Projects: {mode === 'ocean' ? 'each a light on the water' : 'a star chart of constellations'}
+      </h2>
       <ChartSky visible={here} mobile={mobile} game={game} />
-      <SeaColumns active={showSea} mobile={mobile} live={live} onOpen={(id) => select(id)} />
+      <SeaColumns active={showSea} reachable={mode === 'ocean' && settled !== 'moving'} mobile={mobile} live={live} onOpen={(id) => select(id)} />
       {showSea && !mobile && n.hovered && n.hovered !== n.selected && <SeaPreview id={n.hovered} live={live} />}
       <ChartStars active={showChart} interactive={here} mobile={mobile} live={live} game={game} onOpen={(id) => select(night.selected === id ? null : id)} />
 
@@ -182,7 +195,7 @@ export default function NightSea({ atSea = false }: { atSea?: boolean }) {
 
 /* ═════════════════════════ the sea: reflections you can touch ═════════════════════════ */
 
-function SeaColumns({ active, mobile, live, onOpen }: { active: boolean; mobile: boolean; live: NetworkLive; onOpen: (id: string) => void }) {
+function SeaColumns({ active, reachable, mobile, live, onOpen }: { active: boolean; reachable: boolean; mobile: boolean; live: NetworkLive; onOpen: (id: string) => void }) {
   const refs = React.useRef<Record<string, HTMLButtonElement | null>>({});
   const n = useNight();
   useFrame((f) => {
@@ -210,7 +223,9 @@ function SeaColumns({ active, mobile, live, onOpen }: { active: boolean; mobile:
     }
   });
   return (
-    <div className={cn('absolute inset-0', !active && 'invisible')} aria-hidden={!active}>
+    // reachable by keyboard from anywhere on the page (focusing one brings you to the sea),
+    // but only touchable once you're there
+    <div className={cn('absolute inset-0', !reachable && 'invisible', !active && '[&>button]:pointer-events-none [&>button>span]:opacity-0')} aria-hidden={!reachable}>
       {SEA_ORDER.map((p) => {
         const r = ROUTES[p.route];
         const st = live.statusOf(p);
@@ -223,7 +238,8 @@ function SeaColumns({ active, mobile, live, onOpen }: { active: boolean; mobile:
               refs.current[p.id] = el;
             }}
             type="button"
-            tabIndex={active ? 0 : -1}
+            data-sea={p.id}
+            tabIndex={reachable ? 0 : -1}
             aria-label={`${p.name}: ${p.tagline}. ${STATUS_META[st].label}`}
             aria-expanded={sel}
             onClick={() => onOpen(p.id)}
@@ -815,6 +831,7 @@ function ChartStars({ active, interactive, mobile, live, game, onOpen }: { activ
               refs.current[p.id] = el;
             }}
             type="button"
+            data-star={p.id}
             tabIndex={active ? 0 : -1}
             aria-hidden={!active}
             aria-label={`${p.name}: ${p.tagline}. ${STATUS_META[st].label}`}

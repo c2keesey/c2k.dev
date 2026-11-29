@@ -25,6 +25,8 @@ export default function HeroCue() {
   const reading = alt <= -12 ? 'dark now; the projects are out' : `${set ? `sunset ${sfClock(set)} · ` : ''}dark by ${sfClock(dark)}`;
   const go = () => {
     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: night.reduced ? 'auto' : 'smooth' });
+    // keyboard users land in the projects: the next Tab is the first light on the water
+    document.getElementById('projects-heading')?.focus({ preventScroll: true });
   };
   return (
     <div className="inline-flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-full border border-border bg-background/55 py-1 pr-4 pl-1 backdrop-blur-md">
