@@ -1,0 +1,169 @@
+---
+/**
+ * The night sea: the whole site as one evening at Ocean Beach.
+ *
+ * The top of the page is the real sky over the Pacific right now. Scrolling down runs
+ * that sky forward to tonight (the sun goes into the sea, the real stars come out and
+ * wheel west) while the camera tips from the horizon down to the water. By the bottom it
+ * is night, and every project is a star with its light lying across the sea.
+ *
+ * /next and /next/projects render this; /next/projects (and /next/projects#id) land at
+ * the sea. The palette of everything, text included, is the light of the moment shown.
+ */
+import AppLayout from '@/layouts/AppLayout.astro';
+import Decode from '@/components/system/Decode.astro';
+import RotatingQuote from '@/components/home/RotatingQuote';
+import HomeBoard from '@/components/home/HomeBoard';
+import World from './World';
+import NightSea from './NightSea';
+import DuskClock from './DuskClock';
+import SkyDial from './SkyDial';
+import { paletteFor, skyAt } from '@/lib/sky';
+import MaiaShowcase from '@/components/MaiaShowcase.astro';
+import C2kShowcase from '@/components/C2kShowcase.astro';
+import DotfilesShowcase from '@/components/DotfilesShowcase.astro';
+import StatuslineShowcase from '@/components/StatuslineShowcase.astro';
+import SpotifyMacroShowcase from '@/components/SpotifyMacroShowcase.astro';
+import FluxGauntletShowcase from '@/components/FluxGauntletShowcase.astro';
+import CorneShowcase from '@/components/CorneShowcase.astro';
+import LightningCloudShowcase from '@/components/LightningCloudShowcase.astro';
+import AllLookDifferentShowcase from '@/components/AllLookDifferentShowcase.astro';
+
+interface Props {
+  atSea?: boolean;
+}
+const { atSea = false } = Astro.props;
+
+const LINKS = [
+  { label: 'github', href: 'https://github.com/c2keesey' },
+  { label: 'x', href: 'https://x.com/c2keesey' },
+  { label: 'linkedin', href: 'https://linkedin.com/in/c2keesey' },
+];
+
+// paint the first frame in the right light: the palette for this moment, server-side
+let offset = 0;
+if (import.meta.env.DEV) {
+  const m = /^([+-]?\d+(?:\.\d+)?)(h|m)$/.exec(Astro.url.searchParams.get('sky') ?? '');
+  if (m) offset = Number(m[1]) * (m[2] === 'h' ? 3_600_000 : 60_000);
+}
+const pal = paletteFor(skyAt(Date.now() + offset));
+const rootVars = Object.entries(pal.vars).map(([k, v]) => `${k}:${v}`).join(';');
+const warm = pal.day > 0.5;
+---
+
+<AppLayout
+  title={atSea ? 'Projects' : undefined}
+  description="Christopher Keesey: CTO and context engineer at MAIA Analytics, Outer Sunset, SF. Everything he builds, as stars over the sea at Ocean Beach."
+  bleed
+  bare
+>
+  <Fragment slot="head">
+    <style set:html={`:root{${rootVars}} html{background:var(--background)}`} />
+    {warm && <script is:inline>document.documentElement.dataset.theme = 'warm';</script>}
+    {atSea && <script is:inline>history.scrollRestoration = 'manual';</script>}
+  </Fragment>
+
+  <World client:only="react" />
+
+  <!-- home: the view west, now -->
+  <section id="home" aria-label="Christopher Keesey" class="hero relative flex min-h-[100svh] flex-col px-5 pt-[12svh] sm:px-10 lg:px-16 lg:pt-[13svh]">
+    <div class="max-w-[44rem]">
+      <Decode
+        as="h1"
+        text="CHRISTOPHER CARSON KEESEY"
+        delay={0}
+        class="text-sunset mb-4 inline-block font-sans text-[clamp(1.32rem,4.6vw,3.1rem)] leading-none font-semibold tracking-[0.02em] whitespace-nowrap"
+      />
+      <p class="font-mono text-sm text-muted-foreground">
+        <Decode text="CTO, context engineer " delay={150} />
+        <a href="https://maia-analytics.com" target="_blank" rel="noopener" class="text-primary hover:opacity-75">
+          <Decode text="@maia_analytics" delay={150} />
+        </a>
+      </p>
+      <Decode as="p" text="Outer Sunset, SF · Ridiculous output · Living in agreement with nature" delay={250} class="mt-1 block font-mono text-xs text-faint-foreground" />
+      <ul class="mt-2 flex gap-3 font-mono text-xs">
+        {LINKS.map((l) => (
+          <li>
+            <a href={l.href} target="_blank" rel="noopener me" class="text-faint-foreground hover:text-primary">
+              <Decode text={l.label} delay={350} />
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div class="mt-6 max-w-xl">
+        <RotatingQuote client:load />
+      </div>
+    </div>
+  </section>
+
+  <!-- the evening: what's being built, the systems, MAIA -->
+  <section id="board" aria-label="Now" class="relative mx-auto w-full max-w-6xl px-4 pb-[10svh] sm:px-8">
+    <HomeBoard client:load />
+  </section>
+
+  <!-- dusk: the sky runs on to tonight -->
+  <section id="dusk" aria-label="Nightfall" class="relative grid h-[85svh] place-items-center">
+    <DuskClock client:only="react" />
+  </section>
+
+  <!-- the sea -->
+  <section id="projects" aria-label="Projects" class="relative h-[100svh]">
+    <NightSea client:only="react" atSea={atSea} />
+  </section>
+
+  <SkyDial client:only="react" />
+
+  <div class="showcase-source" aria-hidden="true">
+    <div data-showcase-src="maia"><MaiaShowcase /></div>
+    <div data-showcase-src="c2k"><C2kShowcase /></div>
+    <div data-showcase-src="dotfiles"><DotfilesShowcase /></div>
+    <div data-showcase-src="statusline"><StatuslineShowcase /></div>
+    <div data-showcase-src="spotify"><SpotifyMacroShowcase /></div>
+    <div data-showcase-src="flux"><FluxGauntletShowcase /></div>
+    <div data-showcase-src="corne"><CorneShowcase /></div>
+    <div data-showcase-src="lightning"><LightningCloudShowcase /></div>
+    <div data-showcase-src="alldifferent"><AllLookDifferentShowcase /></div>
+  </div>
+</AppLayout>
+
+<style>
+  /* the hero sits straight on the sky: a soft halo of the page's own night (or day) keeps it legible at every hour */
+  .hero :global(h1),
+  .hero :global(p),
+  .hero :global(li),
+  .hero :global(figure) {
+    text-shadow: 0 0 12px color-mix(in oklch, var(--background) 55%, transparent);
+  }
+  /* off-screen but laid out, so the showcases' canvases initialise at a real width */
+  .showcase-source {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    width: 640px;
+    visibility: hidden;
+    pointer-events: none;
+  }
+</style>
+
+<style is:global>
+  /* MAIA's own cyan, kept as the showcase's brand colour */
+  .maia {
+    --maia: oklch(0.78 0.12 210);
+    border-color: color-mix(in oklch, var(--maia) 24%, transparent);
+    background:
+      linear-gradient(160deg, color-mix(in oklch, var(--maia) 9%, transparent), transparent 55%),
+      color-mix(in oklch, var(--card) 88%, transparent);
+  }
+  [data-theme='warm'] .maia { --maia: oklch(0.52 0.1 215); }
+  [data-theme='warm'] .maia-logo { filter: brightness(0.2); }
+  .maia .maia-chip { background: color-mix(in oklch, var(--maia) 16%, transparent); color: var(--maia); }
+  .maia-map {
+    border-color: color-mix(in oklch, var(--maia) 16%, transparent);
+    background: color-mix(in oklch, var(--background) 70%, transparent);
+  }
+  .maia-query { color: var(--maia); border-color: color-mix(in oklch, var(--maia) 14%, transparent); }
+  .maia-caret { background: var(--maia); animation: maia-blink 1s steps(2) infinite; }
+  .maia-link { color: var(--maia); }
+  @keyframes maia-blink { 50% { opacity: 0; } }
+  body.bare { background: transparent; }
+</style>

@@ -1,0 +1,886 @@
+import * as React from 'react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Kbd } from '@/components/ui/kbd';
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { Readout, RelativeTime, ROUTES, Scramble, Sparkline, StatusBadge, StatusDot, STATUS_META } from '@/components/system';
+import { cn } from '@/lib/utils';
+import { BASE } from '@/lib/site';
+import { moonPhaseName } from '@/lib/sky';
+import { tideAt } from '@/lib/ocean';
+import { EDGES, PROJECTS, PROJECT_BY_ID, ROUTE_ORDER, neighbours, type Project } from '@/data/projects';
+import { useNetworkLive, type NetworkLive } from '@/components/network/shared';
+import { chartDisc, night, SEA_ORDER, type Frame } from './engine';
+import { useFrame, useFrameValue, useNight, sfClock } from './hooks';
+import { DetailCard, SheetBody, ShowcaseDock } from './Detail';
+import { useOptimizer, type Game } from './game';
+
+/**
+ * The projects, at night. Two ways of looking at the same 22 stars:
+ *
+ *  - the sea (looking down): each star's light lies across the water as a broken column;
+ *    touch a reflection to open its project.
+ *  - the chart (looking up): the stars as a planisphere, routes drawn as constellations.
+ *
+ * Everything here is DOM over the WebGL world, positioned every frame from the engine, so
+ * a star's button, label and card sit exactly on the light the shader draws.
+ */
+export default function NightSea({ atSea = false }: { atSea?: boolean }) {
+  const n = useNight();
+  const live = useNetworkLive();
+  const game = useOptimizer();
+  const here = useFrameValue((f) => f.p > 0.985, false);
+  const settled = useFrameValue((f) => (f.tilt <= 0 ? 'ocean' : f.tilt >= 1 ? 'chart' : 'moving'), 'ocean' as 'ocean' | 'chart' | 'moving');
+  const mobile = useFrameValue((f) => f.mobile, false);
+  const [docked, setDocked] = React.useState(false);
+  const layerRef = React.useRef<HTMLDivElement>(null);
+
+  // statuses the sky draws (the OptiPlex dashboard's star goes dark when the box is unreachable)
+  React.useEffect(() => {
+    night.status = Object.fromEntries(PROJECTS.map((p) => [p.id, live.statusOf(p)]));
+  }, [live]);
+
+  const selected = n.selected ? PROJECT_BY_ID[n.selected] : null;
+  const select = React.useCallback((id: string | null) => {
+    night.select(id);
+    setDocked(false);
+    const url = `${BASE}/projects${id ? `#${id}` : ''}`;
+    if (location.pathname.startsWith(`${BASE}/projects`) || id) history.replaceState(history.state, '', url);
+  }, []);
+
+  /* ── arriving: /projects lands at the sea; #id opens that project ── */
+  React.useEffect(() => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const target = id && PROJECT_BY_ID[id] ? id : null;
+    if (!atSea && !target) return;
+    const toSea = () => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' as ScrollBehavior });
+    toSea();
+    const ro = new ResizeObserver(toSea);
+    ro.observe(document.body);
+    const stop = () => {
+      ro.disconnect();
+      for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) removeEventListener(e, stop, true);
+    };
+    for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, stop, { capture: true, passive: true });
+    const t = window.setTimeout(stop, 6000);
+    if (target) night.select(target);
+    return () => {
+      clearTimeout(t);
+      stop();
+    };
+  }, [atSea]);
+
+  /* ── the address bar follows the walk ── */
+  React.useEffect(() => {
+    const want = here ? `${BASE}/projects` : `${BASE}/`;
+    if (location.pathname.replace(/\/$/, '') !== want.replace(/\/$/, '')) {
+      history.replaceState(history.state, '', here ? want + location.hash : want);
+    }
+    document.title = here ? 'Projects · c2k' : 'c2k';
+  }, [here]);
+
+  /* ── looking back up the page from the chart tilts the head down first ── */
+  React.useEffect(() => {
+    let touchY = 0;
+    const atBottom = () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4;
+    const onWheel = (e: WheelEvent) => {
+      if (night.mode === 'chart' && e.deltaY < -4 && atBottom() && !(e.target as HTMLElement).closest('[data-scrolls]')) {
+        e.preventDefault();
+        night.setMode('ocean');
+      }
+    };
+    const onTouchStart = (e: TouchEvent) => (touchY = e.touches[0].clientY);
+    const onTouchMove = (e: TouchEvent) => {
+      if (night.mode === 'chart' && e.touches[0].clientY - touchY > 40 && atBottom() && !(e.target as HTMLElement).closest('[data-scrolls]')) {
+        e.preventDefault();
+        night.setMode('ocean');
+      }
+    };
+    window.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    return () => {
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+    };
+  }, []);
+
+  /* ── keyboard: esc unwinds, focus arriving here brings you here ── */
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (game.popup) game.setPopup(null);
+      else if (docked) setDocked(false);
+      else if (night.selected) select(null);
+      else if (night.routeFocus) night.setRouteFocus(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [docked, select, game]);
+  const onFocusIn = () => {
+    if (!here) {
+      const smooth = !night.reduced;
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+    }
+  };
+
+  const mode = n.mode;
+  const showSea = here && settled === 'ocean';
+  const showChart = here && settled === 'chart';
+  const dockSide: 'left' | 'right' = (() => {
+    if (!selected) return 'right';
+    const s = night.frame?.byId[selected.id];
+    return s && s.x > (night.frame?.W ?? 0) / 2 ? 'left' : 'right';
+  })();
+
+  return (
+    <div ref={layerRef} className="night-layer pointer-events-none fixed inset-0 z-20" onFocus={onFocusIn}>
+      <h2 className="sr-only">Projects</h2>
+      <ChartSky visible={here} mobile={mobile} game={game} />
+      <SeaColumns active={showSea} mobile={mobile} live={live} onOpen={(id) => select(id)} />
+      <ChartStars active={showChart} interactive={here} mobile={mobile} live={live} game={game} onOpen={(id) => select(night.selected === id ? null : id)} />
+      <SwellLabels />
+
+      {here && (
+        <>
+          {mode === 'ocean' ? <SeaChrome live={live} settled={settled === 'ocean'} mobile={mobile} /> : <ChartChrome live={live} settled={settled === 'chart'} mobile={mobile} />}
+          <ModeSwitch mode={mode} mobile={mobile} />
+          {game.activated && settled === 'chart' && <GameHud tp={game.tp} rate={game.totalRate} mobile={mobile} />}
+          {game.popup && <UpgradePopup game={game} />}
+        </>
+      )}
+
+      {here && selected && settled !== 'moving' && !mobile && (
+        <PositionedDetail key={selected.id} project={selected} live={live} mode={settled} onClose={() => select(null)} onSelect={select} onShowcase={() => setDocked(true)} />
+      )}
+      {here && selected?.showcase && docked && !mobile && (
+        <ShowcaseDock project={selected} side={dockSide} live={live} onClose={() => setDocked(false)} onSelect={select} />
+      )}
+      {mobile && (
+        <Sheet open={here && !!selected} onOpenChange={(v) => !v && select(null)}>
+          <SheetContent side="bottom" className="max-h-[86dvh] gap-0 rounded-t-lg border-border-strong p-0">
+            {selected && (
+              <div className="flex min-h-0 flex-col" key={selected.id}>
+                <div className="flex items-center gap-2 border-b border-border px-4 pt-4 pr-12 pb-3">
+                  <StatusDot status={live.statusOf(selected)} activity={selected.activity} />
+                  <SheetTitle className={cn('font-mono text-sm font-medium', ROUTES[selected.route].text)}>
+                    <Scramble text={selected.name} trigger="mount" duration={500} />
+                  </SheetTitle>
+                  <span className={cn('chrome ml-auto', ROUTES[selected.route].text)}>{ROUTES[selected.route].name}</span>
+                </div>
+                <SheetDescription className="sr-only">{selected.tagline}</SheetDescription>
+                <SheetBody project={selected} live={live} onSelect={select} />
+              </div>
+            )}
+          </SheetContent>
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+/* ═════════════════════════ the sea: reflections you can touch ═════════════════════════ */
+
+function SeaColumns({ active, mobile, live, onOpen }: { active: boolean; mobile: boolean; live: NetworkLive; onOpen: (id: string) => void }) {
+  const refs = React.useRef<Record<string, HTMLButtonElement | null>>({});
+  const n = useNight();
+  useFrame((f) => {
+    const step = mobile ? (f.W - 28) / 11 : (f.W * 0.88) / 26;
+    const w = Math.max(30, Math.min(56, step * (mobile ? 1 : 0.92)));
+    const mid = f.hor + (f.H - f.hor) * 0.46;
+    for (const p of PROJECTS) {
+      const el = refs.current[p.id];
+      if (!el) continue;
+      const s = f.byId[p.id];
+      let top = s.y - 18;
+      let bottom = f.H - 56;
+      if (mobile) {
+        if (p.kind === 'satellite') {
+          top = f.hor + 4;
+          bottom = mid;
+        } else {
+          top = mid;
+          bottom = f.H - 64;
+        }
+      }
+      el.style.transform = `translate3d(${(s.x - w / 2).toFixed(1)}px, ${top.toFixed(1)}px, 0)`;
+      el.style.width = `${w}px`;
+      el.style.height = `${Math.max(40, bottom - top).toFixed(1)}px`;
+    }
+  });
+  return (
+    <div className={cn('absolute inset-0', !active && 'invisible')} aria-hidden={!active}>
+      {SEA_ORDER.map((p) => {
+        const r = ROUTES[p.route];
+        const st = live.statusOf(p);
+        const sel = n.selected === p.id;
+        const sat = p.kind === 'satellite';
+        return (
+          <button
+            key={p.id}
+            ref={(el) => {
+              refs.current[p.id] = el;
+            }}
+            type="button"
+            tabIndex={active ? 0 : -1}
+            aria-label={`${p.name}: ${p.tagline}. ${STATUS_META[st].label}`}
+            aria-expanded={sel}
+            onClick={() => onOpen(p.id)}
+            onPointerEnter={() => night.hover(p.id)}
+            onPointerLeave={() => night.hover(null)}
+            onFocus={() => night.hover(p.id)}
+            onBlur={() => night.hover(null)}
+            className="group/col pointer-events-auto absolute top-0 left-0 flex flex-col items-center justify-end rounded-sm pb-1 outline-offset-[-2px] will-change-transform"
+          >
+            <span
+              className={cn(
+                'font-mono whitespace-nowrap transition-opacity duration-200 [writing-mode:vertical-rl] rotate-180',
+                sat ? 'text-[10px]' : 'text-2xs font-medium',
+                r.text,
+                sel ? 'opacity-100' : 'opacity-60 group-hover/col:opacity-100 group-focus-visible/col:opacity-100',
+              )}
+              style={{ textShadow: '0 0 8px var(--background)' }}
+            >
+              {p.name}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** the biggest, nearest sets of swells are named on the water, as on the beach */
+function SwellLabels() {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const kids = React.useRef<HTMLSpanElement[]>([]);
+  useFrame((f) => {
+    const box = ref.current;
+    if (!box) return;
+    const show = f.tilt < 0.3;
+    box.style.opacity = show ? String(1 - f.tilt / 0.3) : '0';
+    if (!show) return;
+    const TRAVEL = 7 * 86_400_000;
+    const ago = (ms: number) =>
+      ms < 3_600_000 ? `${Math.max(1, Math.floor(ms / 60_000))}m` : ms < 86_400_000 ? `${Math.floor(ms / 3_600_000)}h` : `${Math.floor(ms / 86_400_000)}d`;
+    const span = f.shore - f.hor;
+    const labels: { y: number; text: string; score: number; col: string }[] = [];
+    for (const p of night.pushes) {
+      const age = f.T - Date.parse(p.at);
+      if (age < 0 || age > TRAVEL) continue;
+      const prog = age / TRAVEL;
+      const y = f.hor + span * prog ** 1.6;
+      const d = (y - f.hor) / (f.H - f.hor);
+      const c = p.commits;
+      const proj = PROJECTS.find((x) => x.repo === p.repo);
+      labels.push({
+        y,
+        score: (c ?? 0.5) * (0.3 + d),
+        col: p.private || !proj ? 'var(--muted-foreground)' : ROUTES[proj.route].stroke,
+        text: `${p.private ? 'private' : p.repo}${c != null && c > 1 ? ` ×${c}` : ''} ${ago(age)}`,
+      });
+    }
+    labels.sort((a, b) => b.score - a.score);
+    const placed: number[] = [];
+    let k = 0;
+    const max = f.mobile ? 2 : 5;
+    for (const l of labels) {
+      if (k >= max) break;
+      if (l.y - f.hor < 22 || l.y > f.H - 70 || placed.some((y) => Math.abs(y - l.y) < 18)) continue;
+      placed.push(l.y);
+      let el = kids.current[k];
+      if (!el) {
+        el = document.createElement('span');
+        el.className = 'chrome absolute right-5 whitespace-nowrap';
+        box.appendChild(el);
+        kids.current[k] = el;
+      }
+      el.style.display = '';
+      el.style.top = `${(l.y - 16).toFixed(0)}px`;
+      el.style.color = l.col;
+      if (el.textContent !== l.text) el.textContent = l.text;
+      k++;
+    }
+    for (let i = k; i < kids.current.length; i++) kids.current[i].style.display = 'none';
+  });
+  return <div ref={ref} className="absolute inset-0" aria-hidden="true" />;
+}
+
+function SeaChrome({ live, settled, mobile }: { live: NetworkLive; settled: boolean; mobile: boolean }) {
+  const { online, total } = live.nominal;
+  return (
+    <>
+      <header className={cn('pointer-events-auto absolute top-5 left-5 z-30 flex max-w-[min(30rem,calc(100%-2.5rem))] flex-col gap-1.5 sm:top-6 sm:left-8', !settled && 'invisible')}>
+        <p className="font-display text-2xl text-foreground sm:text-3xl" aria-hidden="true">
+          <Scramble text="Projects, on the water" trigger="mount" />
+        </p>
+        <div className="chrome flex flex-wrap items-center gap-x-3 gap-y-1">
+          <StatusBadge status={online === total ? 'online' : 'deploying'}>{`${online}/${total} NOMINAL`}</StatusBadge>
+          <span>
+            last sync <span className="text-muted-foreground">{live.systemSyncedAt ? <RelativeTime date={live.systemSyncedAt} tick={1000} /> : '--'}</span>
+          </span>
+        </div>
+        {!mobile && (
+          <p className="chrome max-w-[46ch] leading-relaxed">
+            Each light is a project, as bright as its last twelve weeks of commits. Each swell is one push from this week, as thick as its commits.
+          </p>
+        )}
+      </header>
+      {!mobile && <SkyReadout />}
+    </>
+  );
+}
+
+/** what the sky above the water is doing, for real */
+function SkyReadout() {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const last = React.useRef('');
+  useFrame((f) => {
+    const tn = night.tide ? tideAt(night.tide, f.T) : null;
+    const items = [
+      ['sky', sfClock(f.T)],
+      ['moon', `${Math.round(f.sky.moon.fraction * 100)}% ${moonPhaseName(f.sky.moon.phase)}${f.sky.moon.alt < 0 ? ', set' : ''}`],
+      ['tide', tn ? `${tn.ft.toFixed(1)} ft ${tn.rising ? 'rising' : 'falling'}` : '--'],
+    ];
+    const key = items.flat().join('|');
+    if (key === last.current || !ref.current) return;
+    last.current = key;
+    ref.current.querySelectorAll<HTMLElement>('[data-v]').forEach((el, i) => (el.textContent = items[i][1]));
+  });
+  return (
+    <aside aria-label="The sky over the sea" className="absolute top-6 right-8 z-30 flex items-start gap-5" ref={ref}>
+      {['sky', 'moon', 'tide'].map((k) => (
+        <div key={k} className="flex flex-col items-end gap-0.5">
+          <span data-v className="font-mono text-sm leading-none text-foreground tabular">--</span>
+          <span className="chrome">{k}</span>
+        </div>
+      ))}
+    </aside>
+  );
+}
+
+/* ═════════════════════════ the chart: constellations ═════════════════════════ */
+
+const edgeLit = (i: number, active: string | null, focus: string | null) => {
+  const e = EDGES[i];
+  if (active) return e.from === active || e.to === active;
+  if (focus) return PROJECT_BY_ID[e.from].route === focus || PROJECT_BY_ID[e.to].route === focus;
+  return null;
+};
+
+function ChartSky({ visible, mobile, game }: { visible: boolean; mobile: boolean; game: Game }) {
+  const n = useNight();
+  const svgRef = React.useRef<SVGSVGElement>(null);
+  const lineRefs = React.useRef<(SVGLineElement | null)[]>([]);
+  const glowRefs = React.useRef<(SVGLineElement | null)[]>([]);
+  const packetRefs = React.useRef<(SVGCircleElement | null)[][]>([]);
+  const ringRef = React.useRef<SVGGElement>(null);
+  const sunRef = React.useRef<SVGGElement>(null);
+  const moonRef = React.useRef<SVGGElement>(null);
+  const labelRef = React.useRef<HTMLDivElement>(null);
+  const [size, setSize] = React.useState({ W: 1440, H: 900 });
+  const motion = !night.reduced;
+
+  useFrame((f) => {
+    if (f.W !== size.W || f.H !== size.H) setSize({ W: f.W, H: f.H });
+    const svg = svgRef.current;
+    if (!svg) return;
+    svg.style.opacity = f.lines > 0 ? '1' : '0';
+    if (f.lines <= 0) return;
+    EDGES.forEach((e, i) => {
+      const a = f.byId[e.from], b = f.byId[e.to];
+      for (const el of [lineRefs.current[i], glowRefs.current[i]]) {
+        if (!el) continue;
+        el.setAttribute('x1', a.x.toFixed(1));
+        el.setAttribute('y1', a.y.toFixed(1));
+        el.setAttribute('x2', b.x.toFixed(1));
+        el.setAttribute('y2', b.y.toFixed(1));
+      }
+      const ln = lineRefs.current[i];
+      if (ln) ln.style.strokeDashoffset = String(1 - f.lines);
+      // light travelling the line, dependency → dependent
+      const pk = packetRefs.current[i] ?? [];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      const flow = game.flow(i);
+      const dur = Math.max(2.4, len / (48 * flow));
+      pk.forEach((c, k) => {
+        if (!c) return;
+        if (!motion || f.lines < 1) {
+          c.style.opacity = '0';
+          return;
+        }
+        const u = ((f.now / 1000 / dur + (i * 0.37 + k / pk.length)) % 1 + 1) % 1;
+        c.setAttribute('cx', (a.x + (b.x - a.x) * u).toFixed(1));
+        c.setAttribute('cy', (a.y + (b.y - a.y) * u).toFixed(1));
+        c.style.opacity = String(Math.sin(Math.PI * u) * 0.9);
+      });
+    });
+    const ring = ringRef.current;
+    if (ring) {
+      ring.style.opacity = String(f.lines);
+      const { cx, cy, rx, ry } = chartDisc(f.W, f.H, f.mobile);
+      const at = (hours: number, k = 1.0) => {
+        const a = (hours / 24) * Math.PI * 2 + Math.PI / 2; // noon at the top, midnight at the bottom
+        return { x: cx - Math.cos(a) * rx * k, y: cy - Math.sin(a) * ry * k };
+      };
+      const place = (g: SVGGElement | null, ha: number) => {
+        if (!g) return;
+        const p = at(12 + ha, 1.035);
+        g.setAttribute('transform', `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`);
+      };
+      place(sunRef.current, f.sky.sunHA);
+      place(moonRef.current, f.sky.moonHA);
+    }
+    // labels for lit lines
+    const box = labelRef.current;
+    if (box) {
+      box.style.opacity = f.lines >= 1 ? '1' : '0';
+      const kids = box.children;
+      for (let k = 0; k < kids.length; k++) {
+        const el = kids[k] as HTMLElement;
+        const i = Number(el.dataset.i);
+        const e = EDGES[i];
+        const a = f.byId[e.from], b = f.byId[e.to];
+        const off = Number(el.dataset.off ?? 0);
+        const u = 0.5 + off;
+        el.style.transform = `translate3d(${(a.x + (b.x - a.x) * u).toFixed(1)}px, ${(a.y + (b.y - a.y) * u).toFixed(1)}px, 0) translate(-50%, -50%)`;
+      }
+    }
+  });
+
+  const active = n.selected ?? n.hovered;
+  const { W, H } = size;
+  const disc = chartDisc(W, H, mobile);
+  const litList = EDGES.map((_, i) => edgeLit(i, active, n.routeFocus));
+  const litIdx = litList.flatMap((v, i) => (v ? [i] : []));
+
+  return (
+    <div className={cn('absolute inset-0', !visible && 'invisible')} aria-hidden="true">
+      <svg ref={svgRef} className="absolute inset-0 opacity-0" width={W} height={H}>
+        <defs>
+          <filter id="star-line-glow" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="3" />
+          </filter>
+          <filter id="packet-glow" x="-200%" y="-200%" width="500%" height="500%">
+            <feGaussianBlur stdDeviation="2" result="b" />
+            <feMerge>
+              <feMergeNode in="b" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+        {/* the planisphere: rim, hour ring, a faint graticule */}
+        <g ref={ringRef} className="text-foreground" style={{ opacity: 0 }}>
+          <ellipse cx={disc.cx} cy={disc.cy} rx={disc.rx} ry={disc.ry} fill="none" stroke="currentColor" strokeOpacity={0.14} />
+          <ellipse cx={disc.cx} cy={disc.cy} rx={disc.rx * 1.07} ry={disc.ry * 1.07} fill="none" stroke="currentColor" strokeOpacity={0.08} />
+          <ellipse cx={disc.cx} cy={disc.cy} rx={disc.rx * 0.5} ry={disc.ry * 0.5} fill="none" stroke="currentColor" strokeOpacity={0.05} strokeDasharray="2 6" />
+          <line x1={disc.cx - disc.rx} y1={disc.cy} x2={disc.cx + disc.rx} y2={disc.cy} stroke="currentColor" strokeOpacity={0.04} />
+          <line x1={disc.cx} y1={disc.cy - disc.ry} x2={disc.cx} y2={disc.cy + disc.ry} stroke="currentColor" strokeOpacity={0.04} />
+          {Array.from({ length: 96 }, (_, k) => {
+            const a = (k / 96) * Math.PI * 2 + Math.PI / 2;
+            const major = k % 4 === 0;
+            const six = k % 24 === 0;
+            const r0 = 1.0, r1 = six ? 1.07 : major ? 1.045 : 1.02;
+            return (
+              <line
+                key={k}
+                x1={disc.cx - Math.cos(a) * disc.rx * r0}
+                y1={disc.cy - Math.sin(a) * disc.ry * r0}
+                x2={disc.cx - Math.cos(a) * disc.rx * r1}
+                y2={disc.cy - Math.sin(a) * disc.ry * r1}
+                stroke="currentColor"
+                strokeOpacity={six ? 0.4 : major ? 0.22 : 0.1}
+              />
+            );
+          })}
+          {[0, 6, 12, 18].map((h) => {
+            const a = (h / 24) * Math.PI * 2 + Math.PI / 2;
+            return (
+              <text
+                key={h}
+                x={disc.cx - Math.cos(a) * disc.rx * 1.12}
+                y={disc.cy - Math.sin(a) * disc.ry * 1.12 + 4}
+                textAnchor="middle"
+                className="fill-faint-foreground font-mono text-[11px]"
+              >
+                {String(h).padStart(2, '0')}
+              </text>
+            );
+          })}
+          <g ref={sunRef}>
+            <circle r={4} fill="var(--ember)" />
+            <title>the sun's hour</title>
+          </g>
+          <g ref={moonRef}>
+            <circle r={3.5} fill="none" stroke="currentColor" strokeOpacity={0.8} />
+            <title>the moon's hour</title>
+          </g>
+        </g>
+
+        {/* constellation lines: real relationships, coloured by the routes they join */}
+        {EDGES.map((e, i) => {
+          const ra = PROJECT_BY_ID[e.from].route;
+          const rb = PROJECT_BY_ID[e.to].route;
+          const lit = litList[i];
+          const level = game.edgeLevel(i);
+          const density = Math.max(1, game.density(i));
+          return (
+            <g key={i} className="transition-opacity duration-150 ease-snap" style={{ opacity: lit ? 1 : lit === false ? 0.1 : 0.55 }}>
+              <line
+                ref={(el) => {
+                  glowRefs.current[i] = el;
+                }}
+                stroke={ROUTES[ra].stroke}
+                strokeWidth={4}
+                opacity={lit ? 0.35 : 0}
+                filter="url(#star-line-glow)"
+              />
+              <line
+                ref={(el) => {
+                  lineRefs.current[i] = el;
+                }}
+                stroke={ra === rb ? ROUTES[ra].stroke : `url(#cg-${i})`}
+                strokeWidth={(lit ? 1.4 : 0.9) + level * 0.3}
+                strokeLinecap="round"
+                pathLength={1}
+                strokeDasharray="1 1"
+                style={{ strokeDashoffset: 1 }}
+              />
+              {Array.from({ length: density }, (_, k) => (
+                <circle
+                  key={k}
+                  ref={(el) => {
+                    (packetRefs.current[i] ??= [])[k] = el;
+                  }}
+                  r={lit ? 1.9 : 1.3}
+                  fill={ROUTES[ra].stroke}
+                  filter="url(#packet-glow)"
+                  style={{ opacity: 0 }}
+                />
+              ))}
+            </g>
+          );
+        })}
+        <EdgeGradients />
+      </svg>
+      <div ref={labelRef} className="absolute inset-0 opacity-0">
+        {litIdx.map((i, k) => (
+          <span
+            key={i}
+            data-i={i}
+            data-off={((k % 3) - 1) * 0.12}
+            className="chrome pointer-events-auto absolute top-0 left-0 rounded-xs bg-background/80 px-1 whitespace-nowrap text-muted-foreground"
+            onContextMenu={(ev) => {
+              ev.preventDefault();
+              game.open({ kind: 'edge', index: i, x: ev.clientX, y: ev.clientY });
+            }}
+          >
+            {EDGES[i].label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** cross-route lines blend from one constellation's colour into the other's, along the line */
+function EdgeGradients() {
+  const refs = React.useRef<(SVGLinearGradientElement | null)[]>([]);
+  useFrame((f) => {
+    if (f.lines <= 0) return;
+    EDGES.forEach((e, i) => {
+      const g = refs.current[i];
+      if (!g) return;
+      const a = f.byId[e.from], b = f.byId[e.to];
+      g.setAttribute('x1', a.x.toFixed(1));
+      g.setAttribute('y1', a.y.toFixed(1));
+      g.setAttribute('x2', b.x.toFixed(1));
+      g.setAttribute('y2', b.y.toFixed(1));
+    });
+  });
+  return (
+    <defs>
+      {EDGES.map((e, i) => (
+        <linearGradient
+          key={i}
+          id={`cg-${i}`}
+          gradientUnits="userSpaceOnUse"
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+        >
+          <stop offset="0.15" stopColor={ROUTES[PROJECT_BY_ID[e.from].route].stroke} />
+          <stop offset="0.85" stopColor={ROUTES[PROJECT_BY_ID[e.to].route].stroke} />
+        </linearGradient>
+      ))}
+    </defs>
+  );
+}
+
+function ChartStars({ active, interactive, mobile, live, game, onOpen }: { active: boolean; interactive: boolean; mobile: boolean; live: NetworkLive; game: Game; onOpen: (id: string) => void }) {
+  const n = useNight();
+  const refs = React.useRef<Record<string, HTMLButtonElement | null>>({});
+  const [arrived, setArrived] = React.useState(false);
+  useFrame((f) => {
+    const now = f.swing >= 0.98;
+    if (now !== arrived) setArrived(now);
+    const { cx } = chartDisc(f.W, f.H, f.mobile);
+    for (const p of PROJECTS) {
+      const el = refs.current[p.id];
+      if (!el) continue;
+      const s = f.byId[p.id];
+      const left = s.x < cx;
+      el.dataset.side = left ? 'l' : 'r';
+      el.style.transform = `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0)`;
+      el.style.opacity = f.swing > 0.05 ? '1' : '0';
+    }
+  });
+  const activeId = n.selected ?? n.hovered;
+  const lit = activeId ? new Set([activeId, ...neighbours(activeId)]) : n.routeFocus ? new Set(PROJECTS.filter((p) => p.route === n.routeFocus).map((p) => p.id)) : null;
+  return (
+    <div className={cn('absolute inset-0', !interactive && 'invisible')}>
+      {PROJECTS.map((p, i) => {
+        const r = ROUTES[p.route];
+        const st = live.statusOf(p);
+        const sat = p.kind === 'satellite';
+        const dim = lit && !lit.has(p.id);
+        const sel = n.selected === p.id;
+        const showLabel = arrived && (!mobile || !sat || sel || n.hovered === p.id);
+        const rate = game.activated ? game.rate(p.id) : null;
+        return (
+          <button
+            key={p.id}
+            ref={(el) => {
+              refs.current[p.id] = el;
+            }}
+            type="button"
+            tabIndex={active ? 0 : -1}
+            aria-hidden={!active}
+            aria-label={`${p.name}: ${p.tagline}. ${STATUS_META[st].label}`}
+            aria-expanded={sel}
+            onClick={() => onOpen(p.id)}
+            onPointerEnter={() => night.hover(p.id)}
+            onPointerLeave={() => night.hover(null)}
+            onFocus={() => night.hover(p.id)}
+            onBlur={() => night.hover(null)}
+            onContextMenu={(ev) => {
+              ev.preventDefault();
+              game.open({ kind: 'node', id: p.id, x: ev.clientX, y: ev.clientY });
+            }}
+            className={cn(
+              'group/star absolute top-0 left-0 -mt-3 -ml-3 grid size-6 place-items-center rounded-full will-change-transform',
+              active && 'pointer-events-auto',
+            )}
+          >
+            <span
+              className={cn(
+                'pointer-events-none absolute top-1/2 flex -translate-y-1/2 flex-col whitespace-nowrap transition-opacity duration-150',
+                'group-data-[side=r]/star:left-7 group-data-[side=r]/star:items-start group-data-[side=l]/star:right-7 group-data-[side=l]/star:items-end',
+                dim ? 'opacity-25' : 'opacity-100',
+                !showLabel && 'opacity-0',
+              )}
+            >
+              <span className={cn('rounded-xs px-0.5 font-mono font-medium', sat ? 'text-[10.5px]' : 'text-xs', r.text)} style={{ textShadow: '0 0 6px var(--background), 0 0 2px var(--background)' }}>
+                {showLabel ? <Scramble key={`${p.id}-${arrived}`} text={p.name} trigger="mount" delay={i * 28} duration={520} /> : p.name}
+              </span>
+              <span className="chrome hidden px-0.5 group-hover/star:block group-focus-visible/star:block" style={{ textShadow: '0 0 6px var(--background)' }}>
+                {p.tagline}
+                {rate !== null && <span className="ml-1.5 text-ember tabular">{rate.toFixed(2)}/s</span>}
+              </span>
+            </span>
+            {sel && <span className="pointer-events-none absolute inset-[-3px] rounded-full border" style={{ borderColor: r.stroke }} />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ChartChrome({ live, settled, mobile }: { live: NetworkLive; settled: boolean; mobile: boolean }) {
+  const { online, total } = live.nominal;
+  return (
+    <>
+      <header className={cn('pointer-events-auto absolute top-5 left-5 z-30 flex flex-col gap-1.5 sm:top-6 sm:left-8', !settled && 'invisible')}>
+        <p className="font-display text-2xl text-foreground sm:text-3xl" aria-hidden="true">
+          <Scramble text="Star chart" trigger="mount" />
+        </p>
+        <div className="chrome flex flex-wrap items-center gap-x-3 gap-y-1">
+          <StatusBadge status={online === total ? 'online' : 'deploying'}>{`${online}/${total} NOMINAL`}</StatusBadge>
+          <span>
+            last sync <span className="text-muted-foreground">{live.systemSyncedAt ? <RelativeTime date={live.systemSyncedAt} tick={1000} /> : '--'}</span>
+          </span>
+        </div>
+        {!mobile && <p className="chrome max-w-[34ch] leading-relaxed">Lines are real dependencies; light runs from what is depended on to what depends on it.</p>}
+      </header>
+      {!mobile && settled && <Telemetry live={live} />}
+      {settled && <Legend mobile={mobile} />}
+    </>
+  );
+}
+
+function Telemetry({ live }: { live: NetworkLive }) {
+  const s = live.system?.status === 'online' ? live.system : null;
+  const unreachable = live.systemFailed || live.system?.status === 'offline';
+  const days = live.activity?.pushesByDay ?? null;
+  const pushes = live.activity ? live.activity.totalPushes : null;
+  return (
+    <aside aria-label="OptiPlex telemetry" className="pointer-events-auto absolute top-6 right-8 z-30 flex flex-col items-end gap-2">
+      <div className="flex items-start gap-5">
+        <Readout label="cpu" value={s?.cpu != null ? Math.round(s.cpu) : null} unit="%" size="sm" />
+        <Readout label="mem" value={s?.memory != null ? Math.round(s.memory) : null} unit="%" size="sm" />
+        <Readout label="services" value={s ? `${s.services.running}/${s.services.total}` : null} size="sm" />
+        <Readout label="crons" value={s ? <span className={s.crons.error ? 'text-status-advisory' : undefined}>{`${s.crons.ok}/${s.crons.total}`}</span> : null} size="sm" />
+        <div className="flex items-end gap-2">
+          <Readout label="pushes / 7d" value={pushes} size="sm" />
+          {days && <Sparkline values={days} width={48} height={14} label={`${pushes} pushes in the last 7 days`} className="mb-4" />}
+        </div>
+      </div>
+      <p className="chrome" aria-live="polite">
+        {unreachable ? 'optiplex unreachable — no readings to show' : s ? (s.uptime ? `optiplex up ${s.uptime}` : 'optiplex') : 'reaching optiplex…'}
+      </p>
+    </aside>
+  );
+}
+
+function Legend({ mobile }: { mobile: boolean }) {
+  const n = useNight();
+  const projects = PROJECTS.filter((p) => p.kind === 'project').length;
+  return (
+    <nav aria-label="Constellations" className={cn('pointer-events-auto absolute z-30 flex flex-col gap-2', mobile ? 'top-[88px] right-3 left-3' : 'bottom-5 left-8 max-w-[34rem]')}>
+      <ul className={cn('flex flex-wrap items-center gap-1', mobile && 'justify-center')}>
+        {ROUTE_ORDER.map((route) => {
+          const r = ROUTES[route];
+          const count = PROJECTS.filter((p) => p.route === route).length;
+          const on = n.routeFocus === route;
+          return (
+            <li key={route}>
+              <Button
+                variant="chrome"
+                aria-pressed={on}
+                data-state={on ? 'on' : 'off'}
+                onClick={() => {
+                  night.select(null);
+                  night.setRouteFocus(on ? null : route);
+                }}
+                className="gap-1.5"
+              >
+                <span className="h-0.5 w-3.5 rounded-full" style={{ background: r.stroke }} aria-hidden />
+                <span className={on ? r.text : undefined}>{r.name}</span>
+                <span className="text-faint-foreground tabular">{count}</span>
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      {!mobile && (
+        <p className="chrome flex items-center gap-3 pl-2">
+          <span>{projects} projects</span>
+          <span>{PROJECTS.length - projects} small builds</span>
+          <span>brighter = more commits</span>
+          <span>ring = standby</span>
+          <span className="text-faint-foreground/80">
+            <Kbd>esc</Kbd> clears
+          </span>
+        </p>
+      )}
+    </nav>
+  );
+}
+
+/* ═════════════════════════ shared chrome ═════════════════════════ */
+
+function ModeSwitch({ mode, mobile }: { mode: 'ocean' | 'chart'; mobile: boolean }) {
+  const up = mode === 'ocean';
+  return (
+    <div className={cn('pointer-events-auto absolute left-1/2 z-30 -translate-x-1/2', mobile ? 'bottom-4' : 'bottom-6')}>
+      <Button
+        variant="outline"
+        size="sm"
+        className="gap-2 rounded-full border-border-strong bg-background/70 px-4 font-mono text-xs backdrop-blur-md"
+        onClick={() => night.setMode(up ? 'chart' : 'ocean')}
+      >
+        {up ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}
+        {up ? 'Look up at the star chart' : 'Look down at the sea'}
+      </Button>
+    </div>
+  );
+}
+
+function PositionedDetail({ project, live, mode, onClose, onSelect, onShowcase }: { project: Project; live: NetworkLive; mode: 'ocean' | 'chart'; onClose: () => void; onSelect: (id: string) => void; onShowcase: () => void }) {
+  const ref = React.useRef<HTMLElement>(null);
+  useFrame((f: Frame) => {
+    const el = ref.current;
+    if (!el) return;
+    const s = f.byId[project.id];
+    const w = 360;
+    const h = el.offsetHeight;
+    let x: number, y: number;
+    if (mode === 'ocean') {
+      const right = s.x < f.W * 0.58;
+      x = right ? s.x + 40 : s.x - 40 - w;
+      y = Math.min(f.hor + 28, f.H - h - 84);
+    } else {
+      const { cx } = chartDisc(f.W, f.H, f.mobile);
+      const right = s.x < cx;
+      x = right ? s.x + 150 : s.x - 150 - w;
+      y = s.y - 70;
+    }
+    x = Math.min(Math.max(16, x), f.W - w - 16);
+    y = Math.min(Math.max(96, y), f.H - h - 76);
+    el.style.transform = `translate3d(${x.toFixed(0)}px, ${y.toFixed(0)}px, 0)`;
+  });
+  return <DetailCard ref={ref} project={project} live={live} mode={mode} onClose={onClose} onSelect={onSelect} onShowcase={onShowcase} />;
+}
+
+function GameHud({ tp, rate, mobile }: { tp: number; rate: number; mobile: boolean }) {
+  return (
+    <div className={cn('panel pointer-events-auto absolute z-30 flex items-center gap-4 px-3.5 py-2', mobile ? 'top-[136px] left-3' : 'right-8 bottom-20')} aria-live="off">
+      <span className="chrome">network optimizer</span>
+      <Readout label="throughput" value={tp.toFixed(1)} unit="TP" size="sm" />
+      <Readout label="rate" value={`+${rate.toFixed(2)}`} unit="/s" size="sm" />
+      {!mobile && <span className="chrome max-w-28 leading-tight">right-click a star or label to upgrade</span>}
+    </div>
+  );
+}
+
+function UpgradePopup({ game }: { game: Game }) {
+  const { popup, opt } = game;
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) game.setPopup(null);
+    };
+    window.addEventListener('pointerdown', onDown);
+    return () => window.removeEventListener('pointerdown', onDown);
+  }, [game]);
+  if (!popup || !opt) return null;
+  let title: string, info: string, cost: number | null, upgrade: () => boolean;
+  if (popup.kind === 'node') {
+    const level = opt.state.nodes[popup.id]?.level ?? 0;
+    title = PROJECT_BY_ID[popup.id].name;
+    cost = opt.getNodeUpgradeCost(popup.id);
+    info = `level ${level}${cost === null ? ' (max)' : ` → ${level + 1}`} · ${opt.getNodeRate(popup.id).toFixed(2)} TP/s`;
+    upgrade = () => opt.upgradeNode(popup.id);
+  } else {
+    const e = EDGES[popup.index];
+    const level = opt.state.edges[popup.index]?.level ?? 0;
+    title = e.label;
+    cost = opt.getEdgeUpgradeCost(popup.index);
+    info = `level ${level}${cost === null ? ' (max)' : ` → ${level + 1}`} · ${opt.getEdgeFlowMultiplier(popup.index)}× flow`;
+    upgrade = () => opt.upgradeEdge(popup.index);
+  }
+  const affordable = cost !== null && opt.state.tp >= cost;
+  return (
+    <div ref={ref} role="dialog" aria-label={`Upgrade ${title}`} className="pointer-events-auto fixed z-50 flex w-56 flex-col gap-2 rounded-md border border-border-strong bg-popover p-3 shadow-xl" style={{ left: popup.x, top: popup.y }}>
+      <span className="font-mono text-sm text-foreground">{title}</span>
+      <span className="chrome">{info}</span>
+      {cost !== null && (
+        <Button size="sm" variant={affordable ? 'default' : 'outline'} disabled={!affordable} onClick={() => upgrade()} autoFocus>
+          Upgrade for {cost} TP
+        </Button>
+      )}
+    </div>
+  );
+}
+
