@@ -45,6 +45,10 @@ export interface Mount {
   profile: Float32Array;
   /** chart light period, seconds; 0 = unlit */
   period: number;
+  /** fraction of the radius where the cone meets the pedestal: where cables land */
+  foot: number;
+  /** pushed this week: an open crater at the summit, venting */
+  caldera: number;
 }
 
 const ROUTE_INDEX: Record<string, number> = { core: 0, hardware: 1, software: 2, claude: 3, config: 4, automation: 5 };
@@ -65,7 +69,8 @@ export function buildMounts(survey: Survey | null, pushes: ActivityPush[] | null
     let data = 0;
     let guyot = 0;
     if (surveyed && total! > 0) {
-      data = 26 * Math.log2(1 + total!);
+      // log, and gentle: a 1,000-commit year stands about twice as tall as a 40-commit one
+      data = 17 * Math.log2(1 + total!);
       // ring k (k = 0 at the rim, oldest week) adds its week's commits as you climb inward
       const w = weeks!;
       const n = w.length;
@@ -83,17 +88,26 @@ export function buildMounts(survey: Survey | null, pushes: ActivityPush[] | null
         const next = total! - cum[Math.min(n, j0 + 1)];
         profile[s] = (below + (next - below) * f) / total!;
       }
-      // soften the steps a little so a week reads as a slope, not a wall
-      const sm = profile.slice();
-      for (let s = 1; s < 63; s++) sm[s] = (profile[s - 1] + 2 * profile[s] + profile[s + 1]) / 4;
-      profile.set(sm);
+      // soften the steps so a busy week reads as a steep slope, never a sheer wall (no drums)
+      for (let pass = 0; pass < 5; pass++) {
+        const sm = profile.slice();
+        for (let s = 1; s < 63; s++) sm[s] = (profile[s - 1] + 2 * profile[s] + profile[s + 1]) / 4;
+        sm[0] = (2 * profile[0] + profile[1]) / 3;
+        profile.set(sm);
+      }
       const recent = w.slice(-8).reduce((a, b) => a + b, 0);
       guyot = recent === 0 ? 1 : 0;
     } else if (surveyed) {
       guyot = 1; // surveyed and silent for a year: an extinct seamount
     }
     const week = p.repo ? (pushes ? pushes.filter((x) => x.repo === p.repo).reduce((a, x) => a + (x.commits ?? 1), 0) : null) : null;
+    // where the commit-built cone gives way to the pedestal: cables land there, at the foot
+    let edge = 0;
+    for (let s = 0; s < 64; s++) if (profile[s] > 0.04) edge = s / 63;
+    const foot = Math.min(0.9, Math.max(0.42, edge + 0.1));
     return {
+      foot,
+      caldera: week && week > 0 && data > 0 ? 1 : 0,
       id: p.id,
       project: p,
       radius,
@@ -167,6 +181,7 @@ export function seabedCpu(noise: Uint8Array, mounts: Mount[], pos: Pt[], x: numb
     const k = Math.floor(s);
     const prof = m.profile[k] + (m.profile[Math.min(63, k + 1)] - m.profile[k]) * (s - k);
     h += m.pedestal * (bell + (mesa - bell) * m.guyot) + m.data * prof;
+    h -= m.caldera * (m.data + m.pedestal) * 0.14 * (1 - smoothstep(0, 0.13, u));
   });
   return h;
 }
@@ -245,7 +260,7 @@ export function roundCorners(pts: Pt[], r = 16): Pt[] {
  * the ocean form is a slack curve that lies on the seabed; the graph form is the metro
  * route. Packed for the GPU as PATH_SAMPLES x EDGES RGBA floats.
  */
-export function cablePaths(ocean: Pt[], graph: Pt[], routes: Pt[][] | null, radii: number[] = []): Float32Array {
+export function cablePaths(ocean: Pt[], graph: Pt[], routes: Pt[][] | null, landing: number[] = []): Float32Array {
   const idx: Record<string, number> = Object.fromEntries(PROJECTS.map((p, i) => [p.id, i]));
   const n = PATH_SAMPLES;
   const data = new Float32Array(n * EDGES.length * 4);
@@ -258,8 +273,8 @@ export function cablePaths(ocean: Pt[], graph: Pt[], routes: Pt[][] | null, radi
     // slack: a cable laid by a ship bows to one side, more on long runs
     const bow = (hash(e.from + e.to, 3) - 0.5) * 2 * Math.min(140, len * 0.22);
     // on the seabed a cable lands at the foot of each seamount, not on its summit
-    const ra = Math.min((radii[ia] ?? 0) * 0.4, len * 0.3);
-    const rb = Math.min((radii[ib] ?? 0) * 0.4, len * 0.3);
+    const ra = Math.min(landing[ia] ?? 0, len * 0.38);
+    const rb = Math.min(landing[ib] ?? 0, len * 0.38);
     const ux = dx / len, uz = dz / len;
     const wig = (hash(e.to + e.from, 4) - 0.5) * Math.min(40, len * 0.06);
     const GA = graph[ia], GB = graph[ib];

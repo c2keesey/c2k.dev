@@ -110,6 +110,14 @@ function stopAt(alt: number) {
   const t = smooth(0, 1, (alt - a.alt) / (b.alt - a.alt));
   const s = {} as Stop;
   for (const k of ['bg', 'ink', 'sky', 'horizon', 'water', 'deep'] as const) s[k] = mixLch(a[k], b[k], t);
+  // the minutes the sun sits on the water: the page passes through mid-tones here, so it
+  // takes the sunset's colour rather than going grey on the way between night and day
+  const bump = Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (alt + 1.5) / 5.5))));
+  if (bump > 0) {
+    s.bg = [s.bg[0], s.bg[1] + 0.07 * bump, mixHue(s.bg[2], 45, 0.9 * bump)];
+    s.water = [s.water[0], s.water[1] + 0.03 * bump, mixHue(s.water[2], 255, 0.3 * bump)];
+    s.deep = [s.deep[0], s.deep[1] + 0.02 * bump, s.deep[2]];
+  }
   s.alt = alt;
   return s;
 }

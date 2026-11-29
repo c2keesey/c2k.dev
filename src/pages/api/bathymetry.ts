@@ -3,8 +3,9 @@ export const prerender = false;
 /**
  * The survey behind the seafloor: weekly commit counts for every public repo that a
  * project in src/data/projects.ts names, from GitHub's stats/commit_activity (the last
- * 52 weeks, oldest first). Private repos are skipped without naming them: their
- * seamounts stay "unsurveyed" on the chart.
+ * 52 weeks, oldest first). Only the weekly totals are kept. Private repos count too when
+ * projects.ts already names the project publicly; company repos (MAIA) are never
+ * surveyed and stay "unsurveyed" on the chart.
  *
  * GitHub computes these stats lazily and answers 202 while it works, so each repo is
  * retried a few times, and whatever we got is cached for 6 hours, on disk as well. A
@@ -17,6 +18,8 @@ import { join } from 'node:path';
 import { PROJECTS } from '@/data/projects';
 
 const OWNER = 'c2keesey';
+/** repos that are never surveyed, public or not (MAIA is a company repo) */
+const UNSURVEYED = new Set(['maia-analytics']);
 const TTL = 6 * 60 * 60 * 1000;
 
 export interface Survey {
@@ -25,14 +28,17 @@ export interface Survey {
   /** unix ms of the first week in each series */
   from: number | null;
   surveyedAt: number;
+  /** survey rules version: a cache from older rules is resurveyed */
+  v?: number;
 }
+const VERSION = 2;
 
 // kept on disk too, so a restart doesn't mean an unsurveyed chart while GitHub recomputes
 const DISK = join(tmpdir(), 'c2k-bathymetry.json');
 let cache: { at: number; body: Survey } | null = (() => {
   try {
     const body = JSON.parse(readFileSync(DISK, 'utf8')) as Survey;
-    return Object.keys(body.weeks ?? {}).length ? { at: body.surveyedAt, body } : null;
+    return Object.keys(body.weeks ?? {}).length && body.v === VERSION ? { at: body.surveyedAt, body } : null;
   } catch {
     return null;
   }
@@ -51,10 +57,10 @@ async function survey(): Promise<Survey> {
 
   await Promise.all(
     repos.map(async (repo) => {
-      const meta = await fetch(`https://api.github.com/repos/${OWNER}/${repo}`, { headers, signal: AbortSignal.timeout(4000) }).catch(() => null);
-      if (!meta?.ok) return; // missing or not ours to show
-      const info = (await meta.json()) as { private?: boolean };
-      if (info.private) {
+      // Private repos are surveyed too, but only for projects projects.ts already names in
+      // public (so the name isn't news), and only as weekly totals: no messages, no other
+      // repo names ever leave this function. Company repos stay unsurveyed.
+      if (UNSURVEYED.has(repo)) {
         delete weeks[repo];
         return;
       }
@@ -74,14 +80,14 @@ async function survey(): Promise<Survey> {
       }
     }),
   );
-  return { weeks, from, surveyedAt: Date.now() };
+  return { weeks, from, surveyedAt: Date.now(), v: VERSION };
 }
 
 let attemptedAt = 0;
 const RETRY = 15 * 60_000;
 
 export async function GET() {
-  if (cache && Date.now() - cache.at < TTL) return respond(cache.body);
+  if (cache && cache.body.v === VERSION && Date.now() - cache.at < TTL) return respond(cache.body);
   // a survey that came back empty (rate limit, outage) isn't retried for a while
   if (Date.now() - attemptedAt < RETRY && !inflight) {
     if (cache) return respond(cache.body);

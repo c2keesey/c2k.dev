@@ -537,3 +537,8 @@
     inset: -8px -4px;
   }
 }
+/* a label that would sit on a nearer one steps back; it comes forward when focused */
+.seamount[data-culled]:not(:focus-visible):not(.is-open) {
+  opacity: 0;
+  pointer-events: none;
+}

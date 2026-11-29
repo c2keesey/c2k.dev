@@ -61,8 +61,8 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
   const mounts = React.useMemo<Mount[]>(() => buildMounts(survey, live.activity?.pushes ?? null, mobile ? 0.62 : 1), [survey, live.activity, mobile]);
 
   // shared state the per-frame callback reads without re-subscribing
-  const st = React.useRef({ mode, net, arrived, labelsIn, mobile });
-  st.current = { mode, net, arrived, labelsIn, mobile };
+  const st = React.useRef({ mode, net, arrived, labelsIn, mobile, focusId: null as string | null });
+  st.current = { mode, net, arrived, labelsIn, mobile, focusId: null };
 
   /* ── stage size ── */
   React.useLayoutEffect(() => {
@@ -140,7 +140,29 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
   React.useEffect(() => {
     const e = engineRef.current;
     if (!e) return;
+    let frame = 0;
+    const sizes: { w: number; h: number }[] = [];
+    const order = PROJECTS.map((_, i) => i);
     e.onProject = (pr: Projected) => {
+      // measure the plates now and then (reads before any writes this frame)
+      if (frame++ % 90 === 0 || sizes.length === 0) {
+        labelEls.current.forEach((el, i) => (sizes[i] = { w: el?.offsetWidth ?? 0, h: el?.offsetHeight ?? 0 }));
+      }
+      // no label sits on another: the one being looked at first, then seamounts before
+      // knolls, nearer before farther; whatever still collides steps back until focused
+      const focusI = st.current.focusId ? PROJECTS.findIndex((p) => p.id === st.current.focusId) : -1;
+      order.sort((a, b) => (a === focusI ? -1 : b === focusI ? 1 : 0) || (PROJECTS[a].kind === PROJECTS[b].kind ? pr.depth[a] - pr.depth[b] : PROJECTS[a].kind === 'project' ? -1 : 1));
+      const placed: [number, number, number, number][] = [];
+      const culled = new Set<number>();
+      for (const i of order) {
+        const x = pr.x[i], y = pr.y[i];
+        if (Number.isNaN(x) || !sizes[i]) continue;
+        const sc = Math.max(0.8, Math.min(1.08, 1250 / pr.depth[i]));
+        const w = sizes[i].w * sc, h = sizes[i].h * sc;
+        const r: [number, number, number, number] = [x - w / 2 - 2, y - h - 2, x + w / 2 + 2, y + 1];
+        if (i !== focusI && placed.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) culled.add(i);
+        else placed.push(r);
+      }
       for (let i = 0; i < labelEls.current.length; i++) {
         const el = labelEls.current[i];
         if (!el) continue;
@@ -154,6 +176,8 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
         el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%) scale(${s.toFixed(3)})`;
         el.style.transformOrigin = '50% 100%';
         el.style.zIndex = String(Math.round(3000 - pr.depth[i] / 2));
+        if (culled.has(i)) el.dataset.culled = '';
+        else delete el.dataset.culled;
       }
       for (let i = 0; i < cableEls.current.length; i++) {
         const el = cableEls.current[i];
@@ -257,6 +281,7 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
   }, [motion]);
   const selectedRef = React.useRef(selected);
   selectedRef.current = selected;
+  st.current.focusId = selected ?? hovered;
 
   // closing a survey hands focus back to the seamount it was about
   const prevSel = React.useRef<string | null>(null);

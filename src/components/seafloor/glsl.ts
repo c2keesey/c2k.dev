@@ -12,6 +12,7 @@ export const SEABED = /* glsl */ `
 #define N_MOUNTS ${N_MOUNTS}
 uniform vec4 uMount[N_MOUNTS];   // x, z, radius, pedestal height
 uniform vec4 uMountB[N_MOUNTS];  // data height, guyot (0..1), surveyed (0/1), route index
+uniform vec4 uMountC[N_MOUNTS];  // vent rate, light period (s, 0 = unlit), status index, caldera (0/1)
 uniform sampler2D uProfiles;     // 64 x N_MOUNTS: the commit-built profile, summit at u=0
 uniform sampler2D uNoise;        // 256 x 256 value noise
 uniform vec3 uRoute[6];
@@ -46,6 +47,8 @@ float seabedFull(vec2 p, out vec3 tint, out float tw, out float unsurv) {
     if (u >= 1.0) continue;
     vec4 b = uMountB[i];
     float c = m.w * pedestal(u, b.y) + b.x * profileAt(i, u);
+    // pushed this week: the summit opens into a crater
+    c -= uMountC[i].w * (b.x + m.w) * 0.14 * (1.0 - smoothstep(0.0, 0.13, u));
     h += c;
     float w = c * c;
     tsum += uRoute[int(b.w)] * w;
@@ -133,12 +136,15 @@ void main() {
 export const TERRAIN_VERT = /* glsl */ `
 ${SEABED}
 uniform float uRelief;
+uniform vec3 uSunVec;     // unit vector toward the real sun
+uniform float uShadow;    // how much the low sun throws shadows (0 when it's down or overhead)
 varying float vH;
 varying vec3 vTint;
 varying float vTw;
 varying float vUns;
 varying vec3 vWorld;
 varying vec3 vN;
+varying float vShadow;
 void main() {
   vec2 p = position.xz;
   vec3 tint; float tw; float un;
@@ -147,6 +153,25 @@ void main() {
   float hx = seabed(p + vec2(e, 0.0));
   float hz = seabed(p + vec2(0.0, e));
   vN = normalize(vec3((h - hx) * uRelief, e, (h - hz) * uRelief));
+  // long shadows: each seamount throws a tapering wedge away from the sun, as long as
+  // its height over the tangent of the sun's real altitude
+  float sh = 0.0;
+  if (uShadow > 0.001) {
+    vec2 sd = normalize(uSunVec.xz + 1e-5);
+    float tanAlt = max(uSunVec.y / max(length(uSunVec.xz), 1e-3), 0.06);
+    for (int i = 0; i < N_MOUNTS; i++) {
+      vec4 m = uMount[i];
+      vec2 rel = p - m.xy;
+      float along = -dot(rel, sd);
+      if (along <= 0.0) continue;
+      float L = min((m.w + uMountB[i].x) / tanAlt, 2400.0);
+      if (along >= L) continue;
+      float perp = abs(dot(rel, vec2(-sd.y, sd.x)));
+      float w = m.z * 0.5 * (1.0 - along / L) + 4.0;
+      sh = max(sh, (1.0 - smoothstep(w * 0.55, w, perp)) * smoothstep(m.z * 0.25, m.z * 0.6, along) * (1.0 - along / L * 0.6));
+    }
+  }
+  vShadow = sh * uShadow * uRelief;
   vH = h;
   vTint = tint;
   vTw = tw;
@@ -177,6 +202,10 @@ uniform vec4 uPing;       // x, z, radius, strength: a sonar ping spreading over
 uniform vec3 uSunCol;
 uniform vec2 uSunDir;
 uniform float uShafts;
+uniform vec3 uSunVec;
+uniform vec3 uWarm;       // the low sun's colour on the slopes facing it
+uniform float uWarmAmt;
+varying float vShadow;
 varying float vH;
 varying vec3 vTint;
 varying float vTw;
@@ -201,6 +230,15 @@ void main() {
   float scan = line(vWorld.z / 4.5, 0.6) * (0.25 + 0.75 * shade) * smoothstep(0.0, 0.08, relief + 0.02);
   vec3 col = ground + (uInk - ground) * scan * uScan * (1.0 - uFlat);
   col += (shade - 0.6) * 0.05 * (1.0 - uFlat) * length(uInk - ground);
+
+  // the low sun: amber on the slopes that face it, long cool shadows behind the seamounts
+  if (uWarmAmt > 0.001) {
+    float facing = clamp(dot(n, uSunVec), 0.0, 1.0);
+    // the whole floor takes a little of the light; the shadows stay cool
+    col = mix(col, col * (0.7 + 0.3 * uWarm), uWarmAmt * 0.5 * (1.0 - uFlat));
+    col = mix(col, col * vec3(0.55, 0.6, 0.75), vShadow);
+    col += uWarm * pow(facing, 1.6) * uWarmAmt * 0.7 * (1.0 - vShadow) * (1.0 - uFlat);
+  }
 
   // caustics drifting over the floor
   if (uCaustic > 0.001) {
@@ -238,6 +276,8 @@ void main() {
   if (uPing.w > 0.001) {
     float r = length(vWorld.xz - uPing.xy);
     float ring = exp(-pow((r - uPing.z) / 70.0, 2.0)) + 0.35 * exp(-pow((r - uPing.z * 0.82) / 40.0, 2.0));
+    // the return lingers behind the front, fading back toward the ship
+    ring += r < uPing.z ? 0.38 * exp(-(uPing.z - r) / 520.0) : 0.0;
     col = mix(col, ink, clamp(ring * uPing.w * (minor * 0.9 + major + 0.2 + scan * 0.6), 0.0, 1.0));
   }
   gl_FragColor = vec4(col, 1.0);
@@ -387,7 +427,6 @@ ${SEABED}
 uniform float uRelief;
 uniform float uTime;
 uniform float uSize;
-uniform vec4 uMountC[N_MOUNTS];  // vent rate, light period (s, 0 = unlit), status index, lit
 uniform vec3 uStatus[5];
 attribute float aMount;
 attribute float aKind;   // 0 = the light, 1+ = a vent particle (rank)
@@ -450,8 +489,10 @@ export const SNOW_VERT = /* glsl */ `
 uniform float uTime;
 uniform float uSize;
 uniform vec3 uCamPos;
+uniform float uGlow;      // after dark some of the drift lights up when it's disturbed
 attribute float aSeed;
 varying float vA;
+varying float vFlash;
 void main() {
   vec3 box = vec3(1800.0, 1400.0, 1800.0);
   vec3 p = position * box + vec3(sin(uTime * 0.05 + aSeed * 9.0) * 30.0, -uTime * (6.0 + aSeed * 8.0), uTime * 4.0);
@@ -460,18 +501,23 @@ void main() {
   gl_Position = c;
   float d = length(p - uCamPos);
   vA = (1.0 - smoothstep(300.0, 1100.0, d)) * smoothstep(20.0, 120.0, d);
-  gl_PointSize = uSize * (0.6 + aSeed) * clamp(500.0 / d, 0.3, 3.0);
+  float flash = pow(max(0.0, sin(uTime * (0.35 + aSeed * 0.5) + aSeed * 61.0)), 18.0) * step(0.55, fract(aSeed * 13.7));
+  vFlash = flash * uGlow;
+  vA *= 1.0 + vFlash * 3.0;
+  gl_PointSize = uSize * (0.6 + aSeed) * clamp(500.0 / d, 0.3, 3.0) * (1.0 + vFlash * 1.4);
 }
 `;
 
 export const SNOW_FRAG = /* glsl */ `
 uniform vec3 uColor;
+uniform vec3 uBio;
 uniform float uAlpha;
 varying float vA;
+varying float vFlash;
 void main() {
   vec2 q = gl_PointCoord * 2.0 - 1.0;
   float r = dot(q, q);
   if (r > 1.0) discard;
-  gl_FragColor = vec4(uColor, exp(-r * 3.0) * vA * uAlpha);
+  gl_FragColor = vec4(mix(uColor, uBio, clamp(vFlash * 1.5, 0.0, 1.0)), exp(-r * 3.0) * vA * uAlpha);
 }
 `;

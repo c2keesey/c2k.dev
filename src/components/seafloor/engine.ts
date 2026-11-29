@@ -170,6 +170,10 @@ export class SeafloorEngine {
       uCaustic: { value: 0 },
       uFocus: { value: new THREE.Vector4() },
       uPing: { value: new THREE.Vector4() },
+      uSunVec: { value: new THREE.Vector3(0, 1, 0) },
+      uShadow: { value: 0 },
+      uWarm: { value: new THREE.Vector3(1, 0.7, 0.4) },
+      uWarmAmt: { value: 0 },
       uWidth: { value: 1.6 },
       uAlpha: { value: 1 },
       uSize: { value: 6 },
@@ -191,7 +195,7 @@ export class SeafloorEngine {
   }
 
   private build() {
-    const seabedU = ['uMount', 'uMountB', 'uProfiles', 'uNoise', 'uRoute'];
+    const seabedU = ['uMount', 'uMountB', 'uMountC', 'uProfiles', 'uNoise', 'uRoute'];
 
     // water volume
     const tri = new THREE.BufferGeometry();
@@ -232,7 +236,7 @@ export class SeafloorEngine {
     const terrain = new THREE.Mesh(
       g,
       this.mat(TERRAIN_VERT, TERRAIN_FRAG, [
-        ...seabedU, 'uRelief', 'uLow', 'uHigh', 'uInk', 'uFog', 'uFogDensity', 'uInkAlpha', 'uScan', 'uLightDir', 'uSweep', 'uSweepOn', 'uFlat', 'uTime', 'uCaustic', 'uFocus', 'uPing', 'uSunCol', 'uSunDir', 'uShafts',
+        ...seabedU, 'uRelief', 'uLow', 'uHigh', 'uInk', 'uFog', 'uFogDensity', 'uInkAlpha', 'uScan', 'uLightDir', 'uSweep', 'uSweepOn', 'uFlat', 'uTime', 'uCaustic', 'uFocus', 'uPing', 'uSunCol', 'uSunDir', 'uShafts', 'uSunVec', 'uShadow', 'uWarm', 'uWarmAmt',
       ], { extensions: { derivatives: true } as never }),
     );
     terrain.frustumCulled = false;
@@ -374,11 +378,11 @@ export class SeafloorEngine {
     const snowG = new THREE.BufferGeometry();
     snowG.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
     snowG.setAttribute('aSeed', new THREE.BufferAttribute(snowSeed, 1));
-    const snowU = { ...this.u, uAlpha: { value: 0.5 }, uSize: { value: 2.2 }, uColor: { value: new THREE.Vector3(1, 1, 1) } };
+    const snowU = { ...this.u, uAlpha: { value: 0.5 }, uSize: { value: 2.2 }, uColor: { value: new THREE.Vector3(1, 1, 1) }, uBio: { value: new THREE.Vector3(0.45, 1, 0.85) }, uGlow: { value: 0 } };
     const snowMat = new THREE.ShaderMaterial({
       vertexShader: SNOW_VERT,
       fragmentShader: SNOW_FRAG,
-      uniforms: pick(snowU, ['uTime', 'uSize', 'uCamPos', 'uColor', 'uAlpha']),
+      uniforms: pick(snowU, ['uTime', 'uSize', 'uCamPos', 'uColor', 'uAlpha', 'uBio', 'uGlow']),
       transparent: true,
       depthWrite: false,
     });
@@ -419,7 +423,7 @@ export class SeafloorEngine {
   setLayout(ocean: Pt[], graph: Pt[], routes: Pt[][] | null) {
     this.ocean = ocean;
     this.graph = graph;
-    const paths = cablePaths(ocean, graph, routes, this.mounts.map((m) => m.radius));
+    const paths = cablePaths(ocean, graph, routes, this.mounts.map((m) => m.radius * m.foot));
     this.paths = paths;
     // every ribbon vertex carries its own offset and its neighbours' (for the ribbon's direction)
     const n = PATH_SAMPLES;
@@ -461,7 +465,7 @@ export class SeafloorEngine {
       const B = this.u.uMountB.value[i] as THREE.Vector4;
       B.set(m.data, m.guyot, m.surveyed ? 1 : 0, m.route);
       const C = this.u.uMountC.value[i] as THREE.Vector4;
-      C.set(Math.min(28, m.week ?? 0), m.period, 0, 0);
+      C.set(Math.min(28, m.week ?? 0), m.period, C.z, m.caldera);
       // profile texture is 8-bit: keep the CPU mirror on the same quantised values
       for (let s = 0; s < 64; s++) m.profile[s] = Math.round(m.profile[s] * 255) / 255;
     });
@@ -682,6 +686,14 @@ export class SeafloorEngine {
     u.uDepth.value = depth;
     u.uPage.value.copy(page);
     u.uLightDir.value.set(Math.sin(az) * 0.8, -Math.cos(az) * 0.8);
+    // the low sun over the chart: warm light on the slopes facing it, long shadows behind
+    const sAz = (p.az * Math.PI) / 180;
+    const sAlt = (Math.max(p.alt, 2) * Math.PI) / 180;
+    u.uSunVec.value.set(Math.sin(sAz) * Math.cos(sAlt), Math.sin(sAlt), -Math.cos(sAz) * Math.cos(sAlt)).normalize();
+    const lowSun = smoothstep(-1.5, 1.5, p.alt) * (1 - smoothstep(14, 32, p.alt));
+    u.uShadow.value = lowSun * (1 - m) * (this.opts.reducedMotion ? 0.8 : 1);
+    u.uWarm.value.copy(mixV(v3(p.rgb.ember), v3(p.rgb.horizon), 0.35));
+    u.uWarmAmt.value = lowSun * (0.55 + 0.45 * p.glow) * (1 - m);
 
     // the ground: luminous chart at night, a printed chart by day (shallows blue, deeps white)
     const lowO = mixV(mixV(deep, page, 0.12), page, day);
@@ -744,6 +756,9 @@ export class SeafloorEngine {
     const sinking = smoothstep(0.3, 0.45, d) * (1 - smoothstep(0.85, 1, d));
     this.snowMat.uniforms.uAlpha.value = (1 - smoothstep(0.2, 0.7, m)) * (lerp(0.45, 0.35, day) + 0.35 * sinking);
     this.snowMat.uniforms.uSize.value = (2.2 + 0.8 * sinking) * this.dpr;
+    // after dark the drift is bioluminescent: some of it flares when it's disturbed
+    this.snowMat.uniforms.uGlow.value = p.dark * (1 - m);
+    this.snowMat.blending = p.dark > 0.3 ? THREE.AdditiveBlending : THREE.NormalBlending;
     (this.snowMat.uniforms.uColor.value as THREE.Vector3).copy(mixV(ink, mixV(water, page, 0.5), day * 0.6));
 
     // packets ride their cables from dependency to dependent
