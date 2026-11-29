@@ -503,7 +503,11 @@ export class SeafloorEngine {
 
   setMode(target: 0 | 1, instant = false) {
     this.mTarget = target;
-    if (instant || this.opts.reducedMotion) this.m = target;
+    if (instant || this.opts.reducedMotion) {
+      this.m = target;
+      // nothing animates, so say it's settled straight away
+      setTimeout(() => this.onModeSettled?.(target), 0);
+    }
     this.dirty = true;
     this.ensureRunning();
   }
@@ -794,7 +798,7 @@ export class SeafloorEngine {
     const G = aim(0, 0, 0, -Math.PI / 2, 0, gDist);
 
     // ocean rest: low and oblique, the whole field in view
-    let o = portrait ? { tx: 0, ty: 0, tz: 60, pitch: -1.12, yaw: 0, dist: gDist * 1.32 } : { tx: 0, ty: 0, tz: -10, pitch: -0.62, yaw: 0, dist: Math.max(1380, gDist * 1.36) };
+    let o = portrait ? { tx: 0, ty: 0, tz: -90, pitch: -1.12, yaw: 0, dist: gDist * 1.36 } : { tx: 0, ty: 0, tz: -10, pitch: -0.62, yaw: 0, dist: Math.max(1380, gDist * 1.36) };
     if (!this.opts.reducedMotion) {
       const t = this.time;
       o.yaw += Math.sin(t * 0.045) * 0.035 + this.pointer.x * 0.03;

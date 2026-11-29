@@ -41,7 +41,11 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
   const [net, setNet] = React.useState<'off' | 'enter' | 'on' | 'leave'>('off');
   const [netKey, setNetKey] = React.useState(0);
   const [labelsIn, setLabelsIn] = React.useState(false);
-  const [selected, setSelected] = React.useState<string | null>(null);
+  // deep links: #id opens that seamount (seafloor) or station (network)
+  const [selected, setSelected] = React.useState<string | null>(() => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    return PROJECT_BY_ID[id] ? id : null;
+  });
   const [hovered, setHovered] = React.useState<string | null>(null);
   const [routeFocus, setRouteFocus] = React.useState<Route | null>(null);
   const [docked, setDocked] = React.useState(false);
@@ -88,7 +92,10 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
         e.setPalette(p);
         if (!motion) e.renderOnce();
       });
-      if (start === 'network') e.setMode(1, true);
+      if (start === 'network') {
+        e.setMode(1, true);
+        e.setCablesVisible(0);
+      }
       setEngineReady((n) => n + 1);
     };
     const idle = (window as unknown as { requestIdleCallback?: (f: () => void, o?: object) => number }).requestIdleCallback;
@@ -181,10 +188,13 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
   }, [engineReady]);
 
   // arriving shows this mode's furniture; leaving hides it and, from graph mode, brings the seafloor back
+  const wasArrived = React.useRef(false);
   React.useEffect(() => {
+    const left = wasArrived.current && !arrived;
+    wasArrived.current = arrived;
     if (!arrived) {
       setLabelsIn(false);
-      if (st.current.mode === 'network') toOcean(true);
+      if (left && st.current.mode === 'network') toOcean(true);
       return;
     }
     if (mode === 'ocean') setLabelsIn(true);
@@ -267,7 +277,10 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
   React.useEffect(() => engineRef.current?.setRouteFocus(mode === 'ocean' ? routeFocus : null), [routeFocus, mode, engineReady]);
 
   // the address bar follows: /next at home, /next/projects down here, #id for what's open
+  const everArrived = React.useRef(start === 'home');
   React.useEffect(() => {
+    if (arrived) everArrived.current = true;
+    if (!everArrived.current) return; // landing on the seabed: wait until we're there
     const path = arrived ? '/next/projects' : '/next/';
     const q = arrived && mode === 'network' ? '?view=network' : '';
     const hour = new URLSearchParams(location.search).get('hour');
@@ -296,11 +309,6 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
     return () => window.removeEventListener('pointermove', onMove);
   }, [motion]);
 
-  // deep links: #id opens that seamount (seafloor) or station (network)
-  React.useEffect(() => {
-    const id = decodeURIComponent(location.hash.slice(1));
-    if (id && PROJECT_BY_ID[id]) setSelected(id);
-  }, []);
 
   // phones: graph mode is the transit-line list; measure where its stations sit so the
   // summits can fly to them
@@ -472,7 +480,7 @@ function MobileHost({ children, onReady }: { children: React.ReactNode; onReady:
 
 /** The network's lattice turned on its side for a portrait screen. */
 function portraitLattice(size: Size): Pt[] {
-  const w = size.w - 90;
+  const w = size.w - 150;
   const h = size.h * 0.95;
   return PROJECTS.map((p) => ({ x: (p.y / 100 - 0.5) * w, y: (p.x / 100 - 0.5) * h + size.h * 0.04 }));
 }
