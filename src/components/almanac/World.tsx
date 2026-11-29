@@ -7,6 +7,7 @@ import { prefersReducedMotion } from '@/lib/scramble';
 import { getLive, ACTIVITY, RHYTHM, TIDE } from './data';
 import { camera, projectPoint, swellZ, horizonFrac } from './camera';
 import { scene, clamp } from './scene';
+import { voyage } from './voyage';
 import { WorldGL } from './world-gl';
 import type { Activity } from '@/lib/live';
 import type { TideData } from '@/lib/ocean';
@@ -50,9 +51,16 @@ export default function World() {
       tick();
       const id = window.setInterval(tick, 30_000);
       const off = clock.subscribe(tick);
+      // no tilting camera without WebGL: the beach view just recedes under the almanac
+      const fade = () => {
+        const el = document.getElementById('world-fallback');
+        if (el) el.style.opacity = String(1 - 0.8 * scene.descent);
+      };
+      voyage.listeners.add(fade);
       return () => {
         clearInterval(id);
         off();
+        voyage.listeners.delete(fade);
       };
     }
     const lctx = labels.getContext('2d')!;
@@ -224,7 +232,9 @@ export default function World() {
   return (
     <>
       {fallback ? (
-        <OceanWindow swells />
+        <div id="world-fallback" className="pointer-events-none fixed inset-0 -z-20">
+          <OceanWindow swells />
+        </div>
       ) : (
         <canvas ref={glRef} aria-hidden="true" className="pointer-events-none fixed inset-0 -z-20" />
       )}

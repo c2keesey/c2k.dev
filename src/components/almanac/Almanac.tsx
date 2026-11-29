@@ -51,6 +51,7 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
   const [docked, setDocked] = React.useState(false);
   const [routeFocus, setRouteFocus] = React.useState<Route | null>(null);
   const [revealed, setRevealed] = React.useState(false);
+  const [near, setNear] = React.useState(false);
   const [reduced, setReduced] = React.useState(false);
   const [dialTip, setDialTip] = React.useState<{ x: number; y: number; text: string } | null>(null);
   const game = useOptimizer();
@@ -175,6 +176,7 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
     let lastHalf: Mode = 'ocean';
     let lastSettled = true;
     let lastRevealed = false;
+    let lastNear = false;
     let interactive: boolean | null = null;
     const labelVis = new Map<string, number>();
     const dropped = new Set<string>();
@@ -192,6 +194,10 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
       if (inter !== interactive) {
         interactive = inter;
         stage.dataset.interactive = String(inter);
+      }
+      if (on !== lastNear) {
+        lastNear = on;
+        setNear(on);
       }
       const isRevealed = reveal > 0.92;
       if (isRevealed !== lastRevealed) {
@@ -438,7 +444,7 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
       )}
 
       {/* phones get their own composition */}
-      {!desktop && size && revealed && <Compact list={list} live={live} tide={tide} mode={mode} onMode={(m) => switchTo(m)} uRef={uRef} reduced={reduced} />}
+      {!desktop && size && near && <Compact list={list} live={live} tide={tide} mode={mode} onMode={(m) => switchTo(m)} uRef={uRef} reduced={reduced} />}
 
       {/* the switch */}
       {desktop && revealed && (
