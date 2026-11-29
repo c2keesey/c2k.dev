@@ -357,3 +357,41 @@
 .text-sunset .decode-idle {
   -webkit-text-fill-color: transparent;
 }
+
+/* ──────────── Abyss: the dive (src/components/abyss) ──────────── */
+html.abyss {
+  background: var(--background);
+}
+html.abyss body {
+  background: transparent;
+}
+/* text straight on the water keeps a soft pool of the water's own colour around it */
+.abyss-halo {
+  text-shadow:
+    0 0 2px var(--background),
+    0 0 10px var(--background),
+    0 0 22px color-mix(in oklch, var(--background) 70%, transparent);
+}
+.abyss-pill {
+  background: color-mix(in oklch, var(--popover) 72%, transparent);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.abyss-open {
+  animation: abyss-open 260ms var(--ease-snap, cubic-bezier(.2,.8,.2,1)) both;
+}
+@keyframes abyss-open {
+  from { clip-path: inset(0 0 100% 0 round 12px); }
+  to { clip-path: inset(0 0 0 0 round 12px); }
+}
+.abyss-fallback {
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--background) 70%, white 6%), var(--background));
+  transition: opacity 600ms;
+}
+.abyss-range {
+  accent-color: var(--ember);
+}
+@media (prefers-reduced-motion: reduce) {
+  .abyss-open { animation: none; }
+}

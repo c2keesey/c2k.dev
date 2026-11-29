@@ -25,7 +25,11 @@ import { CARD_H, EXPANDED_W, cardWidth, place, placeLabels, routeEdges, type Siz
 
 type Popup = { kind: 'node'; id: string; x: number; y: number } | { kind: 'edge'; index: number; x: number; y: number };
 
-export default function ProjectNetwork() {
+/**
+ * bare: drawn into a world that brings its own water and light (the Abyss sonar chart),
+ * so no dot grid, mesh field or vignette of its own.
+ */
+export default function ProjectNetwork({ bare = false }: { bare?: boolean } = {}) {
   const live = useNetworkLive();
   const mapRef = React.useRef<HTMLDivElement>(null);
   const [size, setSize] = React.useState<Size | null>(null);
@@ -102,7 +106,7 @@ export default function ProjectNetwork() {
   return (
     <div
       ref={mapRef}
-      className="relative h-full w-full overflow-hidden bg-dot-grid select-none"
+      className={cn('relative h-full w-full overflow-hidden select-none', !bare && 'bg-dot-grid')}
       onClick={(e) => {
         if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.mapBg !== undefined) {
           if (docked) setDocked(false);
@@ -113,8 +117,8 @@ export default function ProjectNetwork() {
         if (e.target === e.currentTarget) e.preventDefault();
       }}
     >
-      <MeshField target={mapRef} />
-      <div className="pointer-events-none absolute inset-0 bg-vignette" aria-hidden />
+      {!bare && <MeshField target={mapRef} />}
+      {!bare && <div className="pointer-events-none absolute inset-0 bg-vignette" aria-hidden />}
 
       {size && (
         <svg className="absolute inset-0" width={size.w} height={size.h} aria-hidden data-map-bg>

@@ -9,6 +9,7 @@ import '@/styles/app.css';
 import { SiteHeader } from '@/components/system/SiteHeader';
 import { SystemStrip } from '@/components/system/SystemStrip';
 import { BASE, THEME_STORAGE_KEY } from '@/lib/site';
+import { offsetForHour, paletteAt, paletteCss, skyAt } from '@/lib/abyss/sky';
 
 interface Props {
   title?: string;
@@ -17,14 +18,22 @@ interface Props {
   bleed?: boolean;
   /** hide the bottom system strip (e.g. a page that already shows live system data) */
   hideStrip?: boolean;
+  /**
+   * The Abyss world: no header or footer, and no theme. The palette is the light over
+   * Ocean Beach at this moment (or ?hour=), at this depth, computed here so the first
+   * paint is already right; the page keeps it moving from there.
+   */
+  world?: { depth: number };
 }
 
-const { title, description = 'Christopher Keesey — the systems I build, live.', bleed = false, hideStrip = false } = Astro.props;
+const { title, description = 'Christopher Keesey — the systems I build, live.', bleed = false, hideStrip = false, world } = Astro.props;
+const sky = world ? skyAt(Date.now() + offsetForHour(Astro.url.searchParams.get('hour'))) : null;
+const firstPalette = sky && world ? paletteAt(sky, world.depth) : null;
 const pageTitle = title ? `${title} · c2k` : 'c2k';
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme={firstPalette?.darkInk ? 'warm' : undefined} data-ink={firstPalette ? (firstPalette.darkInk ? 'dark' : 'light') : undefined} class:list={[world && 'abyss']}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -34,17 +43,21 @@ const pageTitle = title ? `${title} · c2k` : 'c2k';
     <link rel="manifest" href="/manifest.json" />
     <meta name="theme-color" content="#0d0b13" />
     <title>{pageTitle}</title>
-    <script is:inline define:vars={{ key: THEME_STORAGE_KEY }}>
-      if (localStorage.getItem(key) === 'warm') document.documentElement.dataset.theme = 'warm';
-    </script>
+    {firstPalette ? (
+      <style id="sky-palette" set:html={paletteCss(firstPalette).replace(':root', 'html:root')} />
+    ) : (
+      <script is:inline define:vars={{ key: THEME_STORAGE_KEY }}>
+        if (localStorage.getItem(key) === 'warm') document.documentElement.dataset.theme = 'warm';
+      </script>
+    )}
   </head>
   <body class="flex min-h-dvh flex-col">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-sm focus:bg-popover focus:px-3 focus:py-2 focus:text-sm">Skip to content</a>
-    <SiteHeader client:load pathname={Astro.url.pathname} homeHref={`${BASE}/`} />
+    {!world && <SiteHeader client:load pathname={Astro.url.pathname} homeHref={`${BASE}/`} />}
     <main id="main" class:list={['flex-1', !bleed && 'mx-auto w-full max-w-screen-xl px-4 py-10 sm:px-6 lg:py-16']}>
       <slot />
     </main>
-    {!hideStrip && (
+    {!hideStrip && !world && (
       <footer class="border-t border-border">
         <div class="mx-auto flex h-9 max-w-screen-2xl items-center px-4 sm:px-6">
           <SystemStrip client:idle />

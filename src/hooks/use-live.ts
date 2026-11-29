@@ -5,36 +5,53 @@ import * as React from 'react';
  * and whether the most recent attempt failed. Data never fakes itself:
  * until the first response, `data` is null and UI should show "--".
  */
-export function useLive<T>(url: string, intervalMs = 30_000) {
-  const [data, setData] = React.useState<T | null>(null);
-  const [syncedAt, setSyncedAt] = React.useState<number | null>(null);
-  const [failed, setFailed] = React.useState(false);
+/**
+ * One poller per URL for the whole page. Islands are separate React roots but share this
+ * module, so the home board, the ocean and the chart all read the same /api/activity
+ * response instead of each fetching it.
+ */
+type Entry = { data: unknown; syncedAt: number | null; failed: boolean; subs: Set<() => void>; timer: number; interval: number };
+const pollers = new Map<string, Entry>();
 
-  React.useEffect(() => {
-    if (!url) return; // pass '' to switch polling off
-    let alive = true;
+function subscribe(url: string, intervalMs: number, cb: () => void) {
+  let e = pollers.get(url);
+  if (!e) {
+    const entry: Entry = { data: null, syncedAt: null, failed: false, subs: new Set(), timer: 0, interval: intervalMs };
     const pull = async () => {
       try {
         const res = await fetch(url, { cache: 'no-store' });
         if (!res.ok) throw new Error(String(res.status));
-        const json = (await res.json()) as T;
-        if (!alive) return;
-        setData(json);
-        setSyncedAt(Date.now());
-        setFailed(false);
+        entry.data = await res.json();
+        entry.syncedAt = Date.now();
+        entry.failed = false;
       } catch {
-        if (alive) setFailed(true);
+        entry.failed = true;
       }
+      entry.subs.forEach((s) => s());
     };
     pull();
-    const id = window.setInterval(pull, intervalMs);
-    return () => {
-      alive = false;
-      clearInterval(id);
-    };
-  }, [url, intervalMs]);
+    entry.timer = window.setInterval(pull, intervalMs);
+    pollers.set(url, entry);
+    e = entry;
+  }
+  e.subs.add(cb);
+  return () => {
+    e!.subs.delete(cb);
+    if (e!.subs.size === 0) {
+      clearInterval(e!.timer);
+      pollers.delete(url);
+    }
+  };
+}
 
-  return { data, syncedAt, failed };
+export function useLive<T>(url: string, intervalMs = 30_000) {
+  const [, force] = React.useReducer((n: number) => n + 1, 0);
+  React.useEffect(() => {
+    if (!url) return; // pass '' to switch polling off
+    return subscribe(url, intervalMs, force);
+  }, [url, intervalMs]);
+  const e = url ? pollers.get(url) : undefined;
+  return { data: (e?.data ?? null) as T | null, syncedAt: e?.syncedAt ?? null, failed: e?.failed ?? false };
 }
 
 /** Re-render every `ms` so relative times stay true. */
