@@ -86,6 +86,17 @@ interface GHRepo {
   description: string | null;
 }
 
+/**
+ * The last answer that came from GitHub. When GitHub refuses (rate limit, outage) the
+ * page gets that instead, or { status: 'unavailable' } (200, so no console noise) and it reads "--": an empty week is a claim, and a
+ * failed request can't make it.
+ */
+let lastGood: string | null = null;
+function unavailable() {
+  if (lastGood) return new Response(lastGood, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60' } });
+  return new Response(JSON.stringify({ status: 'unavailable' }), { headers: { 'Content-Type': 'application/json' } });
+}
+
 export async function GET() {
   try {
     const headers: Record<string, string> = { 'User-Agent': 'c2k.dev' };
@@ -101,7 +112,10 @@ export async function GET() {
         `https://api.github.com/users/${GITHUB_USERNAME}/events?per_page=100&page=${page}`,
         { signal: AbortSignal.timeout(5000), headers }
       );
-      if (!res.ok) break;
+      if (!res.ok) {
+        if (page === 1) return unavailable();
+        break;
+      }
       const batch = await res.json() as GHEvent[];
       if (batch.length === 0) break;
       events.push(...batch);
@@ -192,9 +206,11 @@ export async function GET() {
       };
     });
 
-    return json({ repos, totalPushes, pushesByDay, pushes });
+    const res = json({ repos, totalPushes, pushesByDay, pushes });
+    lastGood = await res.clone().text();
+    return res;
   } catch {
-    return json({ repos: [], totalPushes: 0, pushesByDay: [0,0,0,0,0,0,0], pushes: [] });
+    return unavailable();
   }
 }
 

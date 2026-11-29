@@ -56,7 +56,7 @@ export async function GET() {
     return respond(body);
   } catch {
     if (cache) return respond(cache.body);
-    return new Response(JSON.stringify({ status: 'unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ status: 'unavailable' }), { headers: { 'Content-Type': 'application/json' } });
   }
 }
 
