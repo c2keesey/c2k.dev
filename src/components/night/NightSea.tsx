@@ -688,15 +688,18 @@ function ConstellationNames({ focus }: { focus: string | null }) {
           }
         }
         for (const fa of fixed) {
+          // the bottom keeps a wider berth: the mode switch sits under it
+          const room = fa === Math.PI / 2 ? 0.5 : 0.3;
           const d = wrap(ang[i] - fa);
-          if (Math.abs(d) < 0.3) ang[i] += Math.sign(d || 1) * (0.3 - Math.abs(d) + 0.001);
+          if (Math.abs(d) < room) ang[i] += Math.sign(d || 1) * (room - Math.abs(d) + 0.001);
         }
       }
     }
     ROUTE_ORDER.forEach((r, i) => {
       const el = box[r];
       if (!el) return;
-      el.style.transform = `translate3d(${(ox + Math.cos(ang[i]) * rx * 1.13).toFixed(0)}px, ${(oy + Math.sin(ang[i]) * ry * 1.1).toFixed(0)}px, 0) translate(-50%, -50%)`;
+      const kx = 1.13 + 0.09 * Math.abs(Math.cos(ang[i]));
+      el.style.transform = `translate3d(${(ox + Math.cos(ang[i]) * rx * kx).toFixed(0)}px, ${(oy + Math.sin(ang[i]) * ry * 1.1).toFixed(0)}px, 0) translate(-50%, -50%)`;
     });
   });
   return (
