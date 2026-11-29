@@ -24,7 +24,7 @@ export function fmtAgo(ms: number) {
   return `${Math.round(d / 365)}y ago`;
 }
 export function fmtDays(d: number) {
-  if (d < 1.5) return `${Math.round(d * 24)}h`;
+  if (d < 1.5) return `${d.toFixed(1)}d`;
   if (d < 60) return `${d < 10 ? d.toFixed(1) : Math.round(d)}d`;
   if (d < 730) return `${Math.round(d / 30.4)}mo`;
   return `${(d / 365).toFixed(1)}y`;

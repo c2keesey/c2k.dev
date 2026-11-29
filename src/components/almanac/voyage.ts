@@ -8,6 +8,7 @@
  * still frames instead of tilting.
  */
 import { clock } from '@/lib/daylight';
+import { sunPosition } from '@/lib/ocean';
 import { scene, smoothstep, clamp } from './scene';
 import { BASE } from '@/lib/site';
 
@@ -20,6 +21,37 @@ export const voyage = {
   listeners: new Set<() => void>(),
 };
 
+/**
+ * Scroll → hours, with twilight lingering: the stretch where the sun is within a few
+ * degrees of the horizon takes about four times as much scroll as the middle of the
+ * night or day, so dawn and dusk unfold as light rising and falling over the water.
+ */
+let table: { base: number; cdf: Float64Array } | null = null;
+const SAMPLES = 288;
+function hoursFor(turn: number) {
+  const base = Date.now() + clock.offset;
+  if (!table || Math.abs(table.base - base) > 10 * 60_000) {
+    const w = new Float64Array(SAMPLES);
+    for (let i = 0; i < SAMPLES; i++) {
+      const alt = sunPosition(base + ((i + 0.5) / SAMPLES) * 86_400_000).alt;
+      w[i] = 1 + 3.2 * Math.exp(-(((alt - 3) / 9) ** 2));
+    }
+    const cdf = new Float64Array(SAMPLES + 1);
+    for (let i = 0; i < SAMPLES; i++) cdf[i + 1] = cdf[i] + w[i];
+    for (let i = 0; i <= SAMPLES; i++) cdf[i] /= cdf[SAMPLES];
+    table = { base, cdf };
+  }
+  const c = table.cdf;
+  let lo = 0, hi = SAMPLES;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (c[mid] <= turn) lo = mid;
+    else hi = mid;
+  }
+  const f = c[hi] > c[lo] ? (turn - c[lo]) / (c[hi] - c[lo]) : 0;
+  return ((lo + f) / SAMPLES) * 24;
+}
+
 export function initVoyage(section: HTMLElement) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let atAlmanac: boolean | null = null;
@@ -30,7 +62,7 @@ export function initVoyage(section: HTMLElement) {
     const p = clamp((window.scrollY - top) / Math.max(1, span));
     voyage.p = p;
     const turn = smoothstep(0, TURN_END, p);
-    clock.set('scrub', reduced ? 0 : turn * 24 * 3_600_000);
+    clock.set('scrub', reduced ? 0 : hoursFor(turn) * 3_600_000);
     scene.descent = reduced ? (p > 0.66 ? 1 : 0) : smoothstep(DESCENT[0], DESCENT[1], p);
     scene.almanacVisible = p > 0.5;
     voyage.listeners.forEach((f) => f());

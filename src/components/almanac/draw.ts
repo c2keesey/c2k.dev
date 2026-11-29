@@ -151,8 +151,10 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
 
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  // at night the almanac is an instrument lit from within; by day it's printed in ink
-  const night = !pal.light;
+  // at night the almanac is an instrument lit from within; by day it's printed in ink;
+  // in the mid-tones of twilight it is simply drawn
+  const night = !pal.light && pal.daylight < 0.5;
+  const printed = pal.light;
 
   // ── the plate: the dials sit on a ring of their own, lit or papered ──
   if (dialA > 0.01) {
@@ -163,12 +165,12 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
       g.addColorStop(0.35, rgba(fg, 0.035 * dialA));
       g.addColorStop(0.75, rgba(fg, 0.02 * dialA));
       g.addColorStop(1, rgba(fg, 0));
-    } else {
+    } else if (printed) {
       g.addColorStop(0, rgba([255, 255, 255], 0));
       g.addColorStop(0.25, rgba([255, 255, 255], 0.38 * dialA));
       g.addColorStop(0.85, rgba([255, 255, 255], 0.3 * dialA));
       g.addColorStop(1, rgba([255, 255, 255], 0));
-    }
+    } else g.addColorStop(0, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(cx, cy, r1, 0, TAU);
@@ -444,7 +446,7 @@ export function drawAlmanac(ctx: CanvasRenderingContext2D, s: DrawState) {
         ctx.fillStyle = g;
         ctx.fillRect(q.x - 26, q.y - 26, 52, 52);
         ctx.restore();
-      } else if (pal.sun.alt > 0) {
+      } else if (printed && pal.sun.alt > 0) {
         const x = q.x - sx * len, y = q.y - sy * len;
         const g = ctx.createRadialGradient(x, y, 0, x, y, 9);
         g.addColorStop(0, rgba(fg, 0.22 * a));
