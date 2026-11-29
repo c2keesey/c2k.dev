@@ -96,14 +96,26 @@ export function gh<T>(apiPath: string, ttl: number): Promise<GhResult<T>> {
 }
 
 /** A whole computed response, cached on disk: fresh for `ttl`, served stale when a rebuild fails. */
-export async function cachedResponse<T>(key: string, ttl: number, build: () => Promise<T | null>): Promise<{ body: T | null; stale: boolean }> {
+export async function cachedResponse<T>(
+  key: string,
+  ttl: number,
+  build: () => Promise<T | null>,
+  /** a partly-known answer: kept only briefly, and never in place of a complete one */
+  partial?: { is: (body: T) => boolean; ttl: number },
+): Promise<{ body: T | null; stale: boolean }> {
   const k = `response:${key}`;
   const cached = readEntry(k);
-  if (cached && Date.now() - cached.at < ttl) return { body: cached.body as T, stale: false };
+  const cachedPartial = cached && partial ? partial.is(cached.body as T) : false;
+  if (cached && Date.now() - cached.at < (cachedPartial ? partial!.ttl : ttl)) return { body: cached.body as T, stale: false };
   let p = inflight.get(k) as Promise<GhResult<T>> | undefined;
   if (!p) {
     p = build()
       .then((body): GhResult<T> => {
+        if (body != null && partial?.is(body) && cached && !cachedPartial) {
+          // keep the complete answer we have; try again after the short TTL
+          writeEntry(k, { ...cached, at: Date.now() - ttl + partial.ttl });
+          return { status: 200, body: cached.body as T };
+        }
         if (body != null) writeEntry(k, { at: Date.now(), status: 200, body });
         return { status: body != null ? 200 : 0, body };
       })

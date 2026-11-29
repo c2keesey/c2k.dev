@@ -42,6 +42,8 @@ export interface RhythmResponse {
   generatedAt: number;
   /** project id → rhythm; null = public repo but stats not ready; absent = no public history */
   projects: Record<string, Rhythm | null>;
+  /** some public repos' stats were still being computed by GitHub */
+  partial?: boolean;
 }
 
 const META_TTL = 24 * 3_600_000;
@@ -90,11 +92,11 @@ async function build(): Promise<RhythmResponse | null> {
   }
   // nothing known at all: report a failure (the page shows "--"), not a year of nothing
   if (pending === targets.length) return null;
-  return { generatedAt: Date.now(), projects: out };
+  return { generatedAt: Date.now(), projects: out, partial: pending > 0 };
 }
 
 export async function GET() {
-  const { body } = await cachedResponse('rhythm', REBUILD, build);
+  const { body } = await cachedResponse('rhythm', REBUILD, build, { is: (b) => !!b.partial, ttl: 3 * 60_000 });
   if (!body) return new Response(JSON.stringify({ status: 'unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
   return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=900' } });
 }
