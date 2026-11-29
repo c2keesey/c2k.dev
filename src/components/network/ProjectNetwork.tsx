@@ -35,7 +35,8 @@ export default function ProjectNetwork({
   ground = true,
   initialSelected = null,
   onSelectedChange,
-}: { ground?: boolean; initialSelected?: string | null; onSelectedChange?: (id: string | null) => void } = {}) {
+  entry,
+}: { ground?: boolean; initialSelected?: string | null; onSelectedChange?: (id: string | null) => void; entry?: number } = {}) {
   const live = useNetworkLive();
   const mapRef = React.useRef<HTMLDivElement>(null);
   const [size, setSize] = React.useState<Size | null>(null);
@@ -78,9 +79,17 @@ export default function ProjectNetwork({
     setDocked(false);
     setHovered(null);
   }, []);
+  // a page that keeps the map mounted while it's out of sight says when it comes back:
+  // the names decode again and the selection catches up with the one made elsewhere
+  React.useEffect(() => {
+    if (entry) select(initialSelected);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry]);
   const onSel = React.useRef(onSelectedChange);
   onSel.current = onSelectedChange;
-  React.useEffect(() => onSel.current?.(selected), [selected]);
+  React.useEffect(() => {
+    onSel.current?.(selected);
+  }, [selected]);
 
   // /projects#maia (linked from the home page's line map) opens that node
   React.useEffect(() => {
@@ -218,6 +227,7 @@ export default function ProjectNetwork({
       {size &&
         PROJECTS.map((p, i) => (
           <Station
+            entry={entry}
             key={p.id}
             project={p}
             index={i}
@@ -239,7 +249,7 @@ export default function ProjectNetwork({
           />
         ))}
 
-      <Header live={live} />
+      <Header live={live} entry={entry} />
       <Legend routeFocus={routeFocus} onRouteFocus={(r) => { select(null); setRouteFocus(r); }} />
       <Telemetry live={live} />
       {game.activated && <GameHud tp={game.tp} rate={game.totalRate} />}
@@ -270,9 +280,10 @@ interface StationProps {
   onOpenShowcase: () => void;
   onSelect: (id: string) => void;
   onContextMenu: (e: React.MouseEvent) => void;
+  entry?: number;
 }
 
-function Station({ project: p, index, size, live, expanded, selected, lit, level, rate, onHover, onToggle, onOpenShowcase, onSelect, onContextMenu }: StationProps) {
+function Station({ project: p, index, size, live, expanded, selected, lit, level, rate, onHover, onToggle, onOpenShowcase, onSelect, onContextMenu, entry }: StationProps) {
   const c = place(p, size);
   const r = ROUTES[p.route];
   const status = live.statusOf(p);
@@ -295,7 +306,7 @@ function Station({ project: p, index, size, live, expanded, selected, lit, level
   React.useEffect(() => {
     if (satellite && expanded) toggleRef.current?.focus({ preventScroll: true });
   }, [satellite, expanded]);
-  const nameEl = <Scramble text={p.name} trigger="mount" delay={250 + index * 45} duration={700} />;
+  const nameEl = <Scramble text={p.name} trigger={entry != null ? 'manual' : 'mount'} replayKey={entry || undefined} delay={250 + index * 45} duration={700} />;
 
   if (satellite && !expanded) {
     return (
@@ -443,12 +454,12 @@ export function ShowcaseDock({ project, side, live, onClose, onSelect }: { proje
 
 /* ───────────── chrome: header, legend, telemetry ───────────── */
 
-function Header({ live }: { live: NetworkLive }) {
+function Header({ live, entry }: { live: NetworkLive; entry?: number }) {
   const { online, total } = live.nominal;
   return (
     <div className="pointer-events-none absolute top-5 left-6 z-30 flex flex-col gap-1.5">
       <h1 className="font-display text-2xl text-foreground">
-        <Scramble text="Project network" trigger="mount" />
+        <Scramble text="Project network" trigger={entry != null ? 'manual' : 'mount'} replayKey={entry || undefined} />
       </h1>
       <div className="chrome pointer-events-auto flex items-center gap-3">
         <StatusBadge status={online === total ? 'online' : 'deploying'}>{`${online}/${total} NOMINAL`}</StatusBadge>

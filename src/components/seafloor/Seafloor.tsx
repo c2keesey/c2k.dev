@@ -297,8 +297,16 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
   const selIndex = selected ? PROJECTS.findIndex((p) => p.id === selected) : -1;
   const calloutSide: 'left' | 'right' = selIndex >= 0 && PROJECTS[selIndex].x > 50 ? 'left' : 'right';
   const oceanUi = arrived && mode === 'ocean';
-  // phones keep the line list mounted (hidden) so the summits know where its stations are
-  const showNetwork = net !== 'off' || !glOk || (mobile && arrived);
+  // the network stays mounted (hidden) once the seafloor is reached, so switching never
+  // stalls on building it; phones need its stations measured before the summits fly there
+  const [netWarm, setNetWarm] = React.useState(false);
+  React.useEffect(() => {
+    if (!arrived || netWarm) return;
+    const idle = (window as unknown as { requestIdleCallback?: (f: () => void, o?: object) => number }).requestIdleCallback;
+    if (idle) idle(() => setNetWarm(true), { timeout: 1200 });
+    else setNetWarm(true);
+  }, [arrived, netWarm]);
+  const showNetwork = net !== 'off' || !glOk || netWarm;
 
   return (
     <>
@@ -349,7 +357,7 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
         {/* graph mode */}
         {showNetwork && (
           <div
-            key={mobile ? 'mobile' : netKey}
+            key={mobile ? 'mobile' : 'desktop'}
             className={cn('network-layer absolute inset-0', `net-${glOk ? net : 'on'}`, mobile && 'overflow-y-auto overscroll-contain')}
             inert={glOk && net === 'off'}
           >
@@ -358,7 +366,7 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
                 <MobileNetwork />
               </MobileHost>
             ) : (
-              <ProjectNetwork ground={!glOk} initialSelected={selected} onSelectedChange={(id) => setSelected(id)} />
+              <ProjectNetwork ground={!glOk} initialSelected={selected} onSelectedChange={(id) => net !== 'off' && setSelected(id)} entry={glOk ? netKey : undefined} />
             )}
           </div>
         )}
