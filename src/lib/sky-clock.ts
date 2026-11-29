@@ -15,7 +15,7 @@ let palette: Palette | null = null;
 
 function devOffset(): number {
   if (typeof location === 'undefined') return 0;
-  const m = /sky=([+-]?\d+)(h|m)/.exec(location.search);
+  const m = /^([+-]?\d+)(h|m)$/.exec(new URLSearchParams(location.search).get('sky') ?? '');
   return m ? Number(m[1]) * (m[2] === 'h' ? 3_600_000 : 60_000) : 0;
 }
 const queryOffset = devOffset();

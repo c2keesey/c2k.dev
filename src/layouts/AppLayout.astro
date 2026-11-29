@@ -20,8 +20,8 @@ interface Props {
 const { title, description = 'Christopher Keesey — the systems I build, live.', bleed = false } = Astro.props;
 const pageTitle = title ? `${title} · c2k` : 'c2k';
 
-// dev only: ?sky=+3h previews another hour (the sky clock does the same for visitors)
-const m = import.meta.env.DEV ? /([+-]?\d+)(h|m)/.exec(Astro.url.searchParams.get('sky') ?? '') : null;
+// ?sky=+3h (or -90m) previews another hour, the same way the sky clock does: a shareable preview
+const m = /^([+-]?\d+)(h|m)$/.exec(Astro.url.searchParams.get('sky') ?? '');
 const offset = m ? Number(m[1]) * (m[2] === 'h' ? 3_600_000 : 60_000) : 0;
 const pal = paletteAt(Date.now() + offset);
 const style = Object.entries(pal.vars).map(([k, v]) => `${k}:${v}`).join(';') + `;color-scheme:${pal.dark ? 'dark' : 'light'}`;

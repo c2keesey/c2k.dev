@@ -164,8 +164,21 @@ export class SeaRenderer {
     return out;
   }
 
+  /** px offset of each crest's lane within its station row */
+  private laneOf: Record<string, number> = {};
+
   clearTargets() {
     this.resampled.clear();
+    this.laneOf = {};
+    if (!this.targets || !this.field) return;
+    const rows = new Map<number, string[]>();
+    for (const tr of this.field.trains) {
+      const t = this.targets[tr.project.id];
+      if (!t) continue;
+      const k = Math.round(t.station.y / 12);
+      rows.set(k, [...(rows.get(k) ?? []), tr.project.id]);
+    }
+    for (const ids of rows.values()) ids.forEach((id, j) => (this.laneOf[id] = (j - (ids.length - 1) / 2) * 5));
   }
 
   frame(now: number) {
@@ -513,15 +526,19 @@ export class SeaRenderer {
     const ampK = emerge * (1 - g1) * (1 - 0.88 * others) * (1 + 0.15 * lift);
 
     // flat chart rows (the ocean, flattened)
+    // flat chart rows (the ocean, flattened). On the map they lie along their stations' rows
+    // as parallel lanes, so each crest only has to slide sideways onto its routes.
     const rowsTop = H * 0.2, rowsBot = H * 0.9;
-    const flatY = rowsBot - ((rowsBot - rowsTop) * i) / 21;
+    let flatY = rowsBot - ((rowsBot - rowsTop) * i) / 21;
+    const st = this.targets?.[id]?.station;
+    if (st && this.laneOf[id] != null && st.y > 0 && st.y < H) flatY = st.y + this.laneOf[id];
     const fx0 = W * 0.1, fx1 = W * 0.9;
 
     const focusDim = this.focusRoute && this.focusRoute !== tr.project.route ? 0.25 : 1;
     const hoverDim = this.hover && this.hover !== id && this.ride < 0.5 ? 0.38 : 1;
     const nearK = 1 - far;
-    let alpha = (has ? 0.5 + 0.45 * nearK : 0.28 + 0.2 * nearK) * fieldOn * focusDim * hoverDim * (1 - 0.8 * others);
-    alpha = Math.min(1, alpha + lift * 0.4 + ride);
+    let alpha = (has ? 0.5 + 0.45 * nearK : 0.28 + 0.2 * nearK) * fieldOn * focusDim * hoverDim;
+    alpha = Math.min(1, alpha + lift * 0.4 + ride) * (1 - 0.9 * others);
 
     // crest polyline
     const pts = new Float32Array(2 * n);
@@ -627,25 +644,55 @@ export class SeaRenderer {
         ctx.strokeStyle = grad;
       } else ctx.strokeStyle = rgba(has ? col : mixRgb(col, pal.faint, 0.5), segAlpha);
       ctx.lineWidth = lw * (1 - g2) + 1.25 * g2;
-      if (!has && g2 < 0.5) ctx.setLineDash([3, 5]);
+      const path = new Path2D();
+      // the crest settles from its station outward: each point lands a little after the one before
+      // nearest crest first, the rest following one by one
+      const lag = 0.32;
+      const order = (i / 21) * 0.45;
+      for (let s = 0; s < len; s++) {
+        let x = pts[2 * (a + s)], y = pts[2 * (a + s) + 1];
+        if (g2 > 0 && target) {
+          const k = clamp(g2 * (1 + lag + 0.45) - order - lag * (s / Math.max(1, len - 1)), 0, 1);
+          const e = k * k * (3 - 2 * k);
+          // vertical first, then along: the way a metro line is drawn
+          const ex = smooth(0.25, 1, e), ey = smooth(0, 0.75, e);
+          const tx = tgt ? tgt[2 * s] : target.station.x;
+          const ty = tgt ? tgt[2 * s + 1] : target.station.y;
+          x += (tx - x) * ex;
+          y += (ty - y) * ey;
+        }
+        s === 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+      }
+      // a soft bloom under crests that carry water
+      if (has && maxH > 0.04 && g1 < 0.6) {
+        const st = ctx.strokeStyle;
+        ctx.setLineDash([]);
+        ctx.strokeStyle = rgba(col, segAlpha * 0.12 * (1 - g1));
+        ctx.lineWidth = ctx.lineWidth + 5 + 3 * Math.max(lift, ride);
+        ctx.stroke(path);
+        ctx.strokeStyle = st;
+        ctx.lineWidth = lw * (1 - g2) + 1.25 * g2;
+      }
+      if (!has && g2 < 0.5) ctx.setLineDash([0.5, 5.5]);
       else if (g2 > 0.6) ctx.setLineDash([6, 4]);
       else ctx.setLineDash([]);
       if (g2 > 0.6) ctx.lineDashOffset = -((t * 16) / 3) % 10;
-      ctx.beginPath();
-      for (let s = 0; s < len; s++) {
-        let x = pts[2 * (a + s)], y = pts[2 * (a + s) + 1];
-        if (tgt) {
-          x += (tgt[2 * s] - x) * g2;
-          y += (tgt[2 * s + 1] - y) * g2;
-        } else if (target && g2 > 0) {
-          x += (target.station.x - x) * g2;
-          y += (target.station.y - y) * g2;
-        }
-        s === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-      }
-      ctx.stroke();
+      ctx.stroke(path);
     }
     ctx.setLineDash([]);
+
+    // no public history, but this week's pushes are known: a sliver of live water at the end
+    if (!has && tr.project.repo && g1 < 0.5 && ride < 0.5 && emerge > 0.5) {
+      const span = 364 * DAY;
+      ctx.fillStyle = rgba(pal.ember, alpha * 1.6);
+      for (const p of this.pushes) {
+        if (p.repo !== tr.project.repo) continue;
+        const u = 1 - (this.real - Date.parse(p.at)) / span;
+        const s = Math.round(clamp(u, 0, 1) * (n - 1));
+        const hgt = 3 + Math.min(10, p.commits ?? 1) * 1.1;
+        ctx.fillRect(pts[2 * s] - 0.5, pts[2 * s + 1] - hgt, 1.4, hgt);
+      }
+    }
 
     // stations arriving
     if (target && g2 > 0.5) {

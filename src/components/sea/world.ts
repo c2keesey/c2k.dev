@@ -109,8 +109,8 @@ export interface Slot {
 export function layoutSlots(n: number, W: number, H: number): Slot[] {
   const c = cam(fieldPose(W, H), W, H);
   const mobile = W < 700;
-  const top = mobile ? 0.25 : 0.3;
-  const bottom = mobile ? 0.95 : 0.93;
+  const top = mobile ? 0.24 : 0.27;
+  const bottom = mobile ? 0.86 : 0.83;
   const rows: number[] = [];
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1); // 0 near … 1 far

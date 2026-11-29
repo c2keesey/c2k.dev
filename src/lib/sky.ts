@@ -162,6 +162,15 @@ function lerpHue(a: number, b: number, t: number) {
 }
 const mix = (a: LCH, b: LCH, t: number): LCH => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerpHue(a[2], b[2], t)];
 
+/** mix through OKLab, so cream into sky-blue passes through pale grey, not green */
+function mixLab(a: LCH, b: LCH, t: number): LCH {
+  const ax = a[1] * Math.cos(a[2] * RAD), ay = a[1] * Math.sin(a[2] * RAD);
+  const bx = b[1] * Math.cos(b[2] * RAD), by = b[1] * Math.sin(b[2] * RAD);
+  const x = lerp(ax, bx, t), y = lerp(ay, by, t);
+  const C = Math.hypot(x, y);
+  return [lerp(a[0], b[0], t), C, C < 1e-4 ? a[2] : ((Math.atan2(y, x) / RAD) + 360) % 360];
+}
+
 /** piecewise-linear lookup through altitude stops (ascending alt) */
 function stops(at: number, table: [number, LCH][]): LCH {
   if (at <= table[0][0]) return table[0][1];
@@ -251,10 +260,16 @@ export function paletteAt(t: number): Palette {
 
   // the sky and water behind the text: kept within a narrow band of the ground so text
   // reads anywhere on them. Day skies lean blue overhead; night skies deepen overhead.
-  const skyTop: LCH = dark ? [bg[0] - 0.025, bg[1] + 0.006, lerpHue(bg[2], 262, 0.4)] : [bg[0] - 0.045 * (1 - glow * 0.5), bg[1] + 0.02, lerpHue(bg[2], 235, 0.7 - glow * 0.5)];
-  const skyHorizon: LCH = dark ? [bg[0] + 0.03 * (0.4 + glow), bg[1] + 0.02 * glow, lerpHue(bg[2], 330, glow * 0.5)] : [Math.min(0.985, bg[0] + 0.012), bg[1] + 0.025 * glow, lerpHue(bg[2], 50, glow * 0.6)];
-  const waterFar: LCH = dark ? [bg[0] + 0.012, bg[1], bg[2]] : [bg[0] - 0.012, bg[1] + 0.006, lerpHue(bg[2], 225, 0.4)];
-  const waterNear: LCH = dark ? [bg[0] - 0.02, bg[1] - 0.004, lerpHue(bg[2], 255, 0.3)] : [bg[0] - 0.028, bg[1] + 0.012, lerpHue(bg[2], 220, 0.5)];
+  const skyTop: LCH = dark
+    ? [bg[0] - 0.025, bg[1] + 0.006, lerpHue(bg[2], 262, 0.4)]
+    : mixLab([bg[0] - 0.045 * (1 - glow * 0.5), bg[1], bg[2]], [bg[0] - 0.045 * (1 - glow * 0.5), 0.04, 238], 0.75 - glow * 0.55);
+  const skyHorizon: LCH = dark
+    ? [bg[0] + 0.03 * (0.4 + glow), bg[1] + 0.02 * glow, lerpHue(bg[2], 330, glow * 0.5)]
+    : mixLab(bg, [Math.min(0.985, bg[0] + 0.012), 0.06, 52], glow * 0.6);
+  const waterFar: LCH = dark ? [bg[0] + 0.012, bg[1], bg[2]] : mixLab([bg[0] - 0.012, bg[1], bg[2]], [bg[0] - 0.012, 0.03, 228], 0.4);
+  const waterNear: LCH = dark
+    ? [bg[0] - 0.02, bg[1] - 0.004, lerpHue(bg[2], 255, 0.3)]
+    : mixLab([bg[0] - 0.03, bg[1], bg[2]], [bg[0] - 0.03, 0.035, 222], 0.55);
   const grounds = [bg, skyTop, skyHorizon, waterFar, waterNear];
 
   const inkHue = dark ? 75 : lerpHue(bg[2], 50, 0.6);

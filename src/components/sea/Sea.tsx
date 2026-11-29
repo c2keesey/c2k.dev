@@ -2,7 +2,6 @@ import * as React from 'react';
 import { X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Kbd } from '@/components/ui/kbd';
 import { Readout, RelativeTime, ROUTES, Scramble, Sparkline, StatusBadge, StatusDot, STATUS_META, type Route } from '@/components/system';
 import ProjectNetwork, { Legend } from '@/components/network/ProjectNetwork';
 import MobileNetwork from '@/components/network/MobileNetwork';
@@ -31,8 +30,8 @@ import { SkyClock } from './SkyClock';
 type Mode = 'ocean' | 'graph';
 
 const BASE = '/next';
-const IN_MS = 1900;
-const OUT_MS = 1600;
+const IN_MS = 2600;
+const OUT_MS = 2200;
 
 export default function Sea({ atSea = false }: { atSea?: boolean }) {
   const live = useNetworkLive();
@@ -786,9 +785,6 @@ function SwellKey({ field, compact }: { field: Field; compact: boolean }) {
           <span className="flex items-center gap-1.5">
             <span className="inline-block w-5 border-t border-dashed border-muted-foreground" aria-hidden /> no public history
           </span>
-          <span className="text-faint-foreground/80">
-            <Kbd>esc</Kbd> clears
-          </span>
         </>
       )}
     </div>
@@ -909,7 +905,7 @@ function RideIn({
             <>history: {tr.why}</>
           ) : wk ? (
             <>
-              week of {fmtDate(wk.start)} · <span className="text-foreground">{wk.count}</span> commits · {fmtDate(wk.day)}: {wk.dayCount}
+              week of {fmtDate(wk.start)} · <span className="text-foreground">{wk.count}</span> {wk.count === 1 ? 'commit' : 'commits'} · {fmtDate(wk.day)}: {wk.dayCount}
             </>
           ) : (
             <>ember ticks: this week's pushes</>
@@ -917,7 +913,10 @@ function RideIn({
         </span>
       </div>
 
-      <div className="absolute right-0 bottom-0 left-0 overflow-y-auto overscroll-contain" style={{ top: chartBase + 30 }}>
+      <div
+        className="absolute right-0 bottom-0 left-0 overflow-y-auto overscroll-contain"
+        style={{ top: chartBase + 30, background: 'linear-gradient(to bottom, color-mix(in oklch, var(--background) 55%, transparent), color-mix(in oklch, var(--background) 88%, transparent) 120px)' }}
+      >
         <div className={cn('mx-auto grid gap-8 px-4 pt-4 pb-24 sm:px-6', desktop && p.showcase ? 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]' : 'max-w-2xl')}>
           <div className="flex min-w-0 flex-col gap-5">
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-6 lg:grid-cols-3">
@@ -932,7 +931,7 @@ function RideIn({
           </div>
           {p.showcase && (
             <div className="min-w-0">
-              <div ref={setHost} className="showcase-host rounded-lg border border-border bg-popover/80 p-4 backdrop-blur-md" />
+              <div ref={setHost} className="showcase-host" />
             </div>
           )}
         </div>

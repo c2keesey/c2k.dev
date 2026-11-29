@@ -46,7 +46,13 @@ export interface Field {
   totalCommits: number;
 }
 
-const SMOOTH = [0.06, 0.24, 0.4, 0.24, 0.06];
+/** gaussian, σ ≈ 2.2 days: a week of work reads as one swell, not seven spikes */
+const SMOOTH = (() => {
+  const k = Array.from({ length: 13 }, (_, i) => Math.exp(-((i - 6) ** 2) / (2 * 2.2 ** 2)));
+  const s = k.reduce((a, b) => a + b, 0);
+  return k.map((v) => v / s);
+})();
+const R = (SMOOTH.length - 1) / 2;
 
 function autocorrPeriod(x: number[]): number | null {
   const active = x.filter((v) => v > 0).length;
@@ -97,7 +103,7 @@ export function buildField(swells: SwellsResponse | null, activity: Activity | n
     const out = new Float32Array(days.length);
     for (let i = 0; i < days.length; i++) {
       let v = 0;
-      for (let k = -2; k <= 2; k++) v += (days[i + k] ?? 0) * SMOOTH[k + 2];
+      for (let k = -R; k <= R; k++) v += (days[i + k] ?? 0) * SMOOTH[k + R];
       out[i] = v;
       scaleMax = Math.max(scaleMax, v);
     }
