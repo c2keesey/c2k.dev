@@ -801,7 +801,7 @@ function ChartStars({ active, interactive, mobile, live, game, onOpen }: { activ
         const spot = mobileSpots.current[p.id];
         if (spot) {
           lab.style.transform = `translate(calc(-50% + ${spot.shift.toFixed(0)}px), ${spot.above ? '-38px' : '0px'})`;
-          lab.dataset.hidden = spot.hidden ? '1' : '';
+          lab.dataset.hidden = spot.hidden && night.selected !== p.id && night.hovered !== p.id ? '1' : '';
         }
       } else if (lab) {
         lab.style.transform = '';
@@ -856,7 +856,7 @@ function ChartStars({ active, interactive, mobile, live, game, onOpen }: { activ
                 labelRefs.current[p.id] = el;
               }}
               className={cn(
-                'pointer-events-none absolute flex flex-col whitespace-nowrap transition-opacity duration-150',
+                'pointer-events-none absolute flex flex-col whitespace-nowrap transition-opacity duration-150 data-[hidden=1]:!opacity-0',
                 'group-data-[side=r]/star:top-1/2 group-data-[side=r]/star:left-7 group-data-[side=r]/star:-translate-y-1/2 group-data-[side=r]/star:items-start',
                 'group-data-[side=l]/star:top-1/2 group-data-[side=l]/star:right-7 group-data-[side=l]/star:-translate-y-1/2 group-data-[side=l]/star:items-end',
                 'group-data-[side=b]/star:top-6 group-data-[side=b]/star:left-1/2 group-data-[side=b]/star:items-center',

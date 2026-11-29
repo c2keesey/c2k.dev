@@ -346,6 +346,8 @@ export class WorldGL {
   private lastSpark = { x: -999, y: -999 };
   scale = 1;
   private lastNow = 0;
+  private lit = new Float32Array(N_STARS);
+  private dim = new Float32Array(N_STARS).fill(1);
   private waveT = 0;
   private fogDrift = 0;
   private bufA = new Float32Array(N_STARS * 4);
@@ -489,11 +491,15 @@ export class WorldGL {
 
     // stars
     const sel = night.selected, hov = night.hovered, focus = night.routeFocus;
+    // selection and hover ease in over ~200ms rather than snapping
+    const k = motion ? 0.16 : 1;
     PROJECTS.forEach((p, i) => {
       const s = f.byId[p.id];
       const st = night.status[p.id] ?? p.status;
-      const lit = sel ? (sel === p.id ? 1 : 0) : hov === p.id ? 0.6 : 0;
-      const dim = (sel && sel !== p.id) || (focus && p.route !== focus) ? 0.45 : 1;
+      this.lit[i] += ((sel ? (sel === p.id ? 1 : 0) : hov === p.id ? 0.6 : 0) - this.lit[i]) * k;
+      this.dim[i] += (((sel && sel !== p.id) || (focus && p.route !== focus) ? 0.45 : 1) - this.dim[i]) * k;
+      const lit = this.lit[i];
+      const dim = this.dim[i];
       const level = night.levels[p.id] ?? 0;
       const light = Math.min(1, s.b + level * 0.06);
       this.bufA.set([s.x, s.y, light * s.vis * dim, this.routeIndex[p.route]], i * 4);

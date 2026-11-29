@@ -49,7 +49,7 @@ export const DetailCard = React.forwardRef<
       ref={ref}
       role="region"
       aria-label={project.name}
-      className="pointer-events-auto absolute top-0 left-0 z-30 flex w-[360px] flex-col overflow-hidden rounded-lg border bg-popover/92 shadow-2xl backdrop-blur-md will-change-transform"
+      className="detail-resolve pointer-events-auto absolute top-0 left-0 z-30 flex w-[360px] flex-col overflow-hidden rounded-lg border bg-popover/92 shadow-2xl backdrop-blur-md will-change-transform"
       style={{ borderColor: `color-mix(in oklch, ${r.stroke} 40%, transparent)` }}
     >
       <header className="flex items-center gap-2 border-b border-border px-4 py-2.5">

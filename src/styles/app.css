@@ -357,3 +357,12 @@
 .text-sunset .decode-idle {
   -webkit-text-fill-color: transparent;
 }
+
+/* Night sea: a detail card resolves top to bottom, like a reading coming in */
+.detail-resolve {
+  animation: detail-resolve 320ms var(--ease-snap) both;
+}
+@keyframes detail-resolve {
+  from { clip-path: inset(0 0 100% 0 round 12px); }
+  to { clip-path: inset(0 0 0 0 round 12px); }
+}
