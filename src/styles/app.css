@@ -121,6 +121,42 @@
   --vignette: radial-gradient(ellipse at 50% 45%, transparent 45%, oklch(0.85 0.03 70 / 0.35) 100%);
 }
 
+
+/* ─────────── 1b. The sky drives the palette (src/lib/sky.ts) ───────────
+ * The sky clock rewrites these on <html> as the real sun moves. Registering them as
+ * colours lets the change glide instead of jump: about a second for the minute-by-minute
+ * drift, 1.6s for the change of ground at sunrise and sunset. */
+@property --background { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --foreground { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --surface { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --surface-2 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --card { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --popover { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --primary { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --ember { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --dusk-pink { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --muted-foreground { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --faint-foreground { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --secondary { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --muted { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --accent { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --border { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --border-strong { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --route-core { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --route-hardware { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --route-software { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --route-claude { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --route-config { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --route-automation { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --status-online { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --status-deploying { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --status-standby { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --status-advisory { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --status-offline { syntax: '<color>'; inherits: true; initial-value: transparent; }
+html {
+  transition: --background var(--sky-fade, 1s) linear, --foreground var(--sky-fade, 1s) linear, --surface var(--sky-fade, 1s) linear, --surface-2 var(--sky-fade, 1s) linear, --card var(--sky-fade, 1s) linear, --popover var(--sky-fade, 1s) linear, --primary var(--sky-fade, 1s) linear, --ember var(--sky-fade, 1s) linear, --dusk-pink var(--sky-fade, 1s) linear, --muted-foreground var(--sky-fade, 1s) linear, --faint-foreground var(--sky-fade, 1s) linear, --secondary var(--sky-fade, 1s) linear, --muted var(--sky-fade, 1s) linear, --accent var(--sky-fade, 1s) linear, --border var(--sky-fade, 1s) linear, --border-strong var(--sky-fade, 1s) linear, --route-core var(--sky-fade, 1s) linear, --route-hardware var(--sky-fade, 1s) linear, --route-software var(--sky-fade, 1s) linear, --route-claude var(--sky-fade, 1s) linear, --route-config var(--sky-fade, 1s) linear, --route-automation var(--sky-fade, 1s) linear, --status-online var(--sky-fade, 1s) linear, --status-deploying var(--sky-fade, 1s) linear, --status-standby var(--sky-fade, 1s) linear, --status-advisory var(--sky-fade, 1s) linear, --status-offline var(--sky-fade, 1s) linear;
+}
+
 /* ─────────────────────── 2. Tailwind theme bindings ─────────────────────── */
 @theme inline {
   --color-background: var(--background);

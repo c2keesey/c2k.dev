@@ -1,0 +1,833 @@
+/**
+ * Draws the sea: sky, water, the week's push swells and the project swell trains, and
+ * every transition between them (the flight out from the beach, the ride in to one
+ * project, and the morph into the project network's metro routes).
+ *
+ * Plain Canvas 2D, one pass per frame, far to near so nearer crests hide farther ones.
+ * React owns the state; it writes plain fields on this object and reads back the screen
+ * geometry (crest polylines, label anchors) for hit-testing and the DOM overlay.
+ */
+import type { ActivityPush } from '@/lib/live';
+import type { Palette, RGB } from '@/lib/sky';
+import { moonIllumination, moonPosition } from '@/lib/sky';
+import { sunPosition, tideAt, tideLevel, type TideData } from '@/lib/ocean';
+import { DAY, type Field, type Train } from '@/lib/swells';
+import { PROJECTS } from '@/data/projects';
+import {
+  cam,
+  camDepth,
+  clamp,
+  depthAtRow,
+  fieldPose,
+  homePose,
+  horizonY,
+  layoutSlots,
+  lerpPose,
+  project,
+  smooth,
+  type Cam,
+  type Slot,
+} from './world';
+
+export interface Target {
+  /** one polyline per outgoing route (desktop) or the line down to the next station (phone) */
+  segments: Float32Array[]; // each: x0,y0,x1,y1… in screen px, resampled on demand
+  station: { x: number; y: number };
+}
+
+export interface ChartRect {
+  x0: number;
+  x1: number;
+  base: number;
+  height: number;
+}
+
+export interface TrainScreen {
+  /** crest polyline, x,y pairs, N samples across u ∈ [0,1] */
+  pts: Float32Array;
+  base: number;
+  left: { x: number; y: number };
+  right: { x: number; y: number };
+  alpha: number;
+}
+
+const N_DESKTOP = 168;
+const N_MOBILE = 110;
+const ROUTE_OF_REPO: Record<string, string> = Object.fromEntries(PROJECTS.filter((p) => p.repo).map((p) => [p.repo!, p.route]));
+
+interface Spray { x: number; y: number; vx: number; vy: number; life: number; max: number; col: RGB }
+
+export class SeaRenderer {
+  ctx: CanvasRenderingContext2D;
+  W = 0;
+  H = 0;
+  dpr = 1;
+  reduced = false;
+
+  /* inputs */
+  progress = 0; // 0 beach … 1 field
+  graph = 0; // 0 ocean … 1 network
+  routeFade = 1; // canvas routes' opacity once the morph lands (handed to the SVG)
+  field: Field | null = null;
+  palette: Palette;
+  wall = Date.now(); // sky time (may be a preview)
+  real = Date.now(); // data time
+  pushes: ActivityPush[] = [];
+  tide: TideData | null = null;
+  hover: string | null = null;
+  focusRoute: string | null = null;
+  selected: string | null = null;
+  ride = 0; // 0 in the field … 1 ridden in to `selected`
+  chart: ChartRect | null = null;
+  chartHoverU: number | null = null;
+  targets: Record<string, Target> | null = null;
+  pointer = { x: -999, y: -999 };
+
+  /* outputs */
+  screens: Record<string, TrainScreen> = {};
+  horizon = 0;
+
+  private slots: Slot[] = [];
+  private lift: Record<string, number> = {};
+  private emergeSeen = 0;
+  private spray: Spray[] = [];
+  private stars: { x: number; y: number; r: number; a: number; s: number; p: number }[] = [];
+  private pushZ: (prog: number) => number = () => 100;
+  private ripples: { x: number; y: number; t0: number }[] = [];
+  private lastRipple = { x: -999, y: -999 };
+  private resampled = new Map<string, Float32Array>();
+  private shore = 0.5;
+
+  constructor(ctx: CanvasRenderingContext2D, palette: Palette) {
+    this.ctx = ctx;
+    this.palette = palette;
+  }
+
+  resize(W: number, H: number, dpr: number) {
+    this.W = W;
+    this.H = H;
+    this.dpr = dpr;
+    this.slots = layoutSlots(22, W, H);
+    this.resampled.clear();
+    // push swells: placed so that, from the beach, a push sits where the home page has
+    // always drawn it (horizon to shore over seven days), then fixed in the world
+    const home = cam(homePose(W, H), W, H);
+    const hy = horizonY(home);
+    const shoreY = H * 0.94;
+    const table: number[] = [];
+    for (let i = 0; i <= 64; i++) {
+      const prog = i / 64;
+      table.push(depthAtRow(home, Math.min(shoreY, hy + 2 + (shoreY - hy - 2) * prog ** 1.6)));
+    }
+    this.pushZ = (prog) => {
+      const f = clamp(prog, 0, 1) * 64;
+      const i = Math.min(63, Math.floor(f));
+      return table[i] + (table[i + 1] - table[i]) * (f - i);
+    };
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    this.stars = Array.from({ length: Math.round((W * H * 0.66) / 5200) }, () => {
+      const y = rnd();
+      return { x: rnd(), y, r: rnd() < 0.08 ? 1.6 : 1, a: (0.14 + rnd() * 0.42) * (0.4 + 0.6 * (1 - y)), s: 0.3 + rnd() * 1.2, p: rnd() * 6.28 };
+    });
+  }
+
+  addRipple(x: number, y: number) {
+    if (this.reduced || y < this.horizon + 6) return;
+    const dx = x - this.lastRipple.x, dy = y - this.lastRipple.y;
+    if (dx * dx + dy * dy < 2500) return;
+    this.lastRipple = { x, y };
+    this.ripples.push({ x, y, t0: performance.now() });
+    if (this.ripples.length > 12) this.ripples.shift();
+  }
+
+  /** a resampled copy of polyline `src` with n points */
+  private resample(key: string, src: Float32Array, n: number) {
+    const k = `${key}:${n}`;
+    const hit = this.resampled.get(k);
+    if (hit) return hit;
+    const m = src.length / 2;
+    const cum = [0];
+    for (let i = 1; i < m; i++) cum.push(cum[i - 1] + Math.hypot(src[2 * i] - src[2 * i - 2], src[2 * i + 1] - src[2 * i - 1]));
+    const L = cum[m - 1] || 1;
+    const out = new Float32Array(2 * n);
+    let j = 0;
+    for (let i = 0; i < n; i++) {
+      const s = (L * i) / (n - 1);
+      while (j < m - 2 && cum[j + 1] < s) j++;
+      const seg = cum[j + 1] - cum[j] || 1;
+      const t = clamp((s - cum[j]) / seg, 0, 1);
+      out[2 * i] = src[2 * j] + (src[2 * j + 2] - src[2 * j]) * t;
+      out[2 * i + 1] = src[2 * j + 1] + (src[2 * j + 3] - src[2 * j + 1]) * t;
+    }
+    this.resampled.set(k, out);
+    return out;
+  }
+
+  clearTargets() {
+    this.resampled.clear();
+  }
+
+  frame(now: number) {
+    const { ctx, W, H } = this;
+    if (!W) return;
+    const t = this.reduced ? 0 : now / 1000;
+    const pal = this.palette.rgb;
+    const P = this.palette;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+    const pose = lerpPose(homePose(W, H), fieldPose(W, H), this.progress);
+    const c = cam(pose, W, H);
+    const g = this.graph;
+    const g1 = smooth(0.0, 0.5, g); // flatten into rows
+    const g2 = smooth(0.38, 1, g); // rows onto routes
+    const hy0 = horizonY(c);
+    const hy = hy0 + (-60 - hy0) * g1;
+    this.horizon = hy;
+
+    /* ── sky ── */
+    const sky = ctx.createLinearGradient(0, 0, 0, Math.max(1, hy));
+    sky.addColorStop(0, rgba(pal.skyTop, 1));
+    sky.addColorStop(1, rgba(pal.skyHorizon, 1));
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, Math.max(0, hy));
+    const water = ctx.createLinearGradient(0, Math.max(0, hy), 0, H);
+    water.addColorStop(0, rgba(pal.waterFar, 1));
+    water.addColorStop(1, rgba(pal.waterNear, 1));
+    ctx.fillStyle = water;
+    ctx.fillRect(0, Math.max(0, hy), W, H - Math.max(0, hy));
+
+    const sun = sunPosition(this.wall);
+    const fov = 110 * (W / Math.max(W, H * 1.2));
+    const sx = W * (0.5 + (sun.az - 270) / fov);
+    const pxPerDeg = c.f / 57.3;
+    const sunIn = sx > -W * 0.3 && sx < W * 1.3;
+    const glow = sunIn ? P.glow : 0;
+    if (hy > 0) this.drawSky(t, hy, sx, sun.alt, pxPerDeg, glow, sunIn, fov);
+
+    /* ── water: everything in it, far to near ── */
+    const items: { z: number; draw: () => void }[] = [];
+    const glitter = sunIn ? clamp(glow * 1.2 + (sun.alt > 0 ? clamp(1 - sun.alt / 30, 0, 1) * 0.5 : 0), 0, 1) : 0;
+    const fieldOn = smooth(0.25, 0.85, this.progress);
+    const tideNow = this.tide ? tideAt(this.tide, this.real) : null;
+    this.shore += ((tideNow && this.tide ? tideLevel(this.tide, tideNow.ft) : 0.5) - this.shore) * 0.05;
+
+    // ambient swell: lines fixed in the world, thinned where perspective packs them
+    const step = W < 700 ? 6 : 8;
+    let lastY = -1e9;
+    const amb: { z: number; y: number; a: number }[] = [];
+    for (let j = 120; j >= 0; j--) {
+      const z = 0.35 * Math.pow(1.085, j);
+      const zc = camDepth(c, z);
+      if (zc < 1) continue;
+      const by = c.H / 2 - (c.f * ((0 - c.h) * Math.cos(c.pitch) + (z - c.z) * Math.sin(c.pitch))) / zc;
+      if (by < hy0 + 1 || by > H + 30) continue;
+      const gap = by - lastY;
+      const minGap = W < 700 ? 6 : 7;
+      if (gap < minGap) continue;
+      lastY = by;
+      amb.push({ z, y: by, a: clamp((gap - minGap) / 6, 0, 1) });
+    }
+    const shoreZ = 0;
+    const swash = this.reduced ? 0 : Math.sin(t * ((2 * Math.PI) / 11)) * 0.35 + Math.sin(t * 0.9) * 0.08;
+    const shoreWorld = shoreZ + (0.5 - this.shore) * 0.6 + swash;
+    for (const l of amb) {
+      if (l.z < shoreWorld) continue;
+      items.push({ z: l.z, draw: () => this.drawAmbient(c, l.z, l.a, t, sx, glitter, hy, g1, step) });
+    }
+    // the shoreline, seen from the beach
+    items.push({ z: shoreWorld, draw: () => this.drawShore(c, shoreWorld, t, step, g1) });
+
+    // the week's pushes, each a swell seven days from horizon to shore
+    const TRAVEL = 7 * DAY;
+    const labels: { score: number; y: number; text: string; col: RGB }[] = [];
+    for (const p of this.pushes) {
+      const age = this.real - Date.parse(p.at);
+      if (age < 0 || age > TRAVEL) continue;
+      const prog = age / TRAVEL;
+      const z = this.pushZ(prog);
+      const col = p.private ? pal.fg : (ROUTE_OF_REPO[p.repo] && pal.routes[ROUTE_OF_REPO[p.repo]]) || pal.ember;
+      const w = p.commits == null ? 0 : (Math.min(p.commits, 10) - 1) / 9;
+      items.push({
+        z,
+        draw: () => {
+          const ly = this.drawPush(c, z, w, col, t, step, prog, g1);
+          if (ly != null) labels.push({ score: (p.commits ?? 0.5) * (0.3 + (ly - hy) / H), y: ly, col, text: `${p.private ? 'private' : p.repo}${p.commits != null && p.commits > 1 ? ` ×${p.commits}` : ''} ${ago(age)}` });
+        },
+      });
+    }
+
+    // the project trains
+    const field = this.field;
+    const screens: Record<string, TrainScreen> = {};
+    if (field && fieldOn > 0.001) {
+      field.trains.forEach((tr, i) => {
+        const slot = this.slots[i];
+        if (!slot) return;
+        const id = tr.project.id;
+        const want = (this.hover === id && this.ride < 0.5 ? 1 : 0) + (this.selected === id ? 0 : 0);
+        const l = (this.lift[id] ?? 0) + (want - (this.lift[id] ?? 0)) * (this.reduced ? 1 : 0.14);
+        this.lift[id] = l;
+        items.push({ z: slot.z, draw: () => (screens[id] = this.drawTrain(c, tr, i, slot, t, fieldOn, l, glitter, sx, g1, g2)) });
+      });
+    }
+
+    items.sort((a, b) => b.z - a.z);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    for (const it of items) it.draw();
+    this.screens = screens;
+
+    // the hovered train's cross-section: months along its crest, and where the pointer is
+    if (this.hover && screens[this.hover] && this.ride < 0.5 && g1 < 0.05) this.drawHoverAxis(this.hover, screens[this.hover]);
+    // the selected train, ridden in: drawn last, over everything
+    if (this.selected && this.ride > 0.001 && screens[this.selected]) this.drawChartAxes(this.selected);
+
+    this.drawSpray(t);
+
+    // push labels: only the biggest, nearest few, never on top of each other
+    const labelAlpha = (1 - g1) * (1 - this.ride) * (1 - fieldOn * 0.55);
+    if (labelAlpha > 0.02) {
+      ctx.font = '11px "JetBrains Mono Variable", ui-monospace, monospace';
+      ctx.textAlign = 'right';
+      const placed: number[] = [];
+      const max = W < 700 ? 3 : 6;
+      for (const l of labels.sort((a, b) => b.score - a.score)) {
+        if (placed.length >= max) break;
+        if (l.y - hy < 18 || l.y > H - 30 || placed.some((y) => Math.abs(y - l.y) < 16)) continue;
+        placed.push(l.y);
+        ctx.fillStyle = rgba(l.col, 0.75 * labelAlpha);
+        ctx.fillText(l.text, W - 20, l.y - 7);
+      }
+    }
+
+    // routes, once the morph lands: canvas holds them until the SVG takes over
+    if (g2 > 0.999 && this.routeFade > 0.001) this.drawLandedRoutes();
+
+    while (this.ripples.length && now - this.ripples[0].t0 > 2600) this.ripples.shift();
+  }
+
+  /* ───────────── sky ───────────── */
+
+  private drawSky(t: number, hy: number, sx: number, alt: number, pxPerDeg: number, glow: number, sunIn: boolean, fov: number) {
+    const { ctx, W, H } = this;
+    const pal = this.palette.rgb;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, hy);
+    ctx.clip();
+    if (glow > 0.01) {
+      ctx.save();
+      ctx.translate(sx, hy);
+      ctx.scale(1.9, 1);
+      const r = Math.max(W, H) * 0.55;
+      const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+      const k = this.palette.dark ? 1 : 0.7;
+      gr.addColorStop(0, rgba(pal.ember, 0.36 * glow * k));
+      gr.addColorStop(0.28, rgba(pal.pink, 0.17 * glow * k));
+      gr.addColorStop(0.62, rgba(pal.primary, 0.07 * glow * k));
+      gr.addColorStop(1, rgba(pal.primary, 0));
+      ctx.fillStyle = gr;
+      ctx.fillRect(-r, -r, 2 * r, r);
+      ctx.restore();
+    }
+    const night = this.palette.night;
+    if (night > 0 && this.palette.dark) {
+      for (const s of this.stars) {
+        const y = s.y * hy;
+        const tw = this.reduced ? 1 : 0.65 + 0.35 * Math.sin(t * s.s + s.p);
+        ctx.fillStyle = rgba(pal.fg, s.a * night * tw);
+        ctx.fillRect(s.x * W, y, s.r, s.r);
+      }
+    }
+    // the moon, where it really is, lit as it really is
+    const moon = moonPosition(this.wall);
+    const mx = W * (0.5 + (moon.az - 270) / fov);
+    if (moon.alt > -1 && mx > -20 && mx < W + 20) {
+      const my = hy - moon.alt * pxPerDeg;
+      if (my > -20) {
+        const ill = moonIllumination(this.wall);
+        const r = 6.5;
+        const lit = this.palette.dark ? pal.fg : pal.muted;
+        ctx.fillStyle = rgba(lit, this.palette.dark ? 0.08 : 0.07);
+        ctx.beginPath();
+        ctx.arc(mx, my, r, 0, Math.PI * 2);
+        ctx.fill();
+        // lit part: limb semicircle plus a terminator half-ellipse
+        const waxing = ill.phase < 0.5;
+        const k = Math.cos(ill.phase * 2 * Math.PI); // 1 new, -1 full
+        ctx.fillStyle = rgba(lit, this.palette.dark ? 0.85 : 0.55);
+        ctx.beginPath();
+        ctx.arc(mx, my, r, -Math.PI / 2, Math.PI / 2, !waxing);
+        ctx.ellipse(mx, my, Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, (k > 0) === waxing ? true : false);
+        ctx.fill();
+        if (this.palette.dark) {
+          const halo = ctx.createRadialGradient(mx, my, 0, mx, my, r * 7);
+          halo.addColorStop(0, rgba(pal.fg, 0.06 * ill.fraction));
+          halo.addColorStop(1, rgba(pal.fg, 0));
+          ctx.fillStyle = halo;
+          ctx.fillRect(mx - r * 7, my - r * 7, r * 14, r * 14);
+        }
+      }
+    }
+    if (sunIn && alt > -1 && alt < 40) {
+      const sy = hy - alt * pxPerDeg;
+      const rad = 5;
+      const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, rad * 9);
+      halo.addColorStop(0, rgba(pal.ember, 0.16));
+      halo.addColorStop(1, rgba(pal.ember, 0));
+      ctx.fillStyle = halo;
+      ctx.fillRect(sx - rad * 9, sy - rad * 9, rad * 18, rad * 18);
+      ctx.fillStyle = rgba(pal.ember, 0.7);
+      ctx.beginPath();
+      ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = rgba(pal.fg, 0.1 + 0.25 * glow);
+    ctx.fillRect(0, hy, W, 1);
+  }
+
+  /* ───────────── water ───────────── */
+
+  private waveAt(xw: number, z: number, zc: number, t: number) {
+    const s = 1 + zc / 22;
+    const a = 0.045 * s;
+    const k = 1 / (0.42 * s);
+    return a * (0.6 * Math.sin(xw * k + t * 0.55 + z * 0.9) + 0.4 * Math.sin(xw * k * 2.1 - t * 0.32 + z * 2.3));
+  }
+
+  private rippleAt(x: number, y0: number, d: number, now: number) {
+    let y = 0;
+    for (const rp of this.ripples) {
+      const age = (now - rp.t0) / 1000;
+      const rr = age * 140;
+      const dx = x - rp.x, dy = (y0 - rp.y) * 3;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const fall = Math.exp(-((dist - rr) ** 2) / 600) * Math.max(0, 1 - age / 2.6);
+      y += fall * 6 * (0.4 + d) * Math.sin(dist * 0.08 - age * 6);
+    }
+    return y;
+  }
+
+  private drawAmbient(c: Cam, z: number, fade: number, t: number, sx: number, glitter: number, hy: number, g1: number, step: number) {
+    const { ctx, W, H } = this;
+    const pal = this.palette.rgb;
+    const zc = camDepth(c, z);
+    const by = c.H / 2 - (c.f * (-c.h * Math.cos(c.pitch) + (z - c.z) * Math.sin(c.pitch))) / zc;
+    const k = (c.f * Math.cos(c.pitch)) / zc;
+    const d = clamp((by - hy) / (H - hy), 0, 1);
+    // in the chart, the water lies flat as ruled lines
+    const gridY = Math.round(by / 28) * 28;
+    const y0 = by + (gridY - by) * g1;
+    const ampK = 1 - g1;
+    const base = (0.045 + 0.12 * d) * fade * (1 - 0.6 * g1) * (1 - 0.55 * this.ride);
+    const gw = W * (0.04 + 0.18 * d);
+    if (glitter > 0.02 && g1 < 0.5) {
+      const grad = ctx.createLinearGradient(sx - gw, 0, sx + gw, 0);
+      grad.addColorStop(0, rgba(pal.fg, base));
+      grad.addColorStop(0.5, rgba(pal.ember, base + 0.45 * glitter * (1 - d * 0.5) * (1 - g1)));
+      grad.addColorStop(1, rgba(pal.fg, base));
+      ctx.strokeStyle = grad;
+    } else ctx.strokeStyle = rgba(pal.fg, base);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const now = performance.now();
+    for (let x = -step; x <= W + step; x += step) {
+      const xw = ((x - W / 2) * zc) / c.f;
+      let y = y0 - k * this.waveAt(xw, z, zc, t) * ampK;
+      if (this.ripples.length) y += this.rippleAt(x, y0, d, now) * ampK;
+      x === -step ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  private drawShore(c: Cam, z: number, t: number, step: number, g1: number) {
+    const { ctx, W, H } = this;
+    const out = { x: 0, y: 0, zc: 0 };
+    if (!project(c, 0, 0, z, out) || out.y > H + 20) return;
+    ctx.strokeStyle = rgba(this.palette.rgb.fg, 0.22 * (1 - g1));
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = -step; x <= W + step; x += step) {
+      const y = out.y + 3 * Math.sin(x * 0.006 + t * 0.2) + 2 * Math.sin(x * 0.017 - t * 0.5);
+      x === -step ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  private drawPush(c: Cam, z: number, w: number, col: RGB, t: number, step: number, prog: number, g1: number) {
+    const { ctx, W, H } = this;
+    const zc = camDepth(c, z);
+    if (zc < 1) return null;
+    const by = c.H / 2 - (c.f * (-c.h * Math.cos(c.pitch) + (z - c.z) * Math.sin(c.pitch))) / zc;
+    if (by > H + 20 || by < this.horizon) return null;
+    const k = (c.f * Math.cos(c.pitch)) / zc;
+    const d = clamp((by - this.horizon) / (H - this.horizon), 0, 1);
+    const curl = prog > 0.985 ? (prog - 0.985) / 0.015 : 0;
+    const a = (1.2 + 0.6 * w) * (1 - g1);
+    ctx.strokeStyle = rgba(col, (0.03 + 0.28 * d + 0.12 * w) * (1 - g1) * (1 - 0.6 * this.ride));
+    ctx.lineWidth = (0.5 + 1.1 * d ** 0.8) * (1 + 2.4 * w);
+    ctx.beginPath();
+    let labelY = by;
+    for (let x = -step; x <= W + step; x += step) {
+      const xw = ((x - W / 2) * zc) / c.f;
+      const y = by - curl * (3 + 4 * w) - k * this.waveAt(xw, z, zc, t) * a;
+      if (x <= W - 20) labelY = y;
+      x === -step ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    return labelY;
+  }
+
+  /* ───────────── trains ───────────── */
+
+  private envAt(tr: Train, u: number) {
+    const e = tr.env!;
+    const f = clamp(u, 0, 1) * (e.length - 1);
+    const i = Math.floor(f);
+    return e[i] + ((e[Math.min(i + 1, e.length - 1)] ?? 0) - e[i]) * (f - i);
+  }
+
+  private drawTrain(c: Cam, tr: Train, i: number, slot: Slot, t: number, fieldOn: number, lift: number, glitter: number, sx: number, g1: number, g2: number): TrainScreen {
+    const { ctx, W, H } = this;
+    const pal = this.palette.rgb;
+    const id = tr.project.id;
+    const n = W < 700 ? N_MOBILE : N_DESKTOP;
+    const col = pal.routes[tr.project.route];
+    const has = !!tr.env;
+    const sel = this.selected === id;
+    const ride = sel ? smooth(0, 1, this.ride) : 0;
+    const others = this.selected && !sel ? this.ride : 0;
+
+    // trains rise out of flat water as the camera arrives, far ones first
+    const far = i / 21;
+    const emerge = this.reduced ? (fieldOn > 0.5 ? 1 : 0) : smooth(0.35 + (1 - far) * 0.35, 0.72 + (1 - far) * 0.28, this.progress);
+    const zc = camDepth(c, slot.z);
+    if (zc < 1) return { pts: new Float32Array(0), base: -999, left: { x: -999, y: -999 }, right: { x: -999, y: -999 }, alpha: 0 };
+    const kPx = (c.f * Math.cos(c.pitch)) / zc;
+    const liftPx = lift * Math.min(34, slot.gap * kPx * 0.9 + 14);
+    const base0 = c.H / 2 - (c.f * (-c.h * Math.cos(c.pitch) + (slot.z - c.z) * Math.sin(c.pitch))) / zc - liftPx;
+    const bob = this.reduced || !tr.period ? 0 : Math.sin((t * 2 * Math.PI) / tr.period) * 0.035 * slot.amp;
+    const ampK = emerge * (1 - g1) * (1 - 0.88 * others) * (1 + 0.15 * lift);
+
+    // flat chart rows (the ocean, flattened)
+    const rowsTop = H * 0.2, rowsBot = H * 0.9;
+    const flatY = rowsBot - ((rowsBot - rowsTop) * i) / 21;
+    const fx0 = W * 0.1, fx1 = W * 0.9;
+
+    const focusDim = this.focusRoute && this.focusRoute !== tr.project.route ? 0.25 : 1;
+    const hoverDim = this.hover && this.hover !== id && this.ride < 0.5 ? 0.38 : 1;
+    const nearK = 1 - far;
+    let alpha = (has ? 0.5 + 0.45 * nearK : 0.28 + 0.2 * nearK) * fieldOn * focusDim * hoverDim * (1 - 0.8 * others);
+    alpha = Math.min(1, alpha + lift * 0.4 + ride);
+
+    // crest polyline
+    const pts = new Float32Array(2 * n);
+    let maxH = 0;
+    for (let s = 0; s < n; s++) {
+      const u = s / (n - 1);
+      const xw = slot.xShift + (2 * u - 1) * slot.hw;
+      let x = W / 2 + (c.f * xw) / zc;
+      const e = has ? this.envAt(tr, u) : 0;
+      maxH = Math.max(maxH, e);
+      const chop = this.waveAt(xw, slot.z, zc, t) * 0.5;
+      let y = base0 - kPx * ((e * slot.amp + bob * (0.3 + e)) * ampK + chop * (1 - g1));
+      if (g1 > 0) {
+        x += (fx0 + u * (fx1 - fx0) - x) * g1;
+        y += (flatY - y) * g1;
+      }
+      if (ride > 0 && this.chart) {
+        const ch = this.chart;
+        x += (ch.x0 + u * (ch.x1 - ch.x0) - x) * ride;
+        y += (ch.base - e * ch.height - y) * ride;
+      }
+      pts[2 * s] = x;
+      pts[2 * s + 1] = y;
+    }
+
+    // segments: one per route this project feeds (the network morph splits the crest)
+    const target = this.targets?.[id];
+    const segs = target && g2 > 0 ? Math.max(1, target.segments.length) : 1;
+
+    // water under the crest hides what's behind it
+    if (has && g1 < 0.99 && alpha > 0.01) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0], pts[1]);
+      for (let s = 1; s < n; s++) ctx.lineTo(pts[2 * s], pts[2 * s + 1]);
+      const bottom = Math.max(base0 + 2, pts[1]);
+      if (ride > 0 && this.chart) {
+        ctx.lineTo(pts[2 * n - 2], this.chart.base * ride + bottom * (1 - ride));
+        ctx.lineTo(pts[0], this.chart.base * ride + bottom * (1 - ride));
+      } else {
+        ctx.lineTo(pts[2 * n - 2], bottom);
+        ctx.lineTo(pts[0], bottom);
+      }
+      ctx.closePath();
+      const water = ctx.createLinearGradient(0, Math.max(0, this.horizon), 0, H);
+      water.addColorStop(0, rgba(pal.waterFar, 1));
+      water.addColorStop(1, rgba(pal.waterNear, 1));
+      ctx.globalAlpha = (1 - g1) * (ride > 0 ? 1 : Math.min(1, fieldOn * 1.4));
+      ctx.fillStyle = water;
+      ctx.fill();
+      if (ride > 0 || lift > 0.02) {
+        ctx.fillStyle = rgba(col, 0.1 * Math.max(ride, lift));
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // echoes: the train rolling in behind its front crest, once per rhythm period
+    if (has && tr.period && !this.reduced && g1 < 0.5 && ride < 0.3) {
+      const ph = (t / tr.period) % 1;
+      const next = this.slots[i + 1];
+      const dz = next ? (next.z - slot.z) * 0.36 : slot.gap * 0.5;
+      for (let k = 1; k <= 2; k++) {
+        const off = k - ph;
+        const ez = slot.z + dz * off;
+        const ezc = camDepth(c, ez);
+        const ek = (c.f * Math.cos(c.pitch)) / ezc;
+        const eb = c.H / 2 - (c.f * (-c.h * Math.cos(c.pitch) + (ez - c.z) * Math.sin(c.pitch))) / ezc - liftPx;
+        const ea = Math.sin((Math.PI * off) / 2) * alpha * 0.4 * (1 - 2 * g1);
+        if (ea < 0.01) continue;
+        ctx.strokeStyle = rgba(col, ea);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let s = 0; s < n; s += 2) {
+          const u = s / (n - 1);
+          const xw = slot.xShift + (2 * u - 1) * slot.hw;
+          const x = W / 2 + (c.f * xw) / ezc;
+          const y = eb - ek * this.envAt(tr, u) * slot.amp * ampK * (0.62 - 0.18 * off);
+          s === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+
+    // the crest itself
+    const lw = (has ? 1 + 0.9 * nearK : 1) + lift * 0.7 + ride * 0.8;
+    const per = Math.ceil((n - 1) / segs);
+    for (let sg = 0; sg < segs; sg++) {
+      const a = sg * per;
+      const b = Math.min(n - 1, a + per);
+      const len = b - a + 1;
+      let tgt: Float32Array | null = null;
+      if (target && g2 > 0) {
+        const src = target.segments[sg];
+        tgt = src ? this.resample(`${id}:${sg}`, src, len) : null;
+      }
+      const segAlpha = (g2 > 0 ? alpha + (1 - alpha) * g2 : alpha) * (1 + (this.routeFade - 1) * smooth(0.98, 1, g2));
+      // the glow and dashes the network uses, arriving with it
+      if (glitter > 0.02 && g1 < 0.5 && has) {
+        const grad = ctx.createLinearGradient(sx - W * 0.15, 0, sx + W * 0.15, 0);
+        grad.addColorStop(0, rgba(col, segAlpha));
+        grad.addColorStop(0.5, rgba(mixRgb(col, pal.ember, 0.55 * glitter), segAlpha));
+        grad.addColorStop(1, rgba(col, segAlpha));
+        ctx.strokeStyle = grad;
+      } else ctx.strokeStyle = rgba(has ? col : mixRgb(col, pal.faint, 0.5), segAlpha);
+      ctx.lineWidth = lw * (1 - g2) + 1.25 * g2;
+      if (!has && g2 < 0.5) ctx.setLineDash([3, 5]);
+      else if (g2 > 0.6) ctx.setLineDash([6, 4]);
+      else ctx.setLineDash([]);
+      if (g2 > 0.6) ctx.lineDashOffset = -((t * 16) / 3) % 10;
+      ctx.beginPath();
+      for (let s = 0; s < len; s++) {
+        let x = pts[2 * (a + s)], y = pts[2 * (a + s) + 1];
+        if (tgt) {
+          x += (tgt[2 * s] - x) * g2;
+          y += (tgt[2 * s + 1] - y) * g2;
+        } else if (target && g2 > 0) {
+          x += (target.station.x - x) * g2;
+          y += (target.station.y - y) * g2;
+        }
+        s === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // stations arriving
+    if (target && g2 > 0.5) {
+      ctx.fillStyle = rgba(col, (g2 - 0.5) * 2 * this.routeFade);
+      ctx.beginPath();
+      ctx.arc(target.station.x, target.station.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // whitecaps: weeks above the field's threshold break into foam
+    if (has && tr.weeks && this.field && g1 < 0.4 && emerge > 0.5) {
+      const thr = this.field.whitecap;
+      ctx.fillStyle = rgba(mixRgb(pal.fg, col, 0.25), alpha * 0.9 * (1 - g1 * 2));
+      for (let w = 0; w < tr.weeks.length; w++) {
+        if (tr.weeks[w] < thr) continue;
+        const s0 = Math.floor(((w * 7) / 364) * (n - 1));
+        const s1 = Math.ceil((((w + 1) * 7) / 364) * (n - 1));
+        for (let s = s0; s <= s1; s++) {
+          const x = pts[2 * s], y = pts[2 * s + 1];
+          const j = Math.sin(s * 12.9898 + w) * 0.5 + 0.5;
+          ctx.fillRect(x - 0.5, y - 1.5 - j * 2, 1.2 + j, 1);
+          if (!this.reduced && Math.random() < 0.035 * emerge && this.spray.length < 500) {
+            this.spray.push({ x, y: y - 2, vx: 0.15 + Math.random() * 0.35, vy: -(0.25 + Math.random() * 0.55), life: 0, max: 0.8 + Math.random() * 0.9, col: mixRgb(pal.fg, col, 0.3) });
+          }
+        }
+      }
+    }
+
+    const tilt = { x: pts[0], y: pts[1] };
+    return {
+      pts,
+      base: base0,
+      left: { x: g1 > 0 ? tilt.x : pts[0], y: g1 > 0 ? tilt.y : base0 },
+      right: { x: pts[2 * n - 2], y: pts[2 * n - 1] },
+      alpha,
+    };
+  }
+
+  private drawSpray(t: number) {
+    const { ctx } = this;
+    if (!this.spray.length) return;
+    const dt = 1 / 60;
+    for (let i = this.spray.length - 1; i >= 0; i--) {
+      const p = this.spray[i];
+      p.life += dt;
+      if (p.life > p.max || this.graph > 0.2) {
+        this.spray.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.018;
+      ctx.fillStyle = rgba(p.col, 0.7 * (1 - p.life / p.max));
+      ctx.fillRect(p.x, p.y, 1.2, 1.2);
+    }
+    void t;
+  }
+
+  /** axes for the ridden-in chart: commits a day on a √ scale, months, seasons, this week's pushes */
+  private drawChartAxes(id: string) {
+    const ch = this.chart;
+    const field = this.field;
+    if (!ch || !field) return;
+    const { ctx } = this;
+    const pal = this.palette.rgb;
+    const a = smooth(0.55, 1, this.ride);
+    if (a < 0.01) return;
+    const tr = field.trains.find((x) => x.project.id === id);
+    ctx.font = '10.5px "JetBrains Mono Variable", ui-monospace, monospace';
+    // y: √ scale ticks
+    ctx.textAlign = 'right';
+    const ticks = [1, 2, 5, 10, 20, 50, 100].filter((v) => v <= field.scaleMax * 1.05);
+    for (const v of ticks) {
+      const y = ch.base - Math.sqrt(v / field.scaleMax) * ch.height;
+      ctx.fillStyle = rgba(pal.fg, 0.07 * a);
+      ctx.fillRect(ch.x0, Math.round(y), ch.x1 - ch.x0, 1);
+      ctx.fillStyle = rgba(pal.faint, a);
+      ctx.fillText(String(v), ch.x0 - 8, y + 3.5);
+    }
+    ctx.fillStyle = rgba(pal.fg, 0.22 * a);
+    ctx.fillRect(ch.x0, Math.round(ch.base), ch.x1 - ch.x0, 1);
+    // x: months
+    ctx.textAlign = 'left';
+    const d = new Date(field.start);
+    const m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+    for (let tm = m.getTime(); tm < field.end; ) {
+      const u = (tm - field.start) / (field.end - field.start);
+      const x = ch.x0 + u * (ch.x1 - ch.x0);
+      ctx.fillStyle = rgba(pal.fg, 0.16 * a);
+      ctx.fillRect(Math.round(x), ch.base, 1, 5);
+      const dt = new Date(tm);
+      ctx.fillStyle = rgba(pal.faint, a);
+      ctx.fillText(dt.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }) + (dt.getUTCMonth() === 0 ? ` ${dt.getUTCFullYear()}` : ''), x + 3, ch.base + 15);
+      const nx = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 1));
+      tm = nx.getTime();
+    }
+    // the week's pushes: the live swells, landing on the end of the year
+    if (tr?.project.repo) {
+      const span = field.end - field.start;
+      ctx.fillStyle = rgba(pal.ember, 0.9 * a);
+      for (const p of this.pushes) {
+        if (p.repo !== tr.project.repo) continue;
+        const u = clamp((Date.parse(p.at) - field.start) / span, 0, 1.01);
+        const x = ch.x0 + u * (ch.x1 - ch.x0);
+        ctx.fillRect(x - 0.5, ch.base - 4 - Math.min(10, p.commits ?? 1) * 1.4, 1.5, 3 + Math.min(10, p.commits ?? 1) * 1.4);
+      }
+    }
+    // hover crosshair
+    if (this.chartHoverU != null && tr?.env) {
+      const u = this.chartHoverU;
+      const x = ch.x0 + u * (ch.x1 - ch.x0);
+      const y = ch.base - this.envAt(tr, u) * ch.height;
+      ctx.fillStyle = rgba(pal.fg, 0.35 * a);
+      ctx.fillRect(Math.round(x), y, 1, ch.base - y);
+      ctx.fillStyle = rgba(pal.routes[tr.project.route], a);
+      ctx.beginPath();
+      ctx.arc(x, y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  hoverU: number | null = null;
+
+  private drawHoverAxis(id: string, sc: TrainScreen) {
+    const field = this.field;
+    const tr = field?.trains.find((x) => x.project.id === id);
+    if (!field || !tr || sc.pts.length < 4) return;
+    const { ctx } = this;
+    const pal = this.palette.rgb;
+    const a = Math.min(1, (this.lift[id] ?? 0) * 1.4);
+    if (a < 0.05) return;
+    const n = sc.pts.length / 2;
+    const xAt = (u: number) => {
+      const f = clamp(u, 0, 1) * (n - 1);
+      const i = Math.floor(f);
+      return sc.pts[2 * i] + ((sc.pts[2 * Math.min(i + 1, n - 1)] ?? 0) - sc.pts[2 * i]) * (f - i);
+    };
+    const yAt = (u: number) => {
+      const f = clamp(u, 0, 1) * (n - 1);
+      const i = Math.floor(f);
+      return sc.pts[2 * i + 1] + ((sc.pts[2 * Math.min(i + 1, n - 1) + 1] ?? 0) - sc.pts[2 * i + 1]) * (f - i);
+    };
+    ctx.font = '10px "JetBrains Mono Variable", ui-monospace, monospace';
+    ctx.textAlign = 'left';
+    const d = new Date(field.start);
+    for (let tm = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); tm < field.end; ) {
+      const u = (tm - field.start) / (field.end - field.start);
+      const x = xAt(u);
+      const dt = new Date(tm);
+      ctx.fillStyle = rgba(pal.fg, 0.25 * a);
+      ctx.fillRect(Math.round(x), sc.base + 3, 1, 4);
+      ctx.fillStyle = rgba(pal.faint, a);
+      ctx.fillText(dt.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }), x + 2, sc.base + 15);
+      tm = Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 1);
+    }
+    if (this.hoverU != null) {
+      const x = xAt(this.hoverU);
+      const y = yAt(this.hoverU);
+      ctx.fillStyle = rgba(pal.fg, 0.3 * a);
+      ctx.fillRect(Math.round(x), y, 1, Math.max(0, sc.base - y));
+      ctx.fillStyle = rgba(pal.routes[tr.project.route], a);
+      ctx.beginPath();
+      ctx.arc(x, y, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  private drawLandedRoutes() {
+    // nothing extra: the crests already lie on the routes when g2 = 1
+  }
+}
+
+/* ───────────── helpers ───────────── */
+
+export function rgba([r, g, b]: RGB, a: number) {
+  return `rgba(${r},${g},${b},${clamp(a, 0, 1).toFixed(3)})`;
+}
+
+function mixRgb(a: RGB, b: RGB, t: number): RGB {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t].map(Math.round) as RGB;
+}
+
+function ago(ms: number) {
+  return ms < 3_600_000 ? `${Math.max(1, Math.floor(ms / 60_000))}m` : ms < DAY ? `${Math.floor(ms / 3_600_000)}h` : `${Math.floor(ms / DAY)}d`;
+}

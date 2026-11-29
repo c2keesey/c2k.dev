@@ -25,7 +25,14 @@ import { CARD_H, EXPANDED_W, cardWidth, place, placeLabels, routeEdges, type Siz
 
 type Popup = { kind: 'node'; id: string; x: number; y: number } | { kind: 'edge'; index: number; x: number; y: number };
 
-export default function ProjectNetwork() {
+interface ProjectNetworkProps {
+  /** living inside the sea page: no mesh background or title of its own, routes revealed on cue */
+  embedded?: boolean;
+  /** embedded only: show the SVG routes (the sea's canvas draws them until it hands over) */
+  routesVisible?: boolean;
+}
+
+export default function ProjectNetwork({ embedded = false, routesVisible = true }: ProjectNetworkProps = {}) {
   const live = useNetworkLive();
   const mapRef = React.useRef<HTMLDivElement>(null);
   const [size, setSize] = React.useState<Size | null>(null);
@@ -102,7 +109,7 @@ export default function ProjectNetwork() {
   return (
     <div
       ref={mapRef}
-      className="relative h-full w-full overflow-hidden bg-dot-grid select-none"
+      className={cn('relative h-full w-full overflow-hidden select-none', !embedded && 'bg-dot-grid')}
       onClick={(e) => {
         if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.mapBg !== undefined) {
           if (docked) setDocked(false);
@@ -113,11 +120,18 @@ export default function ProjectNetwork() {
         if (e.target === e.currentTarget) e.preventDefault();
       }}
     >
-      <MeshField target={mapRef} />
-      <div className="pointer-events-none absolute inset-0 bg-vignette" aria-hidden />
+      {!embedded && <MeshField target={mapRef} />}
+      {!embedded && <div className="pointer-events-none absolute inset-0 bg-vignette" aria-hidden />}
 
       {size && (
-        <svg className="absolute inset-0" width={size.w} height={size.h} aria-hidden data-map-bg>
+        <svg
+          className="absolute inset-0 transition-opacity duration-300 ease-snap"
+          style={{ opacity: routesVisible ? 1 : 0 }}
+          width={size.w}
+          height={size.h}
+          aria-hidden
+          data-map-bg
+        >
           <defs>
             <filter id="packet-glow" x="-200%" y="-200%" width="500%" height="500%">
               <feGaussianBlur stdDeviation="2.5" result="blur" />
@@ -226,10 +240,10 @@ export default function ProjectNetwork() {
           />
         ))}
 
-      <Header live={live} />
+      {!embedded && <Header live={live} />}
       <Legend routeFocus={routeFocus} onRouteFocus={(r) => { select(null); setRouteFocus(r); }} />
       <Telemetry live={live} />
-      {game.activated && <GameHud tp={game.tp} rate={game.totalRate} />}
+      {game.activated && <GameHud tp={game.tp} rate={game.totalRate} raised={embedded} />}
       {game.popup && <UpgradePopup game={game} />}
 
       {selectedProject?.showcase && docked && (
@@ -446,7 +460,7 @@ function Header({ live }: { live: NetworkLive }) {
   );
 }
 
-function Legend({ routeFocus, onRouteFocus }: { routeFocus: Route | null; onRouteFocus: (r: Route | null) => void }) {
+export function Legend({ routeFocus, onRouteFocus }: { routeFocus: Route | null; onRouteFocus: (r: Route | null) => void }) {
   const projects = PROJECTS.filter((p) => p.kind === 'project').length;
   return (
     <nav aria-label="Routes" className="absolute bottom-4 left-6 z-30 flex flex-col gap-2">
@@ -581,9 +595,9 @@ function useOptimizer() {
 
 type Game = ReturnType<typeof useOptimizer>;
 
-function GameHud({ tp, rate }: { tp: number; rate: number }) {
+function GameHud({ tp, rate, raised }: { tp: number; rate: number; raised?: boolean }) {
   return (
-    <div className="panel absolute right-6 bottom-4 z-30 flex items-center gap-4 px-3.5 py-2" aria-live="off">
+    <div className={cn('panel absolute right-6 z-30 flex items-center gap-4 px-3.5 py-2', raised ? 'bottom-16' : 'bottom-4')} aria-live="off">
       <span className="chrome">network optimizer</span>
       <Readout label="throughput" value={tp.toFixed(1)} unit="TP" size="sm" />
       <Readout label="rate" value={`+${rate.toFixed(2)}`} unit="/s" size="sm" />

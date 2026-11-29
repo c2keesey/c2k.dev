@@ -10,7 +10,7 @@ import { ProjectFacts, useNetworkLive, useShowcaseMount, type NetworkLive } from
  * bottom, with interchange pips for the other lines a station connects to. Tapping a
  * station raises its detail (and its showcase) in a bottom sheet.
  */
-export default function MobileNetwork() {
+export default function MobileNetwork({ embedded = false }: { embedded?: boolean } = {}) {
   const live = useNetworkLive();
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [lastId, setLastId] = React.useState<string | null>(null);
@@ -30,8 +30,8 @@ export default function MobileNetwork() {
   }, []);
 
   return (
-    <div className="px-4 pt-6 pb-10">
-      <header className="mb-6 flex flex-col gap-1.5">
+    <div className={embedded ? 'px-4 pt-2 pb-24' : 'px-4 pt-6 pb-10'}>
+      <header className={cn('mb-6 flex flex-col gap-1.5', embedded && 'sr-only')}>
         <h1 className="font-display text-3xl">
           <Scramble text="Project network" trigger="mount" />
         </h1>
@@ -98,7 +98,7 @@ function StationRow({ project: p, live, active, onOpen }: { project: Project; li
         active && 'bg-surface',
       )}
     >
-      <span className="relative z-10 mt-1 grid size-5 shrink-0 place-items-center">
+      <span className="relative z-10 mt-1 grid size-5 shrink-0 place-items-center" data-station-dot={p.id} data-route={p.route}>
         {satellite ? (
           <span className="grid size-3 rotate-45 place-items-center rounded-[2px] border-2 border-(--line) bg-background" />
         ) : (

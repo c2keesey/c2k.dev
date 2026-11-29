@@ -1,0 +1,148 @@
+---
+/**
+ * The whole site as one walk west: the beach (home), then out over the water to the
+ * swell field (the projects). /next and /next/projects both render this; /projects just
+ * starts out at sea, and the address bar follows you as you go.
+ */
+import Decode from '@/components/system/Decode.astro';
+import RotatingQuote from '@/components/home/RotatingQuote';
+import HomeBoard from '@/components/home/HomeBoard';
+import Sea from '@/components/sea/Sea';
+import MaiaShowcase from '@/components/MaiaShowcase.astro';
+import C2kShowcase from '@/components/C2kShowcase.astro';
+import DotfilesShowcase from '@/components/DotfilesShowcase.astro';
+import StatuslineShowcase from '@/components/StatuslineShowcase.astro';
+import SpotifyMacroShowcase from '@/components/SpotifyMacroShowcase.astro';
+import FluxGauntletShowcase from '@/components/FluxGauntletShowcase.astro';
+import CorneShowcase from '@/components/CorneShowcase.astro';
+import LightningCloudShowcase from '@/components/LightningCloudShowcase.astro';
+import AllLookDifferentShowcase from '@/components/AllLookDifferentShowcase.astro';
+import { PROJECTS } from '@/data/projects';
+
+interface Props {
+  atSea?: boolean;
+}
+const { atSea = false } = Astro.props;
+
+const LINKS = [
+  { label: 'github', href: 'https://github.com/c2keesey' },
+  { label: 'x', href: 'https://x.com/c2keesey' },
+  { label: 'linkedin', href: 'https://linkedin.com/in/c2keesey' },
+];
+const n = PROJECTS.length;
+---
+
+<Sea client:only="react" atSea={atSea} />
+
+<!-- the beach -->
+<section class="hero relative flex min-h-dvh flex-col px-5 pt-14 sm:px-10 lg:px-16 lg:pt-20">
+  <Decode
+    as="h1"
+    text="CHRISTOPHER CARSON KEESEY"
+    delay={0}
+    class="text-sunset mb-3 inline-block self-start font-sans text-[clamp(1.25rem,4vw,1.75rem)] font-semibold tracking-[0.03em] whitespace-nowrap"
+  />
+  <p class="font-mono text-sm text-muted-foreground">
+    <Decode text="CTO, context engineer " delay={150} />
+    <a href="https://maia-analytics.com" target="_blank" rel="noopener" class="text-primary hover:opacity-75">
+      <Decode text="@maia_analytics" delay={150} />
+    </a>
+  </p>
+  <Decode as="p" text="Outer Sunset, SF · Ridiculous output · Living in agreement with nature" delay={250} class="mt-1 block font-mono text-xs text-faint-foreground" />
+  <ul class="mt-2 flex gap-3 font-mono text-xs">
+    {LINKS.map((l) => (
+      <li>
+        <a href={l.href} target="_blank" rel="noopener me" class="text-faint-foreground hover:text-primary">
+          <Decode text={l.label} delay={350} />
+        </a>
+      </li>
+    ))}
+  </ul>
+  <div class="mt-5 max-w-xl">
+    <RotatingQuote client:load />
+  </div>
+
+  <a href="/next/projects" class="out-cue chrome mx-auto mt-auto mb-8 flex flex-col items-center gap-1.5 text-center hover:text-muted-foreground">
+    <span>{n} projects ride out past the break</span>
+    <span class="out-cue-line" aria-hidden="true"></span>
+  </a>
+</section>
+
+<section aria-label="Now" class="relative mx-auto w-full max-w-6xl px-4 pt-4 pb-10 sm:px-6">
+  <HomeBoard client:load />
+</section>
+
+<!-- the flight out: nothing here but water -->
+<section id="passage" aria-hidden="true" class="relative h-[115dvh]">
+  <p class="passage-note chrome sticky top-[46dvh] mx-auto max-w-[34ch] text-center">
+    out here every swell is one project, and its crest is the last year of its commits
+  </p>
+</section>
+
+<!-- at sea: the field is drawn over the fixed canvas; this holds its place in the scroll -->
+<section id="field" aria-label="Projects" class="relative h-dvh">
+  <h2 class="sr-only">Projects</h2>
+</section>
+
+<div class="showcase-source" aria-hidden="true">
+  <div data-showcase-src="maia"><MaiaShowcase /></div>
+  <div data-showcase-src="c2k"><C2kShowcase /></div>
+  <div data-showcase-src="dotfiles"><DotfilesShowcase /></div>
+  <div data-showcase-src="statusline"><StatuslineShowcase /></div>
+  <div data-showcase-src="spotify"><SpotifyMacroShowcase /></div>
+  <div data-showcase-src="flux"><FluxGauntletShowcase /></div>
+  <div data-showcase-src="corne"><CorneShowcase /></div>
+  <div data-showcase-src="lightning"><LightningCloudShowcase /></div>
+  <div data-showcase-src="alldifferent"><AllLookDifferentShowcase /></div>
+</div>
+
+<style>
+  .showcase-source {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    width: 640px;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .out-cue-line {
+    display: block;
+    width: 1px;
+    height: 28px;
+    background: linear-gradient(var(--faint-foreground), transparent);
+  }
+  .passage-note {
+    animation: passage-note linear both;
+    animation-timeline: view();
+    animation-range: cover 20% cover 80%;
+  }
+  @keyframes passage-note {
+    0% { opacity: 0; }
+    30%, 70% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+</style>
+
+<style is:global>
+  html { scroll-snap-type: y proximity; }
+  #field { scroll-snap-align: start; }
+  /* MAIA's own cyan, kept as the showcase's brand colour */
+  .maia {
+    --maia: oklch(0.78 0.12 210);
+    border-color: color-mix(in oklch, var(--maia) 24%, transparent);
+    background:
+      linear-gradient(160deg, color-mix(in oklch, var(--maia) 9%, transparent), transparent 55%),
+      color-mix(in oklch, var(--card) 88%, transparent);
+  }
+  [data-theme='warm'] .maia { --maia: oklch(0.52 0.1 215); }
+  [data-theme='warm'] .maia-logo { filter: brightness(0.2); }
+  .maia .maia-chip { background: color-mix(in oklch, var(--maia) 16%, transparent); color: var(--maia); }
+  .maia-map {
+    border-color: color-mix(in oklch, var(--maia) 16%, transparent);
+    background: color-mix(in oklch, var(--background) 70%, transparent);
+  }
+  .maia-query { color: var(--maia); border-color: color-mix(in oklch, var(--maia) 14%, transparent); }
+  .maia-caret { background: var(--maia); animation: maia-blink 1s steps(2) infinite; }
+  .maia-link { color: var(--maia); }
+  @keyframes maia-blink { 50% { opacity: 0; } }
+</style>
