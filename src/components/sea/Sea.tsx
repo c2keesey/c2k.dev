@@ -2,8 +2,7 @@ import * as React from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Readout, RelativeTime, ROUTES, Scramble, Sparkline, StatusBadge, StatusDot, STATUS_META, type Route } from '@/components/system';
-import ProjectNetwork, { Legend } from '@/components/network/ProjectNetwork';
-import MobileNetwork from '@/components/network/MobileNetwork';
+import { Legend } from '@/components/network/Legend';
 import { ProjectFacts, useNetworkLive, useShowcaseMount, type NetworkLive } from '@/components/network/shared';
 import { place, routeEdges } from '@/components/network/layout';
 import { EDGES, PROJECTS, PROJECT_BY_ID } from '@/data/projects';
@@ -27,6 +26,10 @@ import { SkyClock } from './SkyClock';
  * them, and back.
  */
 type Mode = 'ocean' | 'graph';
+
+// the network views load when first asked for, not with the first screen
+const ProjectNetwork = React.lazy(() => import('@/components/network/ProjectNetwork'));
+const MobileNetwork = React.lazy(() => import('@/components/network/MobileNetwork'));
 
 const BASE = '/next';
 const IN_MS = 2600;
@@ -685,13 +688,15 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
             className={cn('absolute inset-0 transition-opacity duration-300 ease-snap', graphReveal ? 'opacity-100' : 'pointer-events-none', !graphReveal && (desktop ? 'opacity-0' : 'opacity-0'))}
             onClick={(e) => e.stopPropagation()}
           >
-            {desktop ? (
-              graphReveal && <ProjectNetwork embedded routesVisible={routesVisible} />
-            ) : (
-              <div className="graph-scroll absolute inset-x-0 top-24 bottom-0 overflow-y-auto overscroll-contain pt-4">
-                <MobileNetwork embedded />
-              </div>
-            )}
+            <React.Suspense fallback={null}>
+              {desktop ? (
+                graphReveal && <ProjectNetwork embedded routesVisible={routesVisible} />
+              ) : (
+                <div className="graph-scroll absolute inset-x-0 top-24 bottom-0 overflow-y-auto overscroll-contain pt-4">
+                  <MobileNetwork embedded />
+                </div>
+              )}
+            </React.Suspense>
           </div>
         )}
       </div>
