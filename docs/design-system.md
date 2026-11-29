@@ -233,3 +233,9 @@ Overlays (tooltip, hover card, dialog, sheet) use `bg-popover` with a strong hai
 - Every text token is ≥ 4.5:1.
 - Reduced motion is honoured globally.
 - Responsive to 375px. Check `scrollWidth` at 375 after layout work. Grid children holding truncated text need `min-w-0`; `Panel` has it built in.
+
+---
+
+## 8. Abyss variant (round 2): the palette is the light
+
+On the Abyss branch there is no dusk / golden-hour theme. `src/lib/abyss/sky.ts` computes every raw token from the real sun and moon over Ocean Beach (or a previewed hour) and the visitor's depth in the dive: light falls off with depth (Beer–Lambert), the background never sits in the mid-tone band where neither ink reads (it steps across it), and every text colour is solved to ≥ 5:1 against the background it is drawn on. The server inlines the request-time palette for the first paint; the page updates it as time and depth change. `data-theme="warm"` is still set whenever the ink is dark, so `warm:` variants keep working. Text drawn straight over the moving water sits on an `.abyss-plate` of the water's own colour.

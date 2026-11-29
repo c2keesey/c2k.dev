@@ -365,6 +365,10 @@ html.abyss {
 html.abyss body {
   background: transparent;
 }
+/* the soft pools behind zone writing spill past the edges by design */
+html.abyss #deep {
+  overflow-x: clip;
+}
 /* text straight on the water keeps a soft pool of the water's own colour around it */
 .abyss-halo {
   text-shadow:
