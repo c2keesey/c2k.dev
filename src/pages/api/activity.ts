@@ -1,5 +1,7 @@
 export const prerender = false;
 
+import { gh, ghHeaders, githubBlocked, store } from '@/lib/gh-cache';
+
 const GITHUB_USERNAME = 'c2keesey';
 
 // Override URLs for private repos or repos with dedicated websites
@@ -23,7 +25,7 @@ interface GHEvent {
 // rewrote history (no common ancestor), the commits on head since the previous
 // push to the same ref. A push is immutable, so its count is cached for good.
 // Unknown stays null: the page never guesses.
-const countCache = new Map<string, number | null>();
+const countCache = store<number | null>('push-counts');
 const ZERO = /^0+$/;
 
 async function countCommits(
@@ -35,20 +37,14 @@ async function countCommits(
   if (!p.head) return null;
   const r = e.repo.name;
   if (p.before && !ZERO.test(p.before)) {
-    const res = await fetch(`https://api.github.com/repos/${r}/compare/${p.before}...${p.head}`, {
-      headers,
-      signal: AbortSignal.timeout(4000),
-    }).catch(() => null);
+    const res = await gh(`https://api.github.com/repos/${r}/compare/${p.before}...${p.head}`, headers, 4000);
     if (res?.ok) {
       const body = (await res.json()) as { total_commits?: number };
       if (typeof body.total_commits === 'number') return body.total_commits;
     }
   }
   if (!prevAt) return null;
-  const res = await fetch(
-    `https://api.github.com/repos/${r}/commits?sha=${p.head}&since=${encodeURIComponent(prevAt)}&per_page=100`,
-    { headers, signal: AbortSignal.timeout(4000) },
-  ).catch(() => null);
+  const res = await gh(`https://api.github.com/repos/${r}/commits?sha=${p.head}&since=${encodeURIComponent(prevAt)}&per_page=100`, headers, 4000);
   if (!res?.ok) return null;
   const list = (await res.json()) as unknown[];
   return Array.isArray(list) && list.length > 0 ? list.length : null;
@@ -74,7 +70,8 @@ async function countAll(pushes: GHEvent[], all: GHEvent[], headers: Record<strin
     while (i < todo.length) {
       const e = todo[i++];
       const n = await countCommits(e, prevOf(e), headers).catch(() => null);
-      countCache.set(key(e), n);
+      // only a real count is remembered for good; a refusal is asked again next time
+      if (n !== null || !githubBlocked()) countCache.set(key(e), n);
     }
   };
   const run = Promise.all(Array.from({ length: 8 }, worker));
@@ -82,51 +79,83 @@ async function countAll(pushes: GHEvent[], all: GHEvent[], headers: Record<strin
   return (e: GHEvent) => countCache.get(key(e)) ?? null;
 }
 
-let lastGood: unknown = null;
-
-interface GHRepo {
-  description: string | null;
-}
-
-// one reading serves every visitor for a couple of minutes: GitHub's hourly budget is shared
-const FRESH = 2 * 60_000;
-let lastAt = 0;
+/**
+ * The whole reading is cached (memory and disk) and refreshed at most every ten
+ * minutes, by one request at a time; visitors never fan out to GitHub. Per-repo details
+ * are cached for a day, commit messages and counts forever (a pushed commit never
+ * changes). If GitHub refuses, the last reading up to a day old is served; past that the
+ * page gets a 503 and shows "--", never an empty week.
+ */
+const FRESH = 10 * 60_000;
+const STALE_LIMIT = 24 * 60 * 60_000;
+const snapshot = store<{ at: number; body: unknown }>('activity');
+const repoMeta = store<{ at: number; private: boolean; description: string | null }>('repo-meta');
+const commitMsg = store<string>('commit-messages');
+let inflight: Promise<unknown | null> | null = null;
 
 export async function GET() {
-  if (lastGood && Date.now() - lastAt < FRESH) return json(lastGood);
-  try {
-    const headers: Record<string, string> = { 'User-Agent': 'c2k.dev' };
-    const token = process.env.GITHUB_TOKEN;
-    if (token) headers['Authorization'] = `Bearer ${token}`;
+  const last = snapshot.get('last');
+  if (last && Date.now() - last.at < FRESH) return json(last.body);
+  inflight ??= read().finally(() => (inflight = null));
+  const body = await inflight;
+  if (body) return json(body);
+  const stale = snapshot.get('last');
+  if (stale && Date.now() - stale.at < STALE_LIMIT) return json(stale.body);
+  return new Response(JSON.stringify({ status: 'unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+}
 
+/** the newest commit on `head` that isn't a merge, first line only */
+async function lastMessage(fullName: string, head: string, headers: Record<string, string>) {
+  const k = `${fullName}@${head}`;
+  if (commitMsg.has(k)) return commitMsg.get(k)!;
+  const res = await gh(`https://api.github.com/repos/${fullName}/commits?sha=${head}&per_page=10`, headers, 3000);
+  if (!res?.ok) return '';
+  const list = (await res.json().catch(() => [])) as Array<{ parents?: unknown[]; commit?: { message?: string } }>;
+  const c = list.find((x) => (x.parents?.length ?? 1) <= 1);
+  const msg = c?.commit?.message?.split('\n')[0] ?? '';
+  commitMsg.set(k, msg);
+  return msg;
+}
+
+async function meta(fullName: string, headers: Record<string, string>) {
+  const m = repoMeta.get(fullName);
+  if (m && Date.now() - m.at < STALE_LIMIT) return m;
+  const res = await gh(`https://api.github.com/repos/${fullName}`, headers, 3000);
+  if (!res?.ok) return m ?? null;
+  const d = (await res.json().catch(() => null)) as { private?: boolean; description?: string | null } | null;
+  if (!d) return m ?? null;
+  const v = { at: Date.now(), private: d.private ?? false, description: d.description ?? null };
+  repoMeta.set(fullName, v);
+  return v;
+}
+
+async function read(): Promise<unknown | null> {
+  try {
+    if (githubBlocked()) return null;
+    const headers = ghHeaders();
+    const token = process.env.GITHUB_TOKEN;
     const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
 
     // Paginate events API (up to 10 pages, 100 per page) to cover the full 7-day window
     const events: GHEvent[] = [];
     for (let page = 1; page <= 10; page++) {
-      const res = await fetch(
-        `https://api.github.com/users/${GITHUB_USERNAME}/events?per_page=100&page=${page}`,
-        { signal: AbortSignal.timeout(5000), headers }
-      );
+      const res = await gh(`https://api.github.com/users/${GITHUB_USERNAME}/events?per_page=100&page=${page}`, headers);
       // a failed first page means no reading at all, not a quiet week
-      if (!res.ok) {
-        if (page === 1) throw new Error(`events ${res.status}`);
+      if (!res?.ok) {
+        if (page === 1) return null;
         break;
       }
-      const batch = await res.json() as GHEvent[];
+      const batch = (await res.json()) as GHEvent[];
       if (batch.length === 0) break;
       events.push(...batch);
-      // Stop if we've reached events older than our cutoff
       const oldest = new Date(batch[batch.length - 1].created_at).getTime();
       if (oldest < cutoff) break;
     }
 
-    // Compute activity metrics: count pushes per day (GitHub Events API doesn't expose commit counts)
     let totalPushes = 0;
     const pushesByDay = [0, 0, 0, 0, 0, 0, 0]; // [6 days ago ... today]
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-
     for (const e of events) {
       if (e.type !== 'PushEvent') continue;
       const ts = new Date(e.created_at).getTime();
@@ -135,81 +164,58 @@ export async function GET() {
       const evtDate = new Date(e.created_at);
       const evtDayStart = new Date(evtDate.getFullYear(), evtDate.getMonth(), evtDate.getDate()).getTime();
       const daysAgo = Math.floor((todayStart - evtDayStart) / (24 * 60 * 60 * 1000));
-      const idx = 6 - Math.min(daysAgo, 6);
-      pushesByDay[idx]++;
+      pushesByDay[6 - Math.min(daysAgo, 6)]++;
     }
 
-    // Collect unique repos from push events in last week
     const seen = new Set<string>();
     const repoNames: Array<{ fullName: string; name: string; head?: string; pushedAt: string }> = [];
-
     for (const e of events) {
       if (e.type !== 'PushEvent') continue;
       if (new Date(e.created_at).getTime() < cutoff) continue;
-
       const name = e.repo.name.includes('/') ? e.repo.name.split('/').pop()! : e.repo.name;
       if (seen.has(name)) continue;
       seen.add(name);
       repoNames.push({ fullName: e.repo.name, name, head: e.payload?.head, pushedAt: e.created_at });
     }
-
-    // If nothing in 24h, fall back to most recent push
     if (repoNames.length === 0) {
-      const push = events.find(e => e.type === 'PushEvent');
+      const push = events.find((e) => e.type === 'PushEvent');
       if (push) {
         const name = push.repo.name.replace(`${GITHUB_USERNAME}/`, '');
         repoNames.push({ fullName: push.repo.name, name, head: push.payload?.head, pushedAt: push.created_at });
       }
     }
 
-    // Fetch repo descriptions and last commit messages in parallel
-    const repos = await Promise.all(repoNames.map(async (r) => {
-      const [repoRes, commitRes] = await Promise.all([
-        fetch(`https://api.github.com/repos/${r.fullName}`, { headers, signal: AbortSignal.timeout(3000) }).catch(() => null),
-        r.head ? fetch(`https://api.github.com/repos/${r.fullName}/commits/${r.head}`, { headers, signal: AbortSignal.timeout(3000) }).catch(() => null) : null,
-      ]);
+    const repos = await Promise.all(
+      repoNames.map(async (r) => {
+        const m = await meta(r.fullName, headers);
+        // unknown visibility is treated as private: a name never leaks on a guess
+        const isPrivate = m ? m.private : true;
+        const hideCommit = isPrivate || HIDE_COMMITS.has(r.name);
+        const lastCommit = !hideCommit && r.head ? await lastMessage(r.fullName, r.head, headers) : '';
+        return {
+          name: r.name,
+          url: URL_OVERRIDES[r.name] ?? (isPrivate ? '#' : `https://github.com/${r.fullName}`),
+          description: m?.description ?? '',
+          lastCommit,
+          pushedAt: r.pushedAt,
+          private: isPrivate,
+        };
+      }),
+    );
 
-      const repoData = repoRes?.ok ? await repoRes.json() as GHRepo : null;
-      const commitData = commitRes?.ok ? await commitRes.json() as { commit: { message: string } } : null;
-      const lastCommit = commitData?.commit?.message?.split('\n')[0] ?? '';
-
-      const isPrivate = (repoData as { private?: boolean } | null)?.private ?? false;
-      const hideCommit = isPrivate || HIDE_COMMITS.has(r.name);
-      return {
-        name: r.name,
-        url: URL_OVERRIDES[r.name] ?? (isPrivate ? '#' : `https://github.com/${r.fullName}`),
-        description: repoData?.description ?? '',
-        lastCommit: hideCommit ? '' : lastCommit,
-        pushedAt: r.pushedAt,
-        private: isPrivate,
-      };
-    }));
-
-    // Every push in the window, newest first, for the home page's swells.
-    // Private repos are marked so the page can leave their names off.
     const privateRepos = new Set(repos.filter((r) => r.private).map((r) => r.name));
-    const pushEvents = events
-      .filter((e) => e.type === 'PushEvent' && new Date(e.created_at).getTime() >= cutoff)
-      .slice(0, 300);
-    // Counting needs a token: unauthenticated, GitHub allows 60 calls an hour.
+    const pushEvents = events.filter((e) => e.type === 'PushEvent' && new Date(e.created_at).getTime() >= cutoff).slice(0, 300);
     const commitsOf = token ? await countAll(pushEvents, events, headers) : () => null;
     const pushes = pushEvents.map((e) => {
       const name = e.repo.name.includes('/') ? e.repo.name.split('/').pop()! : e.repo.name;
-      return {
-        repo: name,
-        at: e.created_at,
-        private: privateRepos.has(name) || !seen.has(name),
-        commits: commitsOf(e),
-      };
+      return { repo: name, at: e.created_at, private: privateRepos.has(name) || !seen.has(name), commits: commitsOf(e) };
     });
 
-    lastGood = { repos, totalPushes, pushesByDay, pushes };
-    lastAt = Date.now();
-    return json(lastGood);
+    const body = { repos, totalPushes, pushesByDay, pushes };
+    snapshot.set('last', { at: Date.now(), body });
+    return body;
   } catch {
-    // stale beats nothing; nothing beats invented zeros
-    if (lastGood) return json(lastGood);
-    return new Response(JSON.stringify({ status: 'unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+    return null;
   }
 }
 

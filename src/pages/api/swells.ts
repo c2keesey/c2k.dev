@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SWELL_REPOS } from '@/data/swells';
+import { gh, githubBlocked } from '@/lib/gh-cache';
 
 /**
  * A year of commits per project, for the swell field: GitHub's stats/commit_activity
@@ -11,13 +12,13 @@ import { SWELL_REPOS } from '@/data/swells';
  *
  * GitHub computes these stats lazily and answers 202 while it does; a repo still
  * computing is reported as `pending` and fetched again on the next request. Results are
- * cached in memory for 6 hours. Private repos are never asked for: their history stays off
+ * cached for 12 hours. Private repos are never asked for: their history stays off
  * the page.
  *
  * The cache is also kept on disk (the OS temp dir), so a restart doesn't cost GitHub
  * calls: a year of weekly stats barely changes in an afternoon.
  */
-const TTL = 6 * 60 * 60 * 1000;
+const TTL = 12 * 60 * 60 * 1000;
 const OWNER = 'c2keesey';
 
 interface Week {
@@ -45,10 +46,7 @@ const persist = () => {
 };
 
 async function fetchRepo(repo: string, headers: Record<string, string>): Promise<Week[] | 'pending' | null> {
-  const res = await fetch(`https://api.github.com/repos/${OWNER}/${repo}/stats/commit_activity`, {
-    headers,
-    signal: AbortSignal.timeout(6000),
-  }).catch(() => null);
+  const res = await gh(`https://api.github.com/repos/${OWNER}/${repo}/stats/commit_activity`, headers, 6000);
   if (!res) return null;
   if (res.status === 202) return 'pending';
   if (!res.ok) return null;
@@ -59,6 +57,7 @@ async function fetchRepo(repo: string, headers: Record<string, string>): Promise
 let lastAttempt = 0;
 async function refresh(headers: Record<string, string>) {
   // when GitHub is refusing (rate limits are shared), ask again at most every 10 minutes
+  if (githubBlocked()) return;
   if (Date.now() - lastAttempt < 10 * 60_000 && [...Object.values(SWELL_REPOS)].every((r) => cache.has(r))) return;
   lastAttempt = Date.now();
   const stale = Object.values(SWELL_REPOS).filter((r) => {

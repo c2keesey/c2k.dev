@@ -788,7 +788,7 @@ function SurfReport({ live, tide, field }: { live: NetworkLive; tide: TideData |
 
 function SwellKey({ field, compact }: { field: Field; compact: boolean }) {
   return (
-    <div className={cn('chrome flex flex-wrap items-center gap-x-4 gap-y-1 pl-2', compact && 'max-w-[70vw]')}>
+    <div className={cn('chrome flex flex-wrap items-center gap-x-4 gap-y-1 pl-2', compact ? 'max-w-[70vw]' : 'max-w-[min(40rem,calc(50vw-7rem))]')}>
       <span className="flex items-center gap-1.5">
         <svg width="26" height="10" viewBox="0 0 26 10" aria-hidden className="text-muted-foreground">
           <path d="M0 9 L6 9 C9 9 10 2 13 2 C16 2 17 9 20 9 L26 9" fill="none" stroke="currentColor" strokeWidth="1.2" />
