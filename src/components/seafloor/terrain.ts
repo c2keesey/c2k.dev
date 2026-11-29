@@ -258,8 +258,8 @@ export function cablePaths(ocean: Pt[], graph: Pt[], routes: Pt[][] | null, radi
     // slack: a cable laid by a ship bows to one side, more on long runs
     const bow = (hash(e.from + e.to, 3) - 0.5) * 2 * Math.min(140, len * 0.22);
     // on the seabed a cable lands at the foot of each seamount, not on its summit
-    const ra = Math.min((radii[ia] ?? 0) * 0.62, len * 0.3);
-    const rb = Math.min((radii[ib] ?? 0) * 0.62, len * 0.3);
+    const ra = Math.min((radii[ia] ?? 0) * 0.4, len * 0.3);
+    const rb = Math.min((radii[ib] ?? 0) * 0.4, len * 0.3);
     const ux = dx / len, uz = dz / len;
     const wig = (hash(e.to + e.from, 4) - 0.5) * Math.min(40, len * 0.06);
     const GA = graph[ia], GB = graph[ib];

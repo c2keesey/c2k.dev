@@ -131,8 +131,6 @@ export class SeafloorEngine {
     const profTex = new THREE.DataTexture(new Uint8Array(64 * N_MOUNTS * 4), 64, N_MOUNTS, THREE.RGBAFormat);
     profTex.magFilter = profTex.minFilter = THREE.LinearFilter;
     profTex.wrapS = profTex.wrapT = THREE.ClampToEdgeWrapping;
-    const pathTex = new THREE.DataTexture(new Float32Array(PATH_SAMPLES * N_EDGES * 4), PATH_SAMPLES, N_EDGES, THREE.RGBAFormat, THREE.FloatType);
-    pathTex.magFilter = pathTex.minFilter = THREE.NearestFilter;
 
     const vec4s = (n: number) => Array.from({ length: n }, () => new THREE.Vector4());
     const vec3s = (n: number) => Array.from({ length: n }, () => new THREE.Vector3(0.5, 0.5, 0.5));
@@ -142,9 +140,7 @@ export class SeafloorEngine {
       uMountC: { value: vec4s(N_MOUNTS) },
       uProfiles: { value: profTex },
       uNoise: { value: noiseTex },
-      uPaths: { value: pathTex },
       uEdge: { value: vec4s(N_EDGES) },
-      uSpeed: { value: new Array(N_EDGES).fill(0.05) },
       uRoute: { value: vec3s(6) },
       uStatus: { value: vec3s(5) },
       uRelief: { value: 1 },
@@ -212,9 +208,9 @@ export class SeafloorEngine {
     this.scene.add(water);
 
     // the seabed: a grid that is fine under the network and coarse out toward the horizon
-    const N = this.opts.mobile ? 220 : 300;
+    const N = this.opts.mobile ? 260 : 380;
     const S = 9000;
-    const warp = (u: number) => (S / 2) * (0.24 * u + 0.76 * u * u * u);
+    const warp = (u: number) => (S / 2) * (0.4 * u + 0.6 * u * u * u);
     const pos = new Float32Array((N + 1) * (N + 1) * 3);
     for (let j = 0; j <= N; j++) {
       for (let i = 0; i <= N; i++) {
@@ -261,12 +257,14 @@ export class SeafloorEngine {
     cg.setAttribute('aT', new THREE.BufferAttribute(aT, 1));
     cg.setAttribute('aSide', new THREE.BufferAttribute(aSide, 1));
     cg.setAttribute('aEdge', new THREE.BufferAttribute(aEdge, 1));
+    for (const name of ['aOff', 'aOffPrev', 'aOffNext']) cg.setAttribute(name, new THREE.BufferAttribute(new Float32Array(nV * 4), 4));
+    this.cableGeo = cg;
     cg.setIndex(cidx);
     const cableU = { ...this.u, uAlpha: { value: 1 }, uWidth: { value: 1.7 } };
     const cableMat = new THREE.ShaderMaterial({
       vertexShader: CABLE_VERT,
       fragmentShader: CABLE_FRAG,
-      uniforms: pick(cableU, [...seabedU, 'uPaths', 'uEdge', 'uRelief', 'uRes', 'uWidth', 'uAlpha', 'uFog', 'uFogDensity', 'uTime']),
+      uniforms: pick(cableU, [...seabedU, 'uEdge', 'uRelief', 'uRes', 'uWidth', 'uAlpha', 'uFog', 'uFogDensity', 'uTime']),
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -277,6 +275,24 @@ export class SeafloorEngine {
     cables.frustumCulled = false;
     cables.renderOrder = 2;
     this.scene.add(cables);
+
+    // a soft halo under each cable, so the network reads as light lying on the seabed
+    const glowMat = new THREE.ShaderMaterial({
+      vertexShader: CABLE_VERT,
+      fragmentShader: CABLE_FRAG,
+      uniforms: { ...pick(this.u, [...seabedU, 'uEdge', 'uRelief', 'uRes', 'uFog', 'uFogDensity', 'uTime']), uAlpha: { value: 0 }, uWidth: { value: 6 } },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    });
+    this.materials.push(glowMat);
+    this.glowMaterials.push(glowMat);
+    this.cableGlow = glowMat;
+    const halo = new THREE.Mesh(cg, glowMat);
+    halo.frustumCulled = false;
+    halo.renderOrder = 1;
+    this.scene.add(halo);
 
     // packets of light
     const PER = 3;
@@ -290,11 +306,16 @@ export class SeafloorEngine {
     pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pn * 3), 3));
     pg.setAttribute('aEdge', new THREE.BufferAttribute(pEdge, 1));
     pg.setAttribute('aPhase', new THREE.BufferAttribute(pPhase, 1));
+    pg.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(pn), 1));
+    pg.setAttribute('aOff', new THREE.BufferAttribute(new Float32Array(pn * 4), 4));
+    this.packetGeo = pg;
+    this.packetEdge = pEdge;
+    this.packetPhase = pPhase;
     const packetU = { ...this.u, uAlpha: { value: 1 }, uSize: { value: 7 } };
     const packetMat = new THREE.ShaderMaterial({
       vertexShader: PACKET_VERT,
       fragmentShader: GLOW_FRAG,
-      uniforms: pick(packetU, [...seabedU, 'uPaths', 'uEdge', 'uRelief', 'uTime', 'uSize', 'uSpeed', 'uAlpha', 'uFog', 'uFogDensity', 'uWhite']),
+      uniforms: pick(packetU, [...seabedU, 'uEdge', 'uRelief', 'uTime', 'uSize', 'uAlpha', 'uFog', 'uFogDensity', 'uWhite']),
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -370,6 +391,12 @@ export class SeafloorEngine {
   }
 
   private cableMat!: THREE.ShaderMaterial;
+  private cableGeo!: THREE.BufferGeometry;
+  private packetGeo!: THREE.BufferGeometry;
+  private packetEdge!: Float32Array;
+  private packetPhase!: Float32Array;
+  private speed = new Float32Array(N_EDGES).fill(0.05);
+  private cableGlow!: THREE.ShaderMaterial;
   private packetMat!: THREE.ShaderMaterial;
   private summitMat!: THREE.ShaderMaterial;
   private snowMat!: THREE.ShaderMaterial;
@@ -394,13 +421,29 @@ export class SeafloorEngine {
     this.graph = graph;
     const paths = cablePaths(ocean, graph, routes, this.mounts.map((m) => m.radius));
     this.paths = paths;
-    const tex = this.u.uPaths.value as THREE.DataTexture;
-    (tex.image.data as Float32Array).set(paths);
-    tex.needsUpdate = true;
+    // every ribbon vertex carries its own offset and its neighbours' (for the ribbon's direction)
+    const n = PATH_SAMPLES;
+    const cur = this.cableGeo.getAttribute('aOff') as THREE.BufferAttribute;
+    const prv = this.cableGeo.getAttribute('aOffPrev') as THREE.BufferAttribute;
+    const nxt = this.cableGeo.getAttribute('aOffNext') as THREE.BufferAttribute;
+    for (let e = 0; e < N_EDGES; e++) {
+      for (let k = 0; k < n; k++) {
+        const at = (j: number) => (e * n + Math.min(n - 1, Math.max(0, j))) * 4;
+        for (const side of [0, 1]) {
+          const v = (e * n + k) * 2 + side;
+          for (let c = 0; c < 4; c++) {
+            (cur.array as Float32Array)[v * 4 + c] = paths[at(k) + c];
+            (prv.array as Float32Array)[v * 4 + c] = paths[at(k - 1) + c];
+            (nxt.array as Float32Array)[v * 4 + c] = paths[at(k + 1) + c];
+          }
+        }
+      }
+    }
+    cur.needsUpdate = prv.needsUpdate = nxt.needsUpdate = true;
     // light runs at the same ground speed on every cable
     EDGES.forEach((e, i) => {
       const a = ocean[PROJECT_INDEX[e.from]], b = ocean[PROJECT_INDEX[e.to]];
-      this.u.uSpeed.value[i] = 38 / Math.max(120, Math.hypot(b.x - a.x, b.y - a.y) * 1.15);
+      this.speed[i] = 38 / Math.max(120, Math.hypot(b.x - a.x, b.y - a.y) * 1.15);
     });
     this.dirty = true;
   }
@@ -681,6 +724,8 @@ export class SeafloorEngine {
     const cableA = this.cablesVisible * smoothstep(0.62, 0.86, d);
     this.cableMat.uniforms.uAlpha.value = cableA;
     this.cableMat.uniforms.uWidth.value = lerp(1.6, 1.25, em) * (this.opts.mobile ? 1.2 : 1);
+    this.cableGlow.uniforms.uAlpha.value = cableA * lerp(0.22, 0.1, day) * (1 - em * 0.6);
+    this.cableGlow.uniforms.uWidth.value = lerp(7, 3, em) * (this.opts.mobile ? 1.2 : 1);
     this.packetMat.uniforms.uAlpha.value = cableA * (this.opts.reducedMotion ? 0.5 : 1);
     this.packetMat.uniforms.uSize.value = 7 * this.dpr;
     this.packetMat.uniforms.uWhite.value = day > 0.5 ? 0 : 0.6;
@@ -690,6 +735,24 @@ export class SeafloorEngine {
     this.snowMat.uniforms.uAlpha.value = (1 - smoothstep(0.2, 0.7, m)) * (lerp(0.45, 0.35, day) + 0.35 * sinking);
     this.snowMat.uniforms.uSize.value = (2.2 + 0.8 * sinking) * this.dpr;
     (this.snowMat.uniforms.uColor.value as THREE.Vector3).copy(mixV(ink, mixV(water, page, 0.5), day * 0.6));
+
+    // packets ride their cables from dependency to dependent
+    if (this.paths.length) {
+      const pt = this.packetGeo.getAttribute('aT') as THREE.BufferAttribute;
+      const po = this.packetGeo.getAttribute('aOff') as THREE.BufferAttribute;
+      const n = PATH_SAMPLES;
+      for (let i = 0; i < this.packetEdge.length; i++) {
+        const e = this.packetEdge[i];
+        const t = (((this.time * this.speed[e] + this.packetPhase[i]) % 1) + 1) % 1;
+        const x = t * (n - 1);
+        const k = Math.floor(x);
+        const f = x - k;
+        const a = (e * n + k) * 4, b = (e * n + Math.min(n - 1, k + 1)) * 4;
+        (pt.array as Float32Array)[i] = t;
+        for (let c = 0; c < 4; c++) (po.array as Float32Array)[i * 4 + c] = this.paths[a + c] + (this.paths[b + c] - this.paths[a + c]) * f;
+      }
+      pt.needsUpdate = po.needsUpdate = true;
+    }
 
     // labels follow their summits
     const pr = this.projected;
@@ -727,7 +790,7 @@ export class SeafloorEngine {
     const G = aim(0, 0, 0, -Math.PI / 2, 0, gDist);
 
     // ocean rest: low and oblique, the whole field in view
-    let o = portrait ? { tx: 0, ty: 0, tz: 80, pitch: -0.95, yaw: 0, dist: gDist * 1.18 } : { tx: 0, ty: 0, tz: 70, pitch: -0.62, yaw: 0, dist: Math.max(1350, gDist * 1.32) };
+    let o = portrait ? { tx: 0, ty: 0, tz: 60, pitch: -1.12, yaw: 0, dist: gDist * 1.32 } : { tx: 0, ty: 0, tz: 70, pitch: -0.62, yaw: 0, dist: Math.max(1350, gDist * 1.32) };
     if (!this.opts.reducedMotion) {
       const t = this.time;
       o.yaw += Math.sin(t * 0.045) * 0.035 + this.pointer.x * 0.03;

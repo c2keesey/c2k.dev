@@ -143,7 +143,7 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
           continue;
         }
         el.style.visibility = '';
-        const s = Math.max(0.72, Math.min(1.08, 1250 / pr.depth[i]));
+        const s = Math.max(0.8, Math.min(1.08, 1250 / pr.depth[i]));
         el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%) scale(${s.toFixed(3)})`;
         el.style.transformOrigin = '50% 100%';
         el.style.zIndex = String(Math.round(3000 - pr.depth[i] / 2));
@@ -337,6 +337,7 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
                 onClose={() => setSelected(null)}
                 onSelect={(id) => setSelected(id)}
                 onShowcase={() => setDocked(true)}
+                inline={mobile}
               />
             )}
             {oceanUi && selectedMount?.project.showcase && docked && !mobile && (
@@ -409,7 +410,7 @@ function DiveCue() {
       type="button"
       onClick={() => glideTo(restY(), 3200)}
       className={cn(
-        'dive-cue chrome fixed bottom-4 left-1/2 z-40 -translate-x-1/2 rounded-sm px-2 py-1 transition-opacity duration-300 hover:text-foreground',
+        'dive-cue chrome fixed bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-sm border border-border bg-popover/80 px-2.5 py-1 backdrop-blur-md transition-opacity duration-300 hover:text-foreground max-sm:left-3 max-sm:translate-x-0',
         show ? 'opacity-100' : 'pointer-events-none opacity-0',
       )}
       tabIndex={show ? 0 : -1}
@@ -431,8 +432,8 @@ function MobileHost({ children, onReady }: { children: React.ReactNode; onReady:
 
 /** The network's lattice turned on its side for a portrait screen. */
 function portraitLattice(size: Size): Pt[] {
-  const w = size.w - 64;
-  const h = size.h * 0.6;
+  const w = size.w - 90;
+  const h = size.h * 0.95;
   return PROJECTS.map((p) => ({ x: (p.y / 100 - 0.5) * w, y: (p.x / 100 - 0.5) * h + size.h * 0.04 }));
 }
 

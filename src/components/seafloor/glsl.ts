@@ -25,7 +25,7 @@ float baseNoise(vec2 p) {
 
 float pedestal(float u, float guyot) {
   float bell = pow(max(0.0, 1.0 - u * u), 2.2);
-  float mesa = smoothstep(1.0, 0.45, u) * (0.94 + 0.06 * (1.0 - u));
+  float mesa = (1.0 - smoothstep(0.45, 1.0, u)) * (0.94 + 0.06 * (1.0 - u));
   return mix(bell, mesa, guyot);
 }
 
@@ -112,7 +112,7 @@ void main() {
     beams += smoothstep(0.62, 1.0, sin(ang * 13.0 + sin(ang * 3.0 + uTime * 0.11) * 1.6 + uTime * 0.05));
     beams += 0.7 * smoothstep(0.7, 1.0, sin(ang * 29.0 - uTime * 0.08 + 2.1));
     // strongest a little off the light's own axis, gone straight down it and straight up
-    float fan = smoothstep(0.995, 0.86, abs(along)) * smoothstep(-0.2, 0.55, abs(along));
+    float fan = (1.0 - smoothstep(0.86, 0.995, abs(along))) * smoothstep(0.0, 0.55, abs(along));
     col += uSunCol * beams * fan * uShafts * 0.3;
   }
   // nearer the surface the top of the view is the brighter water
@@ -214,7 +214,7 @@ void main() {
   float a = (minor * 0.4 + major * mix(0.38, 1.0, vTw)) * dots * uInkAlpha * (1.0 + focus * 1.2);
 
   // the first sonar sweep: the chart only exists behind the front
-  float reveal = mix(1.0, smoothstep(uSweep, uSweep - 160.0, vWorld.x), uSweepOn);
+  float reveal = mix(1.0, 1.0 - smoothstep(uSweep - 160.0, uSweep, vWorld.x), uSweepOn);
   float front = exp(-pow((vWorld.x - uSweep) / 26.0, 2.0)) * (1.0 - uFlat);
   col = mix(col, ink, clamp(a, 0.0, 1.0) * reveal);
   col = mix(ground, col, mix(0.25, 1.0, reveal));
@@ -228,7 +228,7 @@ void main() {
   if (uPing.w > 0.001) {
     float r = length(vWorld.xz - uPing.xy);
     float ring = exp(-pow((r - uPing.z) / 70.0, 2.0)) + 0.35 * exp(-pow((r - uPing.z * 0.82) / 40.0, 2.0));
-    col = mix(col, ink, clamp(ring * uPing.w * (minor * 0.7 + major + 0.06 + scan * 0.4), 0.0, 1.0));
+    col = mix(col, ink, clamp(ring * uPing.w * (minor * 0.9 + major + 0.2 + scan * 0.6), 0.0, 1.0));
   }
   gl_FragColor = vec4(col, 1.0);
 }
@@ -239,29 +239,20 @@ void main() {
 const PATH = /* glsl */ `
 #define N_EDGES ${N_EDGES}
 #define PATH_SAMPLES ${PATH_SAMPLES}
-uniform sampler2D uPaths;           // PATH_SAMPLES x N_EDGES: ocean offset xz, graph offset xz
 uniform vec4 uEdge[N_EDGES];        // from index, to index, straighten (0..1), lit (-1 dim, 0, 1 lit)
 uniform float uRelief;
 
-vec4 pathTex(float t, float e) {
-  float x = clamp(t, 0.0, 1.0) * float(PATH_SAMPLES - 1);
-  int i0 = int(floor(x));
-  int i1 = min(i0 + 1, PATH_SAMPLES - 1);
-  vec4 a = texelFetch(uPaths, ivec2(i0, int(e)), 0);
-  vec4 b = texelFetch(uPaths, ivec2(i1, int(e)), 0);
-  return mix(a, b, fract(x));
-}
-
-vec3 cablePoint(float t, float e, out float lift) {
+// off: this point's offset from the straight line between the two summits, as the slack
+// seabed cable (xy) and as the metro route (zw)
+vec3 cablePoint(float t, float e, vec4 off, out float lift) {
   vec4 E = uEdge[int(e)];
   vec2 A = uMount[int(E.x)].xy;
   vec2 B = uMount[int(E.y)].xy;
-  vec4 off = pathTex(t, e);
   float s = E.z;
   vec2 p = mix(A, B, t) + mix(off.xy, off.zw, s);
   // the cable comes up off the seabed while it's pulled straight
   lift = sin(3.14159 * s) * 46.0 * sin(3.14159 * t);
-  float y = seabed(p) * uRelief + 3.0 + lift;
+  float y = seabed(p) * uRelief + 7.0 * uRelief + 1.0 + lift;
   return vec3(p.x, y, p.y);
 }
 `;
@@ -272,6 +263,9 @@ ${PATH}
 attribute float aT;
 attribute float aSide;
 attribute float aEdge;
+attribute vec4 aOff;
+attribute vec4 aOffPrev;
+attribute vec4 aOffNext;
 uniform vec2 uRes;
 uniform float uWidth;
 varying float vSide;
@@ -283,9 +277,9 @@ varying float vDist;
 void main() {
   float l0; float l1; float l2;
   float dt = 1.0 / float(PATH_SAMPLES - 1);
-  vec3 p = cablePoint(aT, aEdge, l0);
-  vec3 pa = cablePoint(max(aT - dt, 0.0), aEdge, l1);
-  vec3 pb = cablePoint(min(aT + dt, 1.0), aEdge, l2);
+  vec3 p = cablePoint(aT, aEdge, aOff, l0);
+  vec3 pa = cablePoint(max(aT - dt, 0.0), aEdge, aOffPrev, l1);
+  vec3 pb = cablePoint(min(aT + dt, 1.0), aEdge, aOffNext, l2);
   mat4 vp = projectionMatrix * viewMatrix;
   vec4 c = vp * vec4(p, 1.0);
   vec4 ca = vp * vec4(pa, 1.0);
@@ -334,24 +328,23 @@ export const PACKET_VERT = /* glsl */ `
 ${SEABED}
 ${PATH}
 attribute float aEdge;
-attribute float aPhase;
-uniform float uTime;
+attribute float aT;      // where along its cable this packet is now (set each frame)
+attribute vec4 aOff;     // the cable's offset there
 uniform float uSize;
-uniform float uSpeed[N_EDGES];
 varying float vLit;
 varying vec3 vCol;
 varying float vDist;
 void main() {
-  float t = fract(uTime * uSpeed[int(aEdge)] + aPhase);
+  float t = aT;
   float l;
-  vec3 p = cablePoint(t, aEdge, l);
+  vec3 p = cablePoint(t, aEdge, aOff, l);
   vec4 E = uEdge[int(aEdge)];
   vec4 c = projectionMatrix * viewMatrix * vec4(p + vec3(0.0, 1.5, 0.0), 1.0);
   gl_Position = c;
   vLit = E.w;
   vCol = mix(uRoute[int(uMountB[int(E.x)].w)], uRoute[int(uMountB[int(E.y)].w)], smoothstep(0.2, 0.8, t));
   vDist = length(p - cameraPosition);
-  float fadeEnds = smoothstep(0.0, 0.04, t) * smoothstep(1.0, 0.96, t);
+  float fadeEnds = smoothstep(0.0, 0.04, t) * (1.0 - smoothstep(0.96, 1.0, t));
   gl_PointSize = uSize * (E.w > 0.5 ? 1.5 : 1.0) * fadeEnds * clamp(1400.0 / vDist, 0.5, 1.6);
 }
 `;
@@ -456,7 +449,7 @@ void main() {
   vec4 c = projectionMatrix * viewMatrix * vec4(p, 1.0);
   gl_Position = c;
   float d = length(p - uCamPos);
-  vA = smoothstep(1100.0, 300.0, d) * smoothstep(20.0, 120.0, d);
+  vA = (1.0 - smoothstep(300.0, 1100.0, d)) * smoothstep(20.0, 120.0, d);
   gl_PointSize = uSize * (0.6 + aSeed) * clamp(500.0 / d, 0.3, 3.0);
 }
 `;

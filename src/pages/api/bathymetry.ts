@@ -7,9 +7,13 @@ export const prerender = false;
  * seamounts stay "unsurveyed" on the chart.
  *
  * GitHub computes these stats lazily and answers 202 while it works, so each repo is
- * retried a few times, and whatever we got is cached for 6 hours. Stale beats nothing;
+ * retried a few times, and whatever we got is cached for 6 hours, on disk as well. A
+ * survey that fails isn't retried for 15 minutes. Stale beats nothing;
  * nothing beats invented.
  */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PROJECTS } from '@/data/projects';
 
 const OWNER = 'c2keesey';
@@ -23,7 +27,16 @@ export interface Survey {
   surveyedAt: number;
 }
 
-let cache: { at: number; body: Survey } | null = null;
+// kept on disk too, so a restart doesn't mean an unsurveyed chart while GitHub recomputes
+const DISK = join(tmpdir(), 'c2k-bathymetry.json');
+let cache: { at: number; body: Survey } | null = (() => {
+  try {
+    const body = JSON.parse(readFileSync(DISK, 'utf8')) as Survey;
+    return Object.keys(body.weeks ?? {}).length ? { at: body.surveyedAt, body } : null;
+  } catch {
+    return null;
+  }
+})();
 let inflight: Promise<Survey> | null = null;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -64,11 +77,27 @@ async function survey(): Promise<Survey> {
   return { weeks, from, surveyedAt: Date.now() };
 }
 
+let attemptedAt = 0;
+const RETRY = 15 * 60_000;
+
 export async function GET() {
   if (cache && Date.now() - cache.at < TTL) return respond(cache.body);
+  // a survey that came back empty (rate limit, outage) isn't retried for a while
+  if (Date.now() - attemptedAt < RETRY && !inflight) {
+    if (cache) return respond(cache.body);
+    return new Response(JSON.stringify({ weeks: {}, from: null, surveyedAt: Date.now() }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+  }
+  attemptedAt = Date.now();
   inflight ??= survey()
     .then((body) => {
-      if (Object.keys(body.weeks).length) cache = { at: Date.now(), body };
+      if (Object.keys(body.weeks).length) {
+        cache = { at: Date.now(), body };
+        try {
+          writeFileSync(DISK, JSON.stringify(body));
+        } catch {
+          /* best effort */
+        }
+      }
       return body;
     })
     .finally(() => {

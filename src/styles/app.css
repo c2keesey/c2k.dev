@@ -509,3 +509,23 @@
 .net-leave .mobile-network {
   animation: routes-out 240ms var(--ease-snap) forwards;
 }
+/* labels stack among themselves (nearer on top) but always under the callout and dock */
+.seamount-labels {
+  z-index: 20;
+  isolation: isolate;
+}
+@media (max-width: 1023.98px) {
+  .is-knoll .seamount-figs,
+  .is-knoll .seamount-tick {
+    display: none;
+  }
+  .seamount-name {
+    font-size: var(--text-xs);
+  }
+  .is-knoll .seamount-name {
+    font-size: 10px;
+  }
+  .seamount-card {
+    padding: 2px 5px;
+  }
+}

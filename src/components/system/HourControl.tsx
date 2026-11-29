@@ -52,7 +52,7 @@ export function HourControl({ className }: { className?: string }) {
         aria-expanded={open}
         aria-controls="hour-panel"
         onClick={() => setOpen((v) => !v)}
-        className="chrome flex h-7 items-center gap-2 rounded-sm px-2 transition-colors duration-200 hover:bg-surface-2/70 hover:text-foreground"
+        className="chrome flex h-7 items-center gap-2 rounded-sm bg-background/60 px-2 backdrop-blur-sm transition-colors duration-200 hover:bg-surface-2/70 hover:text-foreground"
         title="The page is lit by the real sun over Ocean Beach. Drag it to another hour."
       >
         <SunGlyph alt={p.alt} />

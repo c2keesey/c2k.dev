@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Readout, RelativeTime, ROUTES, Scramble, StatusBadge, StatusDot, STATUS_META, type Route } from '@/components/system';
 import { cn } from '@/lib/utils';
 import { EDGES, EDGES_BY_NODE, PROJECTS, PROJECT_BY_ID, ROUTE_ORDER, type Project } from '@/data/projects';
-import { ProjectFacts, type NetworkLive } from '@/components/network/shared';
+import { ProjectFacts, useShowcaseMount, type NetworkLive } from '@/components/network/shared';
 import type { TideData } from '@/lib/ocean';
 import { tideAt } from '@/lib/ocean';
 import { worldNow } from '@/lib/daylight';
@@ -204,7 +204,9 @@ export function SurveyCallout({
   onClose,
   onSelect,
   onShowcase,
+  inline = false,
 }: {
+  inline?: boolean;
   mount: Mount;
   survey: Survey | null;
   live: NetworkLive;
@@ -219,6 +221,11 @@ export function SurveyCallout({
   const weeks = p.repo ? survey?.weeks[p.repo] : undefined;
   const closeRef = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => closeRef.current?.focus({ preventScroll: true }), [p.id]);
+  // phones open the showcase inside the callout instead of a side dock
+  const [inlineOpen, setInlineOpen] = React.useState(false);
+  const [host, setHost] = React.useState<HTMLDivElement | null>(null);
+  React.useEffect(() => setInlineOpen(false), [p.id]);
+  useShowcaseMount(inline && inlineOpen ? p.showcase : undefined, host);
   return (
     <section
       role="region"
@@ -253,11 +260,12 @@ export function SurveyCallout({
         <div className="mt-4 border-t border-border pt-3">
           <ProjectFacts project={p} live={live} onSelect={onSelect} />
         </div>
-        {p.showcase && (
-          <Button variant="outline" size="sm" className="mt-3 w-full" onClick={onShowcase}>
+        {p.showcase && !(inline && inlineOpen) && (
+          <Button variant="outline" size="sm" className="mt-3 w-full" onClick={inline ? () => setInlineOpen(true) : onShowcase}>
             {p.showcase === 'alldifferent' ? 'Play it here' : 'Open the showcase'}
           </Button>
         )}
+        {inline && inlineOpen && <div ref={setHost} className="showcase-host mt-3 -mx-1" />}
       </div>
     </section>
   );
