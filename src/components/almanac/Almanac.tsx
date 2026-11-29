@@ -291,13 +291,20 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
         const el = els.current.get(b.id);
         if (el) {
           el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
-          el.style.setProperty('--k', kCard.toFixed(4));
+          const kc = kCard.toFixed(3);
+          // (checked per element: React may have swapped a diamond for a card since last frame)
+          el.querySelectorAll<HTMLElement>('.st-card, .st-card-inner, .st-sat, .st-body, .st-label').forEach((c) => {
+            if (c.style.getPropertyValue('--k') !== kc) c.style.setProperty('--k', kc);
+          });
           // ocean labels sit just outside the body, away from the centre
-          const ox = x - g.cx, oy = y - g.cy;
-          const len = Math.hypot(ox, oy) || 1;
-          el.style.setProperty('--lx', ((ox / len) * 9 + (ox >= 0 ? 6 : -6)).toFixed(1));
-          el.style.setProperty('--ly', ((oy / len) * 9).toFixed(1));
-          el.style.setProperty('--ax', ox >= 0 ? '0%' : '-100%');
+          const label = kCard < 0.4 ? el.querySelector<HTMLElement>('.st-label') : null;
+          if (label) {
+            const ox = x - g.cx, oy = y - g.cy;
+            const len = Math.hypot(ox, oy) || 1;
+            label.style.setProperty('--lx', ((ox / len) * 9 + (ox >= 0 ? 6 : -6)).toFixed(1));
+            label.style.setProperty('--ly', ((oy / len) * 9).toFixed(1));
+            label.style.setProperty('--ax', ox >= 0 ? '0%' : '-100%');
+          }
           const op = smoothstep(0.35 + s * 0.4, 0.65 + s * 0.35, reveal);
           el.style.opacity = String(op);
           // each body lands on the water like a stone as the almanac resolves
@@ -331,7 +338,7 @@ export default function Almanac({ start }: { start: 'home' | 'almanac' }) {
         const prev = labelVis.get(b.id) ?? (show ? 1 : 0);
         const next = prev + ((show ? 1 : 0) - prev) * Math.min(1, dt * 10);
         labelVis.set(b.id, next);
-        els.current.get(b.id)?.style.setProperty('--lo', next.toFixed(3));
+        els.current.get(b.id)?.querySelector<HTMLElement>('.st-label')?.style.setProperty('--lo', next.toFixed(3));
       }
 
       const pal = paletteAt(clock.now());

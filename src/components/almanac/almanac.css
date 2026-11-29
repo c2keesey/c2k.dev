@@ -1,3 +1,11 @@
+/* the morph variables are set per element and never inherited, so a frame of the switch
+   restyles 5 small elements per station instead of every node inside every card */
+@property --k { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --lx { syntax: '<number>'; inherits: false; initial-value: 12; }
+@property --ly { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --lo { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --ax { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+
 /*
  * The station: one element per project that is a body in orbit (ocean mode) and a
  * station on the network (graph mode). --k (0 → 1) is how far it has turned into a
@@ -10,10 +18,6 @@
   width: 0;
   height: 0;
   will-change: transform;
-  --k: 0;
-  --lx: 12;
-  --ly: 0;
-  --ax: 0%;
 }
 
 /* the card grows out of the body: clipped to a small rounded square at k = 0 */
