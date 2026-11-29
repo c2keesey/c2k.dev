@@ -85,10 +85,10 @@ void main() {
       vec2 d = (px - uSun.xy) / vec2(1.9, 1.0);
       float r = length(d) / (max(uRes.x, uRes.y) * 0.55);
       float g = uGlow;
-      vec3 glowCol = mix(uEmber, uPink, smoothstep(0.0, 0.3, r));
-      glowCol = mix(glowCol, uPrimary, smoothstep(0.3, 0.65, r));
+      // by day the glow is light itself; at dusk it's the site's sunset, ember → pink → violet
+      vec3 glowCol = uLight > 0.5 ? mix(uSunCol, uHorizon, smoothstep(0.0, 0.5, r)) : mix(mix(uEmber, uPink, smoothstep(0.0, 0.3, r)), uPrimary, smoothstep(0.3, 0.65, r));
       float a = (0.34 * (1.0 - smoothstep(0.0, 0.28, r)) + 0.16 * (1.0 - smoothstep(0.28, 0.62, r)) * smoothstep(0.0, 0.28, r) + 0.07 * (1.0 - smoothstep(0.62, 1.0, r)) * smoothstep(0.28, 0.62, r));
-      col = mix(col, glowCol, a * g * (uLight > 0.5 ? 0.55 : 1.0));
+      col = mix(col, glowCol, a * g * (uLight > 0.5 ? 1.4 : 1.0));
     }
     // sun
     if (uSun.z > 0.5) {
@@ -173,19 +173,21 @@ void main() {
 
     // swells: each push of the last week, on its way in
     float straight = 1.0 - uRing;
-    float farFade = 1.0 - smoothstep(0.12, 0.6, fwidth(p.y));
-    if (straight > 0.01) {
+    float fwy = max(fwidth(p.y), 1e-5);
+    float farFade = 1.0 - smoothstep(0.12, 0.6, fwy);
+    if (straight > 0.01 && farFade > 0.001) {
       for (int i = 0; i < ${MAX_SWELLS}; i++) {
         if (i >= uSwellN) break;
         vec4 sw = uSwell[i];
         float sd = p.y + h * 2.6 - sw.x;
-        float wpx = abs(sd) / max(fwidth(p.y), 1e-5);
+        float wpx = abs(sd) / fwy;
+        if (wpx > 6.0) continue;
         float a = clamp(sw.y * 0.5 + 0.5 - wpx, 0.0, 1.0);
         col = mix(col, uSwellCol[i], a * sw.z * straight * (1.0 - onBeach) * uFade * farFade);
       }
     }
     // the shoreline itself
-    float sl = abs(shoreD) / max(fwidth(p.y), 1e-5);
+    float sl = abs(shoreD) / fwy;
     col = mix(col, uFg, 0.22 * clamp(1.5 - sl, 0.0, 1.0) * (1.0 - uRing) * uFade * (1.0 - smoothstep(4.0, 6.0, dist)));
   }
   outColor = vec4(col, 1.0);

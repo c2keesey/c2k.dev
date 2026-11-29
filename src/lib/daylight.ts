@@ -218,8 +218,8 @@ export function palette(t: number): Palette {
   const g2 = glow * facing;
   const horizonL: LCH = fit([bg[0] + (inkLight ? 0.05 : -0.01) * g2 + 0.02, bg[1] + 0.05 * g2, lerpHue(bg[2], morning ? 40 : 30, 0.6 * g2)]);
   // the sea keeps the sky's hue by day; at night it cools toward blue
-  const water: LCH = fit(inkLight ? [bg[0] * 0.95, bg[1] * 0.75, bg[2]] : [bg[0] * 0.985, bg[1] * 0.8, lerpHue(bg[2], 230, 0.25)]);
-  const sunCol: LCH = inkLight ? fit([0.975, 0.07, 88]) : ember;
+  const water: LCH = fit(inkLight ? [bg[0] * 0.985, bg[1] * 0.8, lerpHue(bg[2], 230, 0.25)] : [bg[0] * 0.95, bg[1] * 0.6, lerpHue(bg[2], 35, 0.45)]);
+  const sunCol: LCH = inkLight ? ember : fit([0.975, 0.07, 88]);
 
   return {
     t,
@@ -272,7 +272,9 @@ export const clock = {
   set(part: 'offset' | 'scrub', v: number) {
     if (this[part] === v) return;
     this[part] = v;
-    this.listeners.forEach((f) => f());
+    // the scrub changes every scroll frame; frame loops read now() themselves, so only a
+    // change of preview hour is broadcast
+    if (part === 'offset') this.listeners.forEach((f) => f());
   },
   subscribe(f: Listener) {
     this.listeners.add(f);

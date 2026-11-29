@@ -187,8 +187,18 @@ export function Compact({ list, live, tide, mode, onMode, uRef, reduced }: {
   const ordered = React.useMemo(() => [...list].sort((a, b) => a.norm - b.norm), [list]);
   const project = lastId ? PROJECT_BY_ID[lastId] : null;
   const body = lastId ? list.find((b) => b.id === lastId) : undefined;
-  const moon = moonIllumination(Date.now());
-  const tn = tide ? tideAt(tide, Date.now()) : null;
+  const [tNow, setTNow] = React.useState(() => Date.now() + clock.offset);
+  React.useEffect(() => {
+    const tick = () => setTNow(Date.now() + clock.offset);
+    const id = window.setInterval(tick, 20_000);
+    const off = clock.subscribe(tick);
+    return () => {
+      clearInterval(id);
+      off();
+    };
+  }, []);
+  const moon = moonIllumination(tNow);
+  const tn = tide ? tideAt(tide, tNow) : null;
 
   return (
     <div ref={rootRef} className="compact absolute inset-0 flex flex-col">
@@ -227,7 +237,7 @@ export function Compact({ list, live, tide, mode, onMode, uRef, reduced }: {
             <dl className="mb-4 grid grid-cols-3 gap-3 font-mono text-2xs">
               <Mini k="tide" v={tn ? `${tn.ft.toFixed(1)} ft ${tn.rising ? '↑' : '↓'}` : '--'} />
               <Mini k="moon" v={`${Math.round(moon.fraction * 100)}% lit`} sub={oceanTide(moon.phase)} />
-              <Mini k="now" v={fmtHM(Date.now())} sub={moonPhaseName(moon.phase)} />
+              <Mini k="now" v={fmtHM(tNow)} sub={moonPhaseName(moon.phase)} />
             </dl>
             <p className="chrome mb-2">innermost ring first · tap a body or a row</p>
             <ol className="flex flex-col">
