@@ -65,7 +65,7 @@ export default function SkyDial() {
   const shifted = Math.abs(hours) > 0.01;
   const fmt = (h: number) => {
     const m = Math.round(Math.abs(h) * 60);
-    return `${h < 0 ? '−' : '+'}${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`;
+    return `${h < 0 ? '−' : '+'}${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
   };
 
   return (

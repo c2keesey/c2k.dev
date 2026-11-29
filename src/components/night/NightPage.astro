@@ -69,30 +69,36 @@ const warm = pal.day > 0.5;
   <!-- home: the view west, now -->
   <section id="home" aria-label="Christopher Keesey" class="hero relative flex min-h-[100svh] flex-col px-5 pt-[12svh] sm:px-10 lg:px-16 lg:pt-[13svh]">
     <div class="max-w-[44rem]">
-      <Decode
-        as="h1"
-        text="CHRISTOPHER CARSON KEESEY"
-        delay={0}
-        class="text-sunset mb-4 inline-block font-sans text-[clamp(1.32rem,4.6vw,3.1rem)] leading-none font-semibold tracking-[0.02em] whitespace-nowrap"
-      />
-      <p class="font-mono text-sm text-muted-foreground">
-        <Decode text="CTO, context engineer " delay={150} />
-        <a href="https://maia-analytics.com" target="_blank" rel="noopener" class="text-primary hover:opacity-75">
-          <Decode text="@maia_analytics" delay={150} />
-        </a>
-      </p>
-      <Decode as="p" text="Outer Sunset, SF · Ridiculous output · Living in agreement with nature" delay={250} class="mt-1 block font-mono text-xs text-faint-foreground" />
-      <ul class="mt-2 flex gap-3 font-mono text-xs">
-        {LINKS.map((l) => (
-          <li>
-            <a href={l.href} target="_blank" rel="noopener me" class="text-faint-foreground hover:text-primary">
-              <Decode text={l.label} delay={350} />
-            </a>
-          </li>
-        ))}
-      </ul>
-      <div class="mt-6 max-w-xl">
-        <RotatingQuote client:load />
+      <div data-sky-text="hero">
+        <div data-sky-box class="mb-4 w-fit">
+          <Decode
+            as="h1"
+            text="CHRISTOPHER CARSON KEESEY"
+            delay={0}
+            class="text-sunset inline-block font-sans text-[clamp(1.32rem,4.6vw,3.1rem)] leading-none font-semibold tracking-[0.02em] whitespace-nowrap"
+          />
+        </div>
+        <p class="font-mono text-sm text-muted-foreground" data-sky-box>
+          <Decode text="CTO, context engineer " delay={150} />
+          <a href="https://maia-analytics.com" target="_blank" rel="noopener" class="text-primary hover:opacity-75">
+            <Decode text="@maia_analytics" delay={150} />
+          </a>
+        </p>
+        <span data-sky-box class="mt-1 block w-fit">
+          <Decode as="p" text="Outer Sunset, SF · Ridiculous output · Living in agreement with nature" delay={250} class="block font-mono text-xs text-faint-foreground" />
+        </span>
+        <ul class="mt-2 flex w-fit gap-3 font-mono text-xs" data-sky-box>
+          {LINKS.map((l) => (
+            <li>
+              <a href={l.href} target="_blank" rel="noopener me" class="text-faint-foreground hover:text-primary">
+                <Decode text={l.label} delay={350} />
+              </a>
+            </li>
+          ))}
+        </ul>
+        <div class="mt-6 max-w-xl" data-sky-box>
+          <RotatingQuote client:load />
+        </div>
       </div>
       <div class="mt-8 min-h-8">
         <HeroCue client:only="react" />
@@ -132,11 +138,24 @@ const warm = pal.day > 0.5;
 
 <style>
   /* the hero sits straight on the sky: a soft halo of the page's own night (or day) keeps it legible at every hour */
-  .hero :global(h1),
-  .hero :global(p),
-  .hero :global(li),
-  .hero :global(figure) {
-    text-shadow: 0 0 12px color-mix(in oklch, var(--background) 55%, transparent);
+  /* text on the sky: a halo always, and when the sky behind spans both sides of mid-grey, a
+     scrim that hugs the glyphs (strength set by the world from the real pixels) */
+  :global([data-sky-text='dusk'] span),
+  [data-sky-text] :global(h1),
+  [data-sky-text] :global(p),
+  [data-sky-text] :global(li),
+  [data-sky-text] :global(figure) {
+    text-shadow:
+      0 0 1px var(--sky-scrim, transparent),
+      0 0 3px var(--sky-scrim, transparent),
+      0 0 8px var(--sky-scrim, transparent),
+      0 0 16px var(--sky-scrim, transparent),
+      0 0 10px var(--sky-halo, transparent);
+  }
+  /* the name is painted with a gradient through its glyphs; its halo sits behind as a filter */
+  [data-sky-text] :global(h1) {
+    text-shadow: none;
+    filter: drop-shadow(0 0 1px var(--sky-scrim, transparent)) drop-shadow(0 0 6px var(--sky-scrim, transparent)) drop-shadow(0 0 12px var(--sky-halo, transparent));
   }
   /* off-screen but laid out, so the showcases' canvases initialise at a real width */
   .showcase-source {

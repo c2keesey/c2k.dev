@@ -29,7 +29,7 @@ export default function HeroCue() {
     document.getElementById('projects-heading')?.focus({ preventScroll: true });
   };
   return (
-    <div className="inline-flex max-w-full flex-wrap items-center gap-x-3 gap-y-0.5 rounded-[18px] border border-border bg-background/55 py-1 pr-4 pl-1 backdrop-blur-md">
+    <div className="inline-flex max-w-full flex-wrap items-center gap-x-3 gap-y-0.5 rounded-[18px] border border-border bg-background/85 py-1 pr-4 pl-1 backdrop-blur-md">
       <Button variant="ghost" size="sm" onClick={go} className="gap-2 rounded-full px-3 font-mono text-xs">
         <ArrowDown className="size-3.5" />
         Go to the projects

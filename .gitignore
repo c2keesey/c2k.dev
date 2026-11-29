@@ -42,3 +42,6 @@ README.md
 
 # Beads / Dolt files (added by bd init)
 .beads/proxieddb/
+
+# GitHub answers cached on disk (src/lib/gh-cache.ts)
+.cache/

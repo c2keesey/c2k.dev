@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useLive } from '@/hooks/use-live';
 import type { Activity } from '@/lib/live';
 import type { TideData } from '@/lib/ocean';
-import { lchToSrgb8 } from '@/lib/sky';
+import { lchToSrgb8, textOnSky } from '@/lib/sky';
 import { night, type WeatherHour } from './engine';
 import { WorldGL } from './world-gl';
 import { SwellLabels } from './SwellLabels';
@@ -108,11 +108,35 @@ export default function World() {
       }
     };
 
+    // text that sits straight on the sky gets colours solved against the real pixels under it
+    let lastSample = 0;
+    const skyText = (now: number) => {
+      if (!gl || (!reduced && now - lastSample < 250)) return;
+      lastSample = now;
+      const groups = Array.from(document.querySelectorAll<HTMLElement>('[data-sky-text]'));
+      for (const g of groups) {
+        const boxes = Array.from(g.querySelectorAll<HTMLElement>('[data-sky-box]')).map((el) => el.getBoundingClientRect());
+        const vis = boxes.filter((b) => b.bottom > 0 && b.top < H && b.width > 0);
+        if (!vis.length) continue;
+        const res = gl.sample(vis.map((b) => ({ x: b.left - 6, y: b.top - 4, w: b.width + 12, h: b.height + 8 })));
+        let lo = 1, hi = 0;
+        for (const r of res) if (r) (lo = Math.min(lo, r[0]), hi = Math.max(hi, r[1]));
+        if (hi < lo) continue;
+        const key = `${lo.toFixed(3)}|${hi.toFixed(3)}`;
+        if (g.dataset.skyKey === key) continue;
+        g.dataset.skyKey = key;
+        const t = textOnSky(lo, hi);
+        for (const [k, v] of Object.entries(t.vars)) g.style.setProperty(k, v);
+        g.dataset.skyContrast = t.reached.toFixed(2);
+      }
+    };
+
     let raf = 0;
     const draw = (now: number) => {
       const f = night.step(W, H, now);
       applyPalette();
       gl?.render(f, now, !reduced);
+      skyText(now);
     };
     const loop = (now: number) => {
       adapt(now);

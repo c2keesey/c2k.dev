@@ -345,3 +345,60 @@ export function paletteFor(sky: SkyState): Palette {
   const dark = clamp((-alt - 3) / 13, 0, 1) * (1 - 0.35 * moonUp);
   return { day, dark, glow: k.glow, skyTop: k.skyTop, skyMid: k.skyMid, skyHor: k.skyHor, sea: k.sea, bg, fg, routes, ember, pink, primary, vars };
 }
+
+/* ═══════════════ text on the sky itself ═══════════════
+ * The hero and the dusk clock sit straight on the rendered sky, not on a token surface.
+ * The world reads back the actual pixels under them; these pick text colours that clear
+ * their floors against every one of those pixels (the darkest for dark text, the
+ * brightest for light), and a halo of the opposite polarity for what's left.
+ */
+const grayOf = (Y: number): LCH => [Math.cbrt(Math.max(0, Y)), 0, 0];
+
+export interface SkyText {
+  vars: Record<string, string>;
+  /** contrast actually reached by the body text against the worst backdrop pixel */
+  reached: number;
+}
+
+export function textOnSky(Ymin: number, Ymax: number): SkyText {
+  // which polarity can do better against this backdrop?
+  const darkBest = (Ymin + 0.05) / 0.05;
+  const lightBest = 1.05 / (Ymax + 0.05);
+  const dark = darkBest >= lightBest;
+  const worst = grayOf(dark ? Ymin : Ymax);
+  const pickL = (design: LCH, floor: number): LCH => {
+    const ok = (L: number) => contrast([L, design[1], design[2]], worst) >= floor;
+    if (ok(design[0])) return design;
+    for (let L = design[0]; L >= 0 && L <= 1; L += dark ? -0.01 : 0.01) if (ok(L)) return [L, design[1], design[2]];
+    return [dark ? 0.08 : 0.99, Math.min(design[1], 0.03), design[2]];
+  };
+  const fg = pickL(dark ? [0.24, 0.02, 50] : [0.95, 0.012, 75], 10);
+  const muted = pickL(dark ? [0.36, 0.02, 50] : [0.84, 0.02, 285], 7);
+  const faint = pickL(dark ? [0.42, 0.02, 50] : [0.78, 0.02, 285], 5.3);
+  const primary = pickL(dark ? [0.48, 0.22, 300] : [0.78, 0.15, 300], 5.3);
+  const pink = pickL(dark ? [0.5, 0.22, 345] : [0.78, 0.15, 345], 3.6);
+  const ember = pickL(dark ? [0.52, 0.18, 45] : [0.82, 0.14, 55], 3.6);
+  const halo = dark ? 'oklch(0.98 0.01 80 / 0.7)' : 'oklch(0.12 0.02 290 / 0.65)';
+  // a backdrop that spans both sides of mid-grey defeats any single text colour: lay a
+  // soft scrim of the opposite polarity under the text, as strong as the shortfall
+  const reachedFaint = contrast(faint, worst);
+  // pure black or white against the worst pixel: if even that can't give body text 7:1, scrim
+  const best = Math.max(darkBest, lightBest);
+  const scrim = Math.min(0.8, Math.max(0, ((8 - best) / 8) * 2.4, ((5.3 - reachedFaint) / 5.3) * 2.2));
+  const c = (x: LCH) => `oklch(${x[0].toFixed(3)} ${x[1].toFixed(3)} ${x[2].toFixed(1)})`;
+  return {
+    vars: {
+      '--foreground': c(fg),
+      '--muted-foreground': c(muted),
+      '--faint-foreground': c(faint),
+      '--primary': c(primary),
+      '--dusk-pink': c(pink),
+      '--ember': c(ember),
+      '--sky-halo': halo,
+      // --sunset is resolved where it's declared, so restate it here for the local stops
+      '--sunset': 'linear-gradient(90deg, var(--primary), var(--dusk-pink), var(--ember))',
+      '--sky-scrim': scrim > 0.01 ? (dark ? `oklch(0.97 0.012 80 / ${scrim.toFixed(2)})` : `oklch(0.14 0.02 290 / ${scrim.toFixed(2)})`) : 'transparent',
+    },
+    reached: reachedFaint,
+  };
+}

@@ -567,6 +567,32 @@ export class WorldGL {
     }
   }
 
+  /**
+   * Luminance of the rendered pixels under each css rect (call right after render, while
+   * the frame is still in the drawing buffer). Returns [darkest, brightest] per rect,
+   * at the 3rd and 97th percentiles so a lone star doesn't decide.
+   */
+  sample(rects: Array<{ x: number; y: number; w: number; h: number }>): Array<[number, number] | null> {
+    const gl = this.gl;
+    const lin = (v: number) => {
+      const c = v / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    return rects.map((r) => {
+      const x = Math.max(0, Math.floor(r.x * this.scale));
+      const w = Math.min(this.canvas.width - x, Math.ceil(r.w * this.scale));
+      const yTop = Math.max(0, Math.floor(r.y * this.scale));
+      const h = Math.min(this.canvas.height - yTop, Math.ceil(r.h * this.scale));
+      if (w <= 0 || h <= 0) return null;
+      const buf = new Uint8Array(w * h * 4);
+      gl.readPixels(x, this.canvas.height - yTop - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+      const ys: number[] = [];
+      for (let i = 0; i < buf.length; i += 8) ys.push(0.2126 * lin(buf[i]) + 0.7152 * lin(buf[i + 1]) + 0.0722 * lin(buf[i + 2]));
+      ys.sort((a, b) => a - b);
+      return [ys[Math.floor(ys.length * 0.01)], ys[Math.floor(ys.length * 0.99)]];
+    });
+  }
+
   dispose() {
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }

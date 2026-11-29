@@ -60,12 +60,12 @@
 </div>
 
 <script>
-  // Fetch GitHub stats
-  fetch('https://api.github.com/repos/c2keesey/urob-zmk-config-corne')
+  // GitHub stats, through the site's cached endpoint (the browser never calls GitHub)
+  fetch('/api/repo-stats?repo=urob-zmk-config-corne')
     .then(r => r.json())
     .then(data => {
-      const stars = data.stargazers_count ?? 0;
-      const forks = data.forks_count ?? 0;
+      const stars = data.stars ?? 0;
+      const forks = data.forks ?? 0;
       const el = document.getElementById('crn-stats');
       if (el && (stars > 5 || forks > 5)) {
         const parts: string[] = [];
