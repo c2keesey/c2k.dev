@@ -85,6 +85,7 @@ export function SkyClock({ className }: { className?: string }) {
               max={1439}
               step={5}
               value={shownMin}
+              autoFocus
               onChange={(e) => scrub(Number(e.target.value))}
               aria-label="Hour of the day"
               aria-valuetext={`${fmtTime(t)}, ${lightName(sun.alt, rising)}`}

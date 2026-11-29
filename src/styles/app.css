@@ -393,3 +393,24 @@ html {
 .text-sunset .decode-idle {
   -webkit-text-fill-color: transparent;
 }
+
+/* The sky clock's hour scrubber: a thin marker over the day's light strip */
+.sky-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 3px;
+  height: 30px;
+  border-radius: 2px;
+  background: var(--foreground);
+  box-shadow: 0 0 0 2px var(--background);
+}
+.sky-range::-moz-range-thumb {
+  width: 3px;
+  height: 30px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--foreground);
+}
+.sky-range:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}

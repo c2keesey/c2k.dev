@@ -474,7 +474,9 @@ export class SeaRenderer {
     const s = 1 + zc / 22;
     const a = 0.045 * s;
     const k = 1 / (0.42 * s);
-    return a * (0.6 * Math.sin(xw * k + t * 0.55 + z * 0.9) + 0.4 * Math.sin(xw * k * 2.1 - t * 0.32 + z * 2.3));
+    // chop along the line, plus the long swell: whole crest lines rising and falling in
+    // turn, so the groundswell visibly rolls in toward the beach
+    return a * (0.6 * Math.sin(xw * k + t * 0.55 + z * 0.9) + 0.4 * Math.sin(xw * k * 2.1 - t * 0.32 + z * 2.3) + 0.55 * Math.sin((z / s) * 0.55 + t * 0.62));
   }
 
   private rippleAt(x: number, y0: number, d: number, now: number) {
@@ -501,7 +503,7 @@ export class SeaRenderer {
     const gridY = Math.round(by / 28) * 28;
     const y0 = by + (gridY - by) * g1;
     const ampK = 1 - g1;
-    const base = (0.045 + 0.12 * d) * fade * (1 - 0.6 * g1) * (1 - 0.55 * this.ride);
+    const base = (0.05 + 0.13 * d) * fade * (1 - 0.6 * g1) * (1 - 0.55 * this.ride) * (1 + 0.35 * smooth(0.6, 1, this.progress));
     const gw = W * (0.04 + 0.18 * d);
     if (glitter > 0.02 && g1 < 0.5) {
       const grad = ctx.createLinearGradient(sx - gw, 0, sx + gw, 0);

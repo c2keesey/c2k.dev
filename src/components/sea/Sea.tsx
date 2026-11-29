@@ -557,7 +557,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
                 type="button"
                 className={cn(
                   'absolute top-0 left-0 flex items-baseline gap-1.5 rounded-xs px-1 font-mono whitespace-nowrap opacity-0 will-change-transform focus-visible:outline-2',
-                  desktop ? 'text-xs' : 'text-2xs',
+                  desktop ? 'text-xs' : 'min-h-6 items-center text-2xs',
                 )}
                 style={{ transition: 'opacity 150ms' }}
                 onFocus={() => {
@@ -602,7 +602,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
 
         {/* hover: the crest's cross-section, in words */}
         {ocean && hoverTrain && !selected && arrived && (
-          <div ref={cardRef} className="pointer-events-none absolute top-0 left-0 z-20 w-[min(320px,calc(100vw-24px))]" aria-live="polite">
+          <div ref={cardRef} className="pointer-events-none absolute top-0 left-0 z-20 w-[min(320px,calc(100vw-24px))]" aria-hidden="true">
             <HoverCard train={hoverTrain} field={field} live={live} weekU={hoverWeek?.u ?? null} />
           </div>
         )}

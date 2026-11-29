@@ -109,11 +109,11 @@ export interface Slot {
 export function layoutSlots(n: number, W: number, H: number, measured = n): Slot[] {
   const c = cam(fieldPose(W, H), W, H);
   const mobile = W < 700;
-  const top = mobile ? 0.24 : 0.25;
+  const top = mobile ? 0.21 : 0.215;
   const bottom = mobile ? 0.86 : 0.83;
   // trains with a measured history get most of the water; the unmeasured lie further
   // out, closer together, in the haze toward the horizon
-  const split = measured < n ? 0.74 : 1;
+  const split = measured < n ? 0.68 : 1;
   const rows: number[] = [];
   for (let i = 0; i < n; i++) {
     const t = i < measured ? (measured > 1 ? (i / (measured - 1)) * split : 0) : split + ((i - measured + 1) / (n - measured)) * (1 - split); // 0 near … 1 far

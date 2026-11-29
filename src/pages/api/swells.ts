@@ -1,5 +1,8 @@
 export const prerender = false;
 
+import { readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { SWELL_REPOS } from '@/data/swells';
 
 /**
@@ -10,6 +13,9 @@ import { SWELL_REPOS } from '@/data/swells';
  * computing is reported as `pending` and fetched again on the next request. Results are
  * cached in memory for 6 hours. Private repos are never asked for: their history stays off
  * the page.
+ *
+ * The cache is also kept on disk (the OS temp dir), so a restart doesn't cost GitHub
+ * calls: a year of weekly stats barely changes in an afternoon.
  */
 const TTL = 6 * 60 * 60 * 1000;
 const OWNER = 'c2keesey';
@@ -23,6 +29,20 @@ interface Week {
 
 const cache = new Map<string, { at: number; weeks: Week[] }>();
 let inflight: Promise<void> | null = null;
+const FILE = join(tmpdir(), 'c2k-swells-cache.json');
+try {
+  const saved = JSON.parse(readFileSync(FILE, 'utf8')) as Record<string, { at: number; weeks: Week[] }>;
+  for (const [repo, v] of Object.entries(saved)) if (Array.isArray(v?.weeks)) cache.set(repo, v);
+} catch {
+  /* no saved cache yet */
+}
+const persist = () => {
+  try {
+    writeFileSync(FILE, JSON.stringify(Object.fromEntries(cache)));
+  } catch {
+    /* read-only disk: memory only */
+  }
+};
 
 async function fetchRepo(repo: string, headers: Record<string, string>): Promise<Week[] | 'pending' | null> {
   const res = await fetch(`https://api.github.com/repos/${OWNER}/${repo}/stats/commit_activity`, {
@@ -36,7 +56,11 @@ async function fetchRepo(repo: string, headers: Record<string, string>): Promise
   return Array.isArray(body) && body.length ? body : null;
 }
 
+let lastAttempt = 0;
 async function refresh(headers: Record<string, string>) {
+  // when GitHub is refusing (rate limits are shared), ask again at most every 10 minutes
+  if (Date.now() - lastAttempt < 10 * 60_000 && [...Object.values(SWELL_REPOS)].every((r) => cache.has(r))) return;
+  lastAttempt = Date.now();
   const stale = Object.values(SWELL_REPOS).filter((r) => {
     const c = cache.get(r);
     return !c || Date.now() - c.at > TTL;
@@ -52,6 +76,7 @@ async function refresh(headers: Record<string, string>) {
       if (Array.isArray(r)) cache.set(repo, { at: Date.now(), weeks: r });
     }),
   );
+  if (stale.length) persist();
 }
 
 export async function GET() {
