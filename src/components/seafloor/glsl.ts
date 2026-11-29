@@ -64,6 +64,23 @@ float seabed(vec2 p) {
 }
 `;
 
+
+/* light shafts: beams fanning from the real sun's bearing, converging below toward the
+   antisolar point, the way they look from inside the water */
+export const SHAFTS = /* glsl */ `
+float shafts(vec3 dir, vec2 sunDir, float time) {
+  vec3 L = normalize(vec3(sunDir.x * 0.55, -1.0, sunDir.y * 0.55));
+  vec3 t1 = normalize(cross(L, vec3(0.0, 0.0, 1.0)));
+  vec3 t2 = cross(L, t1);
+  float ang = atan(dot(dir, t2), dot(dir, t1));
+  float along = dot(dir, L);
+  float beams = smoothstep(0.62, 1.0, sin(ang * 13.0 + sin(ang * 3.0 + time * 0.11) * 1.6 + time * 0.05));
+  beams += 0.7 * smoothstep(0.7, 1.0, sin(ang * 29.0 - time * 0.08 + 2.1));
+  float fan = (1.0 - smoothstep(0.86, 0.995, abs(along))) * smoothstep(0.0, 0.55, abs(along));
+  return beams * fan;
+}
+`;
+
 /* ───────────── water volume (the background) ───────────── */
 
 export const WATER_VERT = /* glsl */ `
@@ -88,7 +105,7 @@ uniform float uTime;
 uniform float uFlat;      // graph mode: the page itself
 uniform vec3 uPage;
 varying vec2 vNdc;
-
+${SHAFTS}
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
 void main() {
@@ -98,23 +115,10 @@ void main() {
   float up = dir.y;
   // looking down or level the water is exactly the fog the seabed fades into; looking up
   // it brightens toward the lit underside of the surface
-  vec3 col = mix(uFog, uWater, smoothstep(0.0, 0.45, up) * (1.0 - uDepth * 0.85));
+  vec3 col = mix(uFog, uWater, smoothstep(0.12, 0.6, up) * (1.0 - uDepth * 0.85));
   col = mix(col, uSurface, smoothstep(0.25, 0.95, up) * (1.0 - uDepth));
-  // light shafts: beams fanning from the real sun's bearing, converging below toward the
-  // antisolar point, the way they look from inside the water
-  if (uShafts > 0.001) {
-    vec3 L = normalize(vec3(uSunDir.x * 0.55, -1.0, uSunDir.y * 0.55));
-    vec3 t1 = normalize(cross(L, vec3(0.0, 0.0, 1.0)));
-    vec3 t2 = cross(L, t1);
-    float ang = atan(dot(dir, t2), dot(dir, t1));
-    float along = dot(dir, L);
-    float beams = 0.0;
-    beams += smoothstep(0.62, 1.0, sin(ang * 13.0 + sin(ang * 3.0 + uTime * 0.11) * 1.6 + uTime * 0.05));
-    beams += 0.7 * smoothstep(0.7, 1.0, sin(ang * 29.0 - uTime * 0.08 + 2.1));
-    // strongest a little off the light's own axis, gone straight down it and straight up
-    float fan = (1.0 - smoothstep(0.86, 0.995, abs(along))) * smoothstep(0.0, 0.55, abs(along));
-    col += uSunCol * beams * fan * uShafts * 0.3;
-  }
+  // light shafts in the water column
+  col += uSunCol * shafts(dir, uSunDir, uTime) * uShafts * 0.3;
   // nearer the surface the top of the view is the brighter water
   col = mix(col, uSurface, (vNdc.y * 0.5 + 0.5) * (1.0 - uDepth) * 0.35 * (1.0 - uFlat));
   col = mix(col, uPage, uFlat);
@@ -154,6 +158,7 @@ void main() {
 `;
 
 export const TERRAIN_FRAG = /* glsl */ `
+${SHAFTS}
 uniform vec3 uLow;       // ground colour in the deeps
 uniform vec3 uHigh;      // ground colour on the summits
 uniform vec3 uInk;       // contour ink
@@ -169,6 +174,9 @@ uniform float uTime;
 uniform float uCaustic;
 uniform vec4 uFocus;      // x, z, radius, amount: brighten one seamount
 uniform vec4 uPing;       // x, z, radius, strength: a sonar ping spreading over the floor
+uniform vec3 uSunCol;
+uniform vec2 uSunDir;
+uniform float uShafts;
 varying float vH;
 varying vec3 vTint;
 varying float vTw;
@@ -223,6 +231,8 @@ void main() {
   float dist = length(vWorld - cameraPosition);
   float fog = 1.0 - exp(-dist * uFogDensity);
   col = mix(col, uFog, clamp(fog, 0.0, 1.0));
+  // sunlight in the water between here and the floor
+  if (uShafts > 0.001) col += uSunCol * shafts(normalize(vWorld - cameraPosition), uSunDir, uTime) * uShafts * 0.24 * clamp(fog * 1.4, 0.0, 1.0);
 
   // on the way down the floor is out of sight; each sonar ping draws its contours for a moment
   if (uPing.w > 0.001) {

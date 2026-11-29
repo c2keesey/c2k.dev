@@ -232,7 +232,7 @@ export class SeafloorEngine {
     const terrain = new THREE.Mesh(
       g,
       this.mat(TERRAIN_VERT, TERRAIN_FRAG, [
-        ...seabedU, 'uRelief', 'uLow', 'uHigh', 'uInk', 'uFog', 'uFogDensity', 'uInkAlpha', 'uScan', 'uLightDir', 'uSweep', 'uSweepOn', 'uFlat', 'uTime', 'uCaustic', 'uFocus', 'uPing',
+        ...seabedU, 'uRelief', 'uLow', 'uHigh', 'uInk', 'uFog', 'uFogDensity', 'uInkAlpha', 'uScan', 'uLightDir', 'uSweep', 'uSweepOn', 'uFlat', 'uTime', 'uCaustic', 'uFocus', 'uPing', 'uSunCol', 'uSunDir', 'uShafts',
       ], { extensions: { derivatives: true } as never }),
     );
     terrain.frustumCulled = false;
