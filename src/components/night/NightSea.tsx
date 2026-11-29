@@ -74,7 +74,7 @@ export default function NightSea({ atSea = false }: { atSea?: boolean }) {
   React.useEffect(() => {
     const want = here ? `${BASE}/projects` : `${BASE}/`;
     if (location.pathname.replace(/\/$/, '') !== want.replace(/\/$/, '')) {
-      history.replaceState(history.state, '', here ? want + location.hash : want);
+      history.replaceState(history.state, '', want + location.hash);
     }
     document.title = here ? 'Projects · c2k' : 'c2k';
   }, [here]);
@@ -286,6 +286,8 @@ function SkyReadout() {
       ['sky', sfClock(f.T)],
       ['moon', `${Math.round(f.sky.moon.fraction * 100)}% ${moonPhaseName(f.sky.moon.phase)}${f.sky.moon.alt < 0 ? ', set' : ''}`],
       ['tide', tn ? `${tn.ft.toFixed(1)} ft ${tn.rising ? 'rising' : 'falling'}` : '--'],
+      ['swell', f.wx?.wave != null ? `${f.wx.wave.toFixed(1)} m${f.wx.swellPeriod ? ` · ${Math.round(f.wx.swellPeriod)} s` : ''}` : '--'],
+      ['fog', f.wx?.fog != null ? `${Math.round(f.wx.fog * 100)}%` : '--'],
     ];
     const key = items.flat().join('|');
     if (key === last.current || !ref.current) return;
@@ -294,7 +296,7 @@ function SkyReadout() {
   });
   return (
     <aside aria-label="The sky over the sea" className="absolute top-6 right-8 z-30 flex items-start gap-5" ref={ref}>
-      {['sky', 'moon', 'tide'].map((k) => (
+      {['sky', 'moon', 'tide', 'swell', 'fog'].map((k) => (
         <div key={k} className="flex flex-col items-end gap-0.5">
           <span data-v className="font-mono text-sm leading-none text-foreground tabular">--</span>
           <span className="chrome">{k}</span>
@@ -549,15 +551,17 @@ function ChartSky({ visible, mobile, game }: { visible: boolean; mobile: boolean
           const density = Math.max(1, game.density(i));
           return (
             <g key={i} className="transition-opacity duration-150 ease-snap" style={{ opacity: lit ? 1 : lit === false ? 0.1 : 0.55 }}>
-              <line
-                ref={(el) => {
-                  glowRefs.current[i] = el;
-                }}
-                stroke={ROUTES[ra].stroke}
-                strokeWidth={4}
-                opacity={lit ? 0.35 : 0}
-                filter="url(#star-line-glow)"
-              />
+              {lit && (
+                <line
+                  ref={(el) => {
+                    glowRefs.current[i] = el;
+                  }}
+                  stroke={ROUTES[ra].stroke}
+                  strokeWidth={5}
+                  opacity={0.18}
+                  strokeLinecap="round"
+                />
+              )}
               <line
                 ref={(el) => {
                   lineRefs.current[i] = el;
@@ -577,7 +581,9 @@ function ChartSky({ visible, mobile, game }: { visible: boolean; mobile: boolean
                   }}
                   r={lit ? 1.9 : 1.3}
                   fill={ROUTES[ra].stroke}
-                  filter="url(#packet-glow)"
+                  stroke={ROUTES[ra].stroke}
+                  strokeOpacity={0.25}
+                  strokeWidth={4}
                   style={{ opacity: 0 }}
                 />
               ))}
@@ -586,6 +592,7 @@ function ChartSky({ visible, mobile, game }: { visible: boolean; mobile: boolean
         })}
         <EdgeGradients />
       </svg>
+      {!mobile && <ConstellationNames focus={n.routeFocus} />}
       <div ref={labelRef} className="absolute inset-0 opacity-0">
         {litIdx.map((i, k) => (
           <span
@@ -602,6 +609,74 @@ function ChartSky({ visible, mobile, game }: { visible: boolean; mobile: boolean
           </span>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** each route named once, faint and spaced, where its stars gather, the way a star chart names constellations */
+function ConstellationNames({ focus }: { focus: string | null }) {
+  const refs = React.useRef<Record<string, HTMLSpanElement | null>>({});
+  const key = React.useRef('');
+  useFrame((f) => {
+    const box = refs.current;
+    const k = `${f.W}x${f.H}`;
+    for (const r of ROUTE_ORDER) if (box[r]) box[r]!.style.opacity = String(Math.max(0, (f.lines - 0.6) / 0.4));
+    if (k === key.current) return;
+    key.current = k;
+    const { cx: ox, cy: oy, rx, ry } = f.disc;
+    // the bearing of each figure, then spread so no two names share the rim
+    const ang = ROUTE_ORDER.map((r) => {
+      const pts = PROJECTS.filter((p) => p.route === r).map((p) => f.chartPos[p.id]);
+      const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length;
+      const cy = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+      // a figure at the pole (a single star) takes the top of the rim
+      return Math.hypot(cx - ox, cy - oy) < 30 ? -Math.PI / 2 : Math.atan2((cy - oy) / ry, (cx - ox) / rx);
+    });
+    const sep = 0.42;
+    // the hour labels at 00, 06, 12 and 18 hold their places; names make room around them
+    const fixed = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
+    const wrap = (d: number) => {
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      return d;
+    };
+    for (let it = 0; it < 60; it++) {
+      for (let i = 0; i < ang.length; i++) {
+        for (let j = 0; j < ang.length; j++) {
+          if (i === j) continue;
+          const d = wrap(ang[j] - ang[i]);
+          if (Math.abs(d) < sep) {
+            const push = (sep - Math.abs(d)) / 2 + 0.001;
+            ang[i] -= Math.sign(d || 1) * push;
+            ang[j] += Math.sign(d || 1) * push;
+          }
+        }
+        for (const fa of fixed) {
+          const d = wrap(ang[i] - fa);
+          if (Math.abs(d) < 0.3) ang[i] += Math.sign(d || 1) * (0.3 - Math.abs(d) + 0.001);
+        }
+      }
+    }
+    ROUTE_ORDER.forEach((r, i) => {
+      const el = box[r];
+      if (!el) return;
+      el.style.transform = `translate3d(${(ox + Math.cos(ang[i]) * rx * 1.13).toFixed(0)}px, ${(oy + Math.sin(ang[i]) * ry * 1.1).toFixed(0)}px, 0) translate(-50%, -50%)`;
+    });
+  });
+  return (
+    <div className="pointer-events-none absolute inset-0">
+      {ROUTE_ORDER.map((r) => (
+        <span
+          key={r}
+          ref={(el) => {
+            refs.current[r] = el;
+          }}
+          className={cn('absolute top-0 left-0 font-mono text-[10px] tracking-[0.35em] whitespace-nowrap', ROUTES[r].text)}
+          style={{ opacity: 0 }}
+        >
+          <span className={cn('transition-opacity duration-150', focus && focus !== r ? 'opacity-20' : 'opacity-45')}>{ROUTES[r].name}</span>
+        </span>
+      ))}
     </div>
   );
 }
@@ -845,7 +920,7 @@ function Legend({ mobile }: { mobile: boolean }) {
         })}
       </ul>
       {!mobile && (
-        <p className="chrome flex items-center gap-3 pl-2">
+        <p className="chrome flex items-center gap-3 pl-2 whitespace-nowrap">
           <span>{projects} projects</span>
           <span>{PROJECTS.length - projects} small builds</span>
           <span>brighter = more commits</span>

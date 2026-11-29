@@ -3,7 +3,7 @@ import { useLive } from '@/hooks/use-live';
 import type { Activity } from '@/lib/live';
 import type { TideData } from '@/lib/ocean';
 import { lchToSrgb8 } from '@/lib/sky';
-import { night } from './engine';
+import { night, type WeatherHour } from './engine';
 import { WorldGL } from './world-gl';
 import { SwellLabels } from './SwellLabels';
 
@@ -17,6 +17,10 @@ export default function World() {
   const { data: light } = useLive<{ projects: Record<string, { weeks: number[] | null }> }>('/api/light', 30 * 60_000);
   const { data: activity } = useLive<Activity>('/api/activity', 5 * 60_000);
   const { data: tide } = useLive<TideData>('/api/tide', 30 * 60_000);
+  const { data: weather } = useLive<{ hours?: WeatherHour[] }>('/api/weather', 30 * 60_000);
+  React.useEffect(() => {
+    night.weather = weather?.hours ?? null;
+  }, [weather]);
 
   React.useEffect(() => {
     if (light) {

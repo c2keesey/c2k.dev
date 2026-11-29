@@ -17,6 +17,39 @@ import { nextDark, paletteFor, skyAt, type Palette, type SkyState } from '@/lib/
 import { tideAt, tideLevel, type TideData } from '@/lib/ocean';
 
 export type Mode = 'ocean' | 'chart';
+
+export interface WeatherHour {
+  t: number;
+  cloud: number | null;
+  cloudLow: number | null;
+  visibility: number | null;
+  wind: number | null;
+  windDir: number | null;
+  wave: number | null;
+  swellHeight: number | null;
+  swellPeriod: number | null;
+}
+/** the weather at a moment, interpolated between forecast hours; null fields are unknown */
+export interface Wx {
+  fog: number | null; // 0..1
+  wave: number | null; // m
+  swellPeriod: number | null; // s
+  wind: number | null; // km/h
+  windDir: number | null; // degrees, from
+}
+export function weatherAt(hours: WeatherHour[] | null, T: number): Wx | null {
+  if (!hours || hours.length < 2) return null;
+  let i = hours.findIndex((h) => h.t > T);
+  if (i <= 0) return null;
+  const a = hours[i - 1], b = hours[i];
+  const f = (T - a.t) / (b.t - a.t);
+  const mix = (x: number | null, y: number | null) => (x == null || y == null ? (x ?? y) : x + (y - x) * f);
+  const low = mix(a.cloudLow, b.cloudLow);
+  const vis = mix(a.visibility, b.visibility);
+  // fog: low cloud, thickened when visibility drops under 10 km
+  const fog = low == null ? null : Math.min(1, (low / 100) * 0.85 + (vis != null ? Math.max(0, 1 - vis / 10_000) * 0.5 : 0));
+  return { fog, wave: mix(a.wave, b.wave), swellPeriod: mix(a.swellPeriod, b.swellPeriod), wind: mix(a.wind, b.wind), windDir: a.windDir };
+}
 export type Pt = { x: number; y: number };
 
 export interface StarFrame {
@@ -46,6 +79,7 @@ export interface Frame {
   tilt: number;
   stars: StarFrame[];
   byId: Record<string, StarFrame>;
+  wx: Wx | null;
   /** sub-curves of the tilt, so DOM and GL agree on the choreography */
   reflect: number; // 1 = full reflections, 0 = retracted into the stars
   lines: number; // 0..1 constellation lines drawn
@@ -185,6 +219,7 @@ class NightEngine {
   status: Record<string, Status> = {};
   levels: Record<string, number> = {};
   tide: TideData | null = null;
+  weather: WeatherHour[] | null = null;
   reduced = false;
   /** set by the page: px of scroll from the top to the projects */
   scrollP = 0;
@@ -350,7 +385,7 @@ class NightEngine {
       byId[pr.id] = f;
     }
 
-    const frame: Frame = { W, H, mobile, hor, pxPerDeg, shore, T, sky, pal, p, tilt, stars, byId, reflect, lines, swing, now, seaPos: seaNow, chartPos: sc.chart, disc };
+    const frame: Frame = { W, H, mobile, hor, pxPerDeg, shore, T, sky, pal, p, tilt, stars, byId, reflect, lines, swing, now, seaPos: seaNow, chartPos: sc.chart, disc, wx: weatherAt(this.weather, T) };
     this.frame = frame;
     this.listeners.forEach((fn) => fn(frame));
     return frame;

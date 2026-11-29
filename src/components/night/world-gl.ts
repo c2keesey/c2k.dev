@@ -46,6 +46,7 @@ uniform vec4 uSwell[${MAX_SWELLS}]; // progress, weight, alpha, route
 uniform int uSwellN;
 uniform vec4 uSpark[${MAX_SPARKS}]; // x, y, age (s), strength
 uniform float uFoam;
+uniform float uFog, uWaveAmp, uWaveT, uFogDrift;
 out vec4 o;
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -56,8 +57,9 @@ float noise(vec2 p) {
 }
 
 // the base home's swell: waves inside sets, scaled by distance
+float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }
 float wave(float x, float d, float k, float t) {
-  float a = 0.5 + 7.0 * pow(d, 1.6);
+  float a = (0.5 + 7.0 * pow(d, 1.6)) * uWaveAmp;
   float sc = 0.12 + d;
   return a * (0.6 * sin((x * 0.011) / sc + t * 0.55 + k * 0.7) + 0.4 * sin((x * 0.023) / sc - t * 0.32 + k * 1.9));
 }
@@ -110,7 +112,14 @@ void main() {
     }
     // horizon line
     float hl = exp(-abs(px.y - uHor) * 1.2);
-    col += uFg * (0.06 + 0.2 * uGlow * uSun.w) * hl;
+    col += uFg * (0.06 + 0.2 * uGlow * uSun.w) * hl * (1.0 - 0.6 * uFog);
+    // the fog bank, as thick as the real low cloud, drifting on the real wind
+    if (uFog > 0.01) {
+      float n = fbm(vec2(px.x * 0.0035 + uFogDrift, alt * 0.22 + uTime * 0.01 * uMotion));
+      float band = smoothstep(11.0 + 8.0 * uFog, 0.0, alt) * (0.45 + 0.75 * n);
+      vec3 fogCol = mix(uSkyHor, uSkyMid, 0.35) * (1.06 + 0.1 * uDay) + vec3(0.11, 0.075, 0.05) * uDark;
+      col = mix(col, fogCol, clamp(band * uFog * 0.95, 0.0, 0.92));
+    }
   } else {
     // ── the sea ──
     float span = max(H - uHor, 1.0);
@@ -123,13 +132,18 @@ void main() {
       float k = floor(kf) + float(j);
       if (k < 1.0) continue;
       float d = k / NL;
-      float y = uHor + span * pow(d, 1.9) + wave(px.x, d, k, t);
+      float y = uHor + span * pow(d, 1.9) + wave(px.x, d, k, uWaveT * uMotion);
       float dist = abs(px.y - y);
       float base = 0.045 + 0.12 * d;
       lineMask = max(lineMask, base * smoothstep(1.1, 0.2, dist));
       lineGlint = max(lineGlint, smoothstep(2.2 + 2.0 * d, 0.0, dist));
     }
     col = mix(col, uFg, lineMask);
+    if (uFog > 0.01) {
+      float n = fbm(vec2(px.x * 0.004 + uFogDrift * 1.3, dd * 6.0));
+      vec3 fogCol = mix(uSkyHor, uSkyMid, 0.35) * (1.06 + 0.1 * uDay) + vec3(0.075, 0.05, 0.03) * uDark;
+      col = mix(col, fogCol, clamp(smoothstep(0.32, 0.0, dd) * uFog * (0.35 + 0.5 * n), 0.0, 0.85));
+    }
 
     // swells: every push from the last week, travelling in
     float scatter = 0.0;
@@ -144,9 +158,10 @@ void main() {
       if (abs(px.y - ys0) > 40.0) continue;
       float k = d * NL;
       float curl = s.x > 0.985 ? (s.x - 0.985) / 0.015 : 0.0;
-      float a = (0.5 + 7.0 * pow(d, 1.6)) * (1.2 + 0.6 * s.y);
+      float a = (0.5 + 7.0 * pow(d, 1.6)) * (1.2 + 0.6 * s.y) * uWaveAmp;
       float sc = 0.12 + d;
-      float ys = ys0 - curl * (3.0 + 4.0 * s.y) + a * (0.6 * sin((px.x * 0.011) / sc + t * 0.55 + k * 0.7) + 0.4 * sin((px.x * 0.023) / sc - t * 0.32 + k * 1.9));
+      float wt = uWaveT * uMotion;
+      float ys = ys0 - curl * (3.0 + 4.0 * s.y) + a * (0.6 * sin((px.x * 0.011) / sc + wt * 0.55 + k * 0.7) + 0.4 * sin((px.x * 0.023) / sc - wt * 0.32 + k * 1.9));
       float lw = (0.5 + 1.1 * pow(d, 0.8)) * (1.0 + 2.4 * s.y);
       float m = smoothstep(lw * 0.5 + 0.8, lw * 0.5 - 0.3, abs(px.y - ys));
       // a set of swells stacks to its strongest line, not to white
@@ -244,14 +259,14 @@ void main() {
     if (A.z <= 0.002) continue;
     vec2 dv = px - A.xy;
     float d = length(dv);
-    if (d > 90.0) continue;
+    if (d > 150.0) continue;
     vec4 B = uStarB[i];
     vec3 rc = uRoutes[int(A.w)];
     float tw = 1.0 + 0.3 * sin(t * B.x + float(i) * 2.3) * step(0.01, B.x) + 0.12 * sin(t * B.x * 2.7 + float(i)) * step(0.01, B.x);
     float hi = B.w;
     float rad = 1.6 + 2.6 * A.z;
     float core = smoothstep(rad, rad * 0.25, d);
-    float halo = exp(-d / (5.0 + 16.0 * A.z + 10.0 * hi)) * (0.35 + 0.5 * hi);
+    float halo = exp(-d / (5.0 + 16.0 * A.z + 10.0 * hi + 9.0 * uFog)) * (0.35 + 0.5 * hi + 0.15 * uFog) * smoothstep(150.0, 70.0, d);
     // diffraction spikes on the bright ones
     float spike = (exp(-abs(dv.x) * 1.4) * exp(-abs(dv.y) / (7.0 + 30.0 * A.z)) + exp(-abs(dv.y) * 1.4) * exp(-abs(dv.x) / (7.0 + 30.0 * A.z))) * smoothstep(0.55, 0.95, A.z) * 0.5;
     float e = A.z * tw;
@@ -274,7 +289,7 @@ void main() {
 const SVERT = `#version 300 es
 in vec4 aStar; // ra deg, dec deg, mag, kelvin
 uniform vec2 uView; // css W, H
-uniform float uScale, uHor, uPxDeg, uLst, uLat, uDark, uTime, uMotion;
+uniform float uScale, uHor, uPxDeg, uLst, uLat, uDark, uTime, uMotion, uFog;
 out vec4 vCol;
 out float vSize;
 vec3 kelvin(float k) {
@@ -293,7 +308,7 @@ void main() {
   float y = uHor - altD * uPxDeg;
   gl_Position = vec4((x / uView.x) * 2.0 - 1.0, 1.0 - (y / uView.y) * 2.0, 0.0, 1.0);
   float mag = aStar.z;
-  float vis = 1.9 * uDark * clamp(1.25 - mag * 0.21, 0.08, 1.0) * smoothstep(0.0, 3.0, altD);
+  float vis = 1.9 * uDark * (1.0 - 0.88 * uFog * (1.0 - smoothstep(20.0, 70.0, altD) * 0.4)) * clamp(1.25 - mag * 0.21, 0.08, 1.0) * smoothstep(0.0, 3.0, altD);
   // scintillation: stronger low in the sky
   float tw = 1.0 + uMotion * (0.25 + 0.35 * (1.0 - smoothstep(0.0, 40.0, altD))) * sin(uTime * (1.5 + fract(aStar.x * 7.13) * 3.0) + aStar.y);
   vCol = vec4(kelvin(aStar.w) * vis * tw, 1.0);
@@ -330,6 +345,9 @@ export class WorldGL {
   private sparks: Spark[] = [];
   private lastSpark = { x: -999, y: -999 };
   scale = 1;
+  private lastNow = 0;
+  private waveT = 0;
+  private fogDrift = 0;
   private bufA = new Float32Array(N_STARS * 4);
   private bufB = new Float32Array(N_STARS * 4);
   private bufS = new Float32Array(MAX_SWELLS * 4);
@@ -345,9 +363,10 @@ export class WorldGL {
     for (const n of [
       'uRes', 'uScale', 'uTime', 'uHor', 'uShore', 'uPxDeg', 'uSkyTop', 'uSkyMid', 'uSkyHor', 'uSea', 'uFg', 'uEmber', 'uPink', 'uPrimary',
       'uGlow', 'uDark', 'uDay', 'uMotion', 'uReflect', 'uSun', 'uMoon', 'uMoonLimb', 'uRoutes', 'uStarA', 'uStarB', 'uSwell', 'uSwellN', 'uSpark', 'uFoam',
+      'uFog', 'uWaveAmp', 'uWaveT', 'uFogDrift',
     ])
       this.u[n] = gl.getUniformLocation(this.prog, n);
-    for (const n of ['uView', 'uScale', 'uHor', 'uPxDeg', 'uLst', 'uLat', 'uDark', 'uTime', 'uMotion']) this.su[n] = gl.getUniformLocation(this.sprog, n);
+    for (const n of ['uView', 'uScale', 'uHor', 'uPxDeg', 'uLst', 'uLat', 'uDark', 'uTime', 'uMotion', 'uFog']) this.su[n] = gl.getUniformLocation(this.sprog, n);
 
     this.quad = gl.createVertexArray()!;
     gl.bindVertexArray(this.quad);
@@ -425,6 +444,22 @@ export class WorldGL {
     gl.uniform1f(u.uDay, pal.day);
     gl.uniform1f(u.uMotion, motion ? 1 : 0);
     gl.uniform1f(u.uReflect, f.reflect);
+    // the real sea state: wave height sets the chop, the swell period its rhythm
+    const wx = f.wx;
+    const fog = wx?.fog ?? 0;
+    const amp = wx?.wave != null ? Math.min(1.8, Math.max(0.55, wx.wave / 1.3)) : 1;
+    const rate = wx?.swellPeriod ? Math.min(1.5, Math.max(0.6, 11 / wx.swellPeriod)) : 1;
+    const dt = this.lastNow ? Math.min(0.1, (now - this.lastNow) / 1000) : 0;
+    this.lastNow = now;
+    this.waveT += dt * rate;
+    // fog drifts downwind: a westerly carries it east, toward the viewer's left in a view due west
+    const wind = wx?.wind ?? 8;
+    const dir = wx?.windDir != null ? Math.sin(((wx.windDir - 270) * Math.PI) / 180) : 0;
+    this.fogDrift += dt * (0.02 + wind * 0.004) * (dir >= 0 ? 1 : -1);
+    gl.uniform1f(u.uFog, fog);
+    gl.uniform1f(u.uWaveAmp, amp);
+    gl.uniform1f(u.uWaveT, this.waveT);
+    gl.uniform1f(u.uFogDrift, this.fogDrift);
 
     const proj = (alt: number, az: number) => {
       const rel = ((((az - 270) % 360) + 540) % 360) - 180;
@@ -520,6 +555,7 @@ export class WorldGL {
       gl.uniform1f(su.uDark, pal.dark);
       gl.uniform1f(su.uTime, t);
       gl.uniform1f(su.uMotion, motion ? 1 : 0);
+      gl.uniform1f(su.uFog, fog);
       gl.drawArrays(gl.POINTS, 0, this.starCount);
       gl.disable(gl.BLEND);
     }
