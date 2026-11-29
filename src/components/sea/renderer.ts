@@ -325,7 +325,9 @@ export class SeaRenderer {
     // the project trains
     const field = this.field;
     const screens: Record<string, TrainScreen> = {};
-    if (field && fieldOn > 0.001) {
+    // from the beach the trains are already out there: a thin band of colour on the horizon
+    const trainsOn = Math.max(0.4, fieldOn);
+    if (field) {
       field.trains.forEach((tr, i) => {
         const slot = this.slots[i];
         if (!slot) return;
@@ -333,7 +335,7 @@ export class SeaRenderer {
         const want = (this.hover === id && this.ride < 0.5 ? 1 : 0) + (this.selected === id ? 0 : 0);
         const l = (this.lift[id] ?? 0) + (want - (this.lift[id] ?? 0)) * (this.reduced ? 1 : 1 - Math.exp(-dt / 0.11));
         this.lift[id] = l;
-        items.push({ z: slot.z, draw: () => (screens[id] = this.drawTrain(c, tr, i, slot, t, fieldOn, l, glitter, lx, g1, g2)) });
+        items.push({ z: slot.z, draw: () => (screens[id] = this.drawTrain(c, tr, i, slot, t, trainsOn, l, glitter, lx, g1, g2)) });
       });
     }
 
