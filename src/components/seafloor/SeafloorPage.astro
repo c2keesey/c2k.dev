@@ -12,6 +12,7 @@ import OceanWindow from '@/components/home/OceanWindow';
 import RotatingQuote from '@/components/home/RotatingQuote';
 import HomeBoard from '@/components/home/HomeBoard';
 import Seafloor, { type Start } from '@/components/seafloor/Seafloor';
+import { EDGES, PROJECTS } from '@/data/projects';
 import MaiaShowcase from '@/components/MaiaShowcase.astro';
 import C2kShowcase from '@/components/C2kShowcase.astro';
 import DotfilesShowcase from '@/components/DotfilesShowcase.astro';
@@ -91,6 +92,13 @@ const LINKS = [
     </section>
 
     <HomeBoard client:load />
+
+    <!-- a sounding line over the side: where the rest of the page is -->
+    <div class="sounding-line mx-auto mt-20 flex flex-col items-center gap-3 text-center" aria-hidden="true">
+      <span class="sounding-rope"></span>
+      <p class="chart-note text-sm text-muted-foreground">The projects are on the seafloor below</p>
+      <p class="chrome tabular">{PROJECTS.filter((p) => p.kind === 'project').length} seamounts · {PROJECTS.filter((p) => p.kind !== 'project').length} knolls · {EDGES.length} cables</p>
+    </div>
   </div>
 </div>
 
@@ -113,6 +121,14 @@ const LINKS = [
 </div>
 
 <style>
+  .sounding-rope {
+    display: block;
+    width: 1px;
+    height: 96px;
+    background-image: linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 45%, transparent) 50%, transparent 50%);
+    background-size: 1px 6px;
+    mask-image: linear-gradient(to bottom, transparent, black 40%);
+  }
   .showcase-source {
     position: absolute;
     left: -9999px;
