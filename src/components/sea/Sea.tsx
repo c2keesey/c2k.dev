@@ -109,7 +109,10 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
       window.dispatchEvent(new Event('sea-resize'));
     };
     resize();
-    const offSky = onSky(() => (r.palette = currentPalette()));
+    const offSky = onSky(() => {
+      r.setPalette(currentPalette());
+      r.dirty = true;
+    });
     const onPointer = (e: PointerEvent) => {
       r.pointer = { x: e.clientX, y: e.clientY };
       if (anim.current.g < 0.05) r.addRipple(e.clientX, e.clientY);

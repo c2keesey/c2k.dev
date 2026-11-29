@@ -104,6 +104,28 @@ export class SeaRenderer {
   constructor(ctx: CanvasRenderingContext2D, palette: Palette) {
     this.ctx = ctx;
     this.palette = palette;
+    this.palTarget = palette;
+    this.palFrom = palette.rgb;
+  }
+
+  /* the canvas glides between palettes on the same clock as the page's CSS colours */
+  private palTarget: Palette;
+  private palFrom: Palette['rgb'];
+  private palT0 = 0;
+  private palDur = 1;
+  setPalette(p: Palette) {
+    this.palFrom = this.palette.rgb;
+    this.palDur = p.dark !== this.palTarget.dark ? 1.6 : 1;
+    this.palTarget = p;
+    this.palT0 = performance.now();
+  }
+  private stepPalette(now: number) {
+    const k = this.reduced ? 1 : Math.min(1, (now - this.palT0) / (this.palDur * 1000));
+    if (k >= 1) {
+      this.palette = this.palTarget;
+      return;
+    }
+    this.palette = { ...this.palTarget, rgb: mixPalette(this.palFrom, this.palTarget.rgb, k) };
   }
 
   private glint: RGB = [255, 160, 80];
@@ -207,6 +229,7 @@ export class SeaRenderer {
   frame(now: number) {
     const { ctx, W, H } = this;
     if (!W) return;
+    this.stepPalette(now);
     const t = this.reduced ? 0 : now / 1000;
     const dt = Math.min(0.1, (now - (this.lastNow || now)) / 1000) || 1 / 60;
     this.lastNow = now;
@@ -789,6 +812,19 @@ export class SeaRenderer {
       }
     }
 
+    // a ring where each crest touches down on its station
+    if (target && g2 > 0 && g2 < 1 && !this.reduced) {
+      const k0 = clamp(g2 * (1 + 0.32 + 0.45) - (i / 21) * 0.45, 0, 1);
+      if (k0 > 0.55 && k0 < 1) {
+        const q = (k0 - 0.55) / 0.45;
+        ctx.strokeStyle = rgba(col, 0.7 * (1 - q));
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(target.station.x, target.station.y, 3 + q * 16, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
     // stations arriving
     if (target && g2 > 0.5) {
       ctx.fillStyle = rgba(col, (g2 - 0.5) * 2 * this.routeFade);
@@ -986,6 +1022,17 @@ export class SeaRenderer {
 
 export function rgba([r, g, b]: RGB, a: number) {
   return `rgba(${r},${g},${b},${clamp(a, 0, 1).toFixed(3)})`;
+}
+
+function mixPalette(a: Palette['rgb'], b: Palette['rgb'], t: number): Palette['rgb'] {
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(b) as (keyof Palette['rgb'])[]) {
+    const va = a[k] as RGB | Record<string, RGB>;
+    const vb = b[k] as RGB | Record<string, RGB>;
+    if (Array.isArray(vb)) out[k] = mixRgb(va as RGB, vb, t);
+    else out[k] = Object.fromEntries(Object.entries(vb).map(([kk, v]) => [kk, mixRgb((va as Record<string, RGB>)[kk] ?? v, v, t)]));
+  }
+  return out as Palette['rgb'];
 }
 
 function mixRgb(a: RGB, b: RGB, t: number): RGB {
