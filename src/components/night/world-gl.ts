@@ -172,7 +172,7 @@ void main() {
       if (abs(dx) > w * 3.0) continue;
       float g = exp(-(dx * dx) / (w * w));
       float sparkle = smoothstep(0.42, 0.9, noise(vec2(px.x * 0.11 / (0.25 + dd) + float(i) * 7.1, px.y * 0.33 + t * 1.3)));
-      float fade = smoothstep(reach, reach * 0.35, dd) * (0.35 + 0.65 * smoothstep(0.0, 0.06, dd));
+      float fade = smoothstep(reach, reach * 0.55, dd) * (0.35 + 0.65 * smoothstep(0.0, 0.06, dd)) * (1.0 - 0.45 * dd);
       float tw = 1.0 + 0.25 * sin(t * B.x + float(i) * 2.3) * step(0.01, B.x);
       float hi = 1.0 + 1.4 * B.w;
       float e = A.z * g * fade * tw * hi * (0.12 + 1.15 * lineGlint * sparkle + 0.18 * sparkle);
@@ -464,8 +464,9 @@ export class WorldGL {
       this.bufA.set([s.x, s.y, light * s.vis * dim, this.routeIndex[p.route]], i * 4);
       const rate = !motion ? 0 : st === 'standby' || st === 'offline' ? 0 : p.activity === 'active' ? 3.1 : p.activity === 'periodic' ? 1.25 : 0.6;
       const state = st === 'standby' ? 1 : st === 'offline' ? 3 : st === 'deploying' ? 2 : 0;
-      const reach = (0.5 + 0.55 * light) * (sel === p.id ? 1.2 : 1);
-      this.bufB.set([state === 2 ? rate * 2.4 : rate, Math.min(1, reach) * (f.mobile ? tierReach(p.kind) : 1), state, lit], i * 4);
+      // every light reaches the near water; brightness is in its intensity and width
+      const reach = 0.9 + 0.1 * light;
+      this.bufB.set([state === 2 ? rate * 2.4 : rate, Math.min(1, reach * (f.mobile ? tierReach(p.kind) : 1)), state, lit], i * 4);
     });
     gl.uniform4fv(u.uStarA, this.bufA);
     gl.uniform4fv(u.uStarB, this.bufB);
@@ -531,7 +532,7 @@ export class WorldGL {
 
 /** on phones the small builds' lights only reach the far water; the projects' reach the near */
 function tierReach(kind: string) {
-  return kind === 'satellite' ? 0.5 : 1.4;
+  return kind === 'satellite' ? 0.5 : 1;
 }
 
 const ROUTE_OF_REPO: Record<string, number> = Object.fromEntries(

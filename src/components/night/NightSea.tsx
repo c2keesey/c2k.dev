@@ -10,7 +10,7 @@ import { moonPhaseName } from '@/lib/sky';
 import { tideAt } from '@/lib/ocean';
 import { EDGES, PROJECTS, PROJECT_BY_ID, ROUTE_ORDER, neighbours, type Project } from '@/data/projects';
 import { useNetworkLive, type NetworkLive } from '@/components/network/shared';
-import { arcAt, chartDisc, night, SEA_ORDER, type Frame } from './engine';
+import { arcAt, chartDisc, magnitudeOf, night, SEA_ORDER, type Frame } from './engine';
 import { useFrame, useFrameValue, useNight, sfClock } from './hooks';
 import { DetailCard, SheetBody, ShowcaseDock } from './Detail';
 import { useOptimizer, type Game } from './game';
@@ -139,6 +139,7 @@ export default function NightSea({ atSea = false }: { atSea?: boolean }) {
       <h2 className="sr-only">Projects</h2>
       <ChartSky visible={here} mobile={mobile} game={game} />
       <SeaColumns active={showSea} mobile={mobile} live={live} onOpen={(id) => select(id)} />
+      {showSea && !mobile && n.hovered && n.hovered !== n.selected && <SeaPreview id={n.hovered} live={live} />}
       <ChartStars active={showChart} interactive={here} mobile={mobile} live={live} game={game} onOpen={(id) => select(night.selected === id ? null : id)} />
 
       {here && (
@@ -237,7 +238,7 @@ function SeaColumns({ active, mobile, live, onOpen }: { active: boolean; mobile:
                 'font-mono whitespace-nowrap transition-opacity duration-200 [writing-mode:vertical-rl] rotate-180',
                 sat ? 'text-[10px]' : 'text-2xs font-medium',
                 r.text,
-                sel ? 'opacity-100' : 'opacity-60 group-hover/col:opacity-100 group-focus-visible/col:opacity-100',
+                sel ? 'opacity-100' : 'opacity-85 group-hover/col:opacity-100 group-focus-visible/col:opacity-100',
               )}
               style={{ textShadow: '0 0 8px var(--background)' }}
             >
@@ -266,7 +267,7 @@ function SeaChrome({ live, settled, mobile }: { live: NetworkLive; settled: bool
         </div>
         {!mobile && (
           <p className="chrome max-w-[46ch] leading-relaxed">
-            Each light is a project, as bright as its last twelve weeks of commits. Each swell is one push from this week, as thick as its commits.
+            Each light is a project, as bright as its last twelve weeks of commits. Each swell is a push.
           </p>
         )}
       </header>
@@ -300,6 +301,37 @@ function SkyReadout() {
         </div>
       ))}
     </aside>
+  );
+}
+
+/** hovering a light: what it is and what it's made of, beside the star */
+function SeaPreview({ id, live }: { id: string; live: NetworkLive }) {
+  const p = PROJECT_BY_ID[id];
+  const ref = React.useRef<HTMLDivElement>(null);
+  useFrame((f) => {
+    const el = ref.current;
+    if (!el) return;
+    const s = f.byId[id];
+    const w = el.offsetWidth;
+    const right = s.x + 18 + w < f.W - 12;
+    el.style.transform = `translate3d(${(right ? s.x + 18 : s.x - 18 - w).toFixed(0)}px, ${(s.y - 14).toFixed(0)}px, 0)`;
+  });
+  const weeks = night.weeks[id];
+  const mag = magnitudeOf(weeks);
+  const pushed = p.repo ? live.pushedAt[p.repo] : undefined;
+  const st = live.statusOf(p);
+  return (
+    <div ref={ref} className="pointer-events-none absolute top-0 left-0 z-30 flex flex-col gap-0.5 rounded-md border border-border-strong bg-popover/90 px-2.5 py-1.5 backdrop-blur-md" aria-hidden="true">
+      <span className="flex items-center gap-2">
+        <span className={cn('font-mono text-xs font-medium', ROUTES[p.route].text)}>{p.name}</span>
+        <span className={cn('chrome', STATUS_META[st].text)}>{STATUS_META[st].label}</span>
+      </span>
+      <span className="text-xs text-muted-foreground">{p.tagline}</span>
+      <span className="chrome">
+        magnitude {mag != null ? mag.toFixed(1) : '--'}
+        {p.repo ? <> · last push {pushed ? <RelativeTime date={pushed} tick={60_000} /> : '--'}</> : null}
+      </span>
+    </div>
   );
 }
 
@@ -612,10 +644,38 @@ function ChartStars({ active, interactive, mobile, live, game, onOpen }: { activ
   const n = useNight();
   const refs = React.useRef<Record<string, HTMLButtonElement | null>>({});
   const labelRefs = React.useRef<Record<string, HTMLSpanElement | null>>({});
+  const mobileSpots = React.useRef<Record<string, { shift: number; above: boolean; hidden: boolean }>>({});
+  const spotKey = React.useRef('');
   const [arrived, setArrived] = React.useState(false);
   useFrame((f) => {
     const now = f.swing >= 0.98;
     if (now !== arrived) setArrived(now);
+    const key = `${f.W}x${f.H}`;
+    if (f.mobile && now && spotKey.current !== key) {
+      // greedy placement, brightest first: below, then above, else wait to be touched
+      spotKey.current = key;
+      const placed: { l: number; t: number; r: number; b: number }[] = PROJECTS.map((p) => {
+        const c = f.chartPos[p.id];
+        return { l: c.x - 7, t: c.y - 7, r: c.x + 7, b: c.y + 7 };
+      });
+      const hit = (k: { l: number; t: number; r: number; b: number }) => placed.some((q) => k.l < q.r && k.r > q.l && k.t < q.b && k.b > q.t);
+      const order = [...PROJECTS].sort((a, b) => (a.kind === b.kind ? night.brightness(b) - night.brightness(a) : a.kind === 'project' ? -1 : 1));
+      for (const p of order) {
+        const c = f.chartPos[p.id];
+        const w = p.name.length * (p.kind === 'satellite' ? 6.3 : 7.2) + 6;
+        const want = c.x - w / 2;
+        const left = Math.min(Math.max(want, 6), f.W - 6 - w);
+        const below = { l: left, t: c.y + 8, r: left + w, b: c.y + 24 };
+        const above = { l: left, t: c.y - 26, r: left + w, b: c.y - 10 };
+        let spot = { shift: left - want, above: false, hidden: false };
+        if (!hit(below)) placed.push(below);
+        else if (!hit(above)) {
+          placed.push(above);
+          spot = { ...spot, above: true };
+        } else spot = { ...spot, hidden: true };
+        mobileSpots.current[p.id] = spot;
+      }
+    }
     const { cx } = chartDisc(f.W, f.H, f.mobile);
     for (const p of PROJECTS) {
       const el = refs.current[p.id];
@@ -625,12 +685,17 @@ function ChartStars({ active, interactive, mobile, live, game, onOpen }: { activ
       el.dataset.side = f.mobile ? 'b' : left ? 'l' : 'r';
       const lab = labelRefs.current[p.id];
       if (f.mobile && lab) {
-        // phones: the name sits under its star, nudged to stay on screen
-        const w = lab.offsetWidth;
-        const want = s.x - w / 2;
-        const shift = Math.min(Math.max(want, 6), f.W - 6 - w) - want;
-        lab.style.transform = `translateX(calc(-50% + ${shift.toFixed(0)}px))`;
-      } else if (lab) lab.style.transform = '';
+        // phones: the name sits under its star (or over it), nudged to stay on screen;
+        // a name with nowhere free waits until its star is touched
+        const spot = mobileSpots.current[p.id];
+        if (spot) {
+          lab.style.transform = `translate(calc(-50% + ${spot.shift.toFixed(0)}px), ${spot.above ? '-38px' : '0px'})`;
+          lab.dataset.hidden = spot.hidden ? '1' : '';
+        }
+      } else if (lab) {
+        lab.style.transform = '';
+        lab.dataset.hidden = '';
+      }
       el.style.transform = `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0)`;
       el.style.opacity = f.swing > 0.05 ? '1' : '0';
     }
@@ -645,7 +710,8 @@ function ChartStars({ active, interactive, mobile, live, game, onOpen }: { activ
         const sat = p.kind === 'satellite';
         const dim = lit && !lit.has(p.id);
         const sel = n.selected === p.id;
-        const showLabel = arrived && (!mobile || !sat || sel || n.hovered === p.id);
+        const spot = mobileSpots.current[p.id];
+        const showLabel = arrived && (!mobile || !spot?.hidden || sel || n.hovered === p.id);
         const rate = game.activated ? game.rate(p.id) : null;
         return (
           <button
@@ -668,7 +734,8 @@ function ChartStars({ active, interactive, mobile, live, game, onOpen }: { activ
               game.open({ kind: 'node', id: p.id, x: ev.clientX, y: ev.clientY });
             }}
             className={cn(
-              'group/star absolute top-0 left-0 -mt-3 -ml-3 grid size-6 place-items-center rounded-full will-change-transform',
+              'group/star absolute top-0 left-0 grid place-items-center rounded-full will-change-transform',
+              mobile ? '-mt-4 -ml-4 size-8' : '-mt-3 -ml-3 size-6',
               active && 'pointer-events-auto',
             )}
           >
@@ -680,7 +747,7 @@ function ChartStars({ active, interactive, mobile, live, game, onOpen }: { activ
                 'pointer-events-none absolute flex flex-col whitespace-nowrap transition-opacity duration-150',
                 'group-data-[side=r]/star:top-1/2 group-data-[side=r]/star:left-7 group-data-[side=r]/star:-translate-y-1/2 group-data-[side=r]/star:items-start',
                 'group-data-[side=l]/star:top-1/2 group-data-[side=l]/star:right-7 group-data-[side=l]/star:-translate-y-1/2 group-data-[side=l]/star:items-end',
-                'group-data-[side=b]/star:top-5 group-data-[side=b]/star:left-1/2 group-data-[side=b]/star:items-center',
+                'group-data-[side=b]/star:top-6 group-data-[side=b]/star:left-1/2 group-data-[side=b]/star:items-center',
                 dim ? 'opacity-25' : 'opacity-100',
                 !showLabel && 'opacity-0',
               )}

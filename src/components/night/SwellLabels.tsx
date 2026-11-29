@@ -37,7 +37,7 @@ export function SwellLabels() {
     labels.sort((a, b) => b.score - a.score);
     const placed: number[] = [];
     let k = 0;
-    const max = f.mobile ? 2 : 5;
+    const max = f.mobile ? 2 : f.p > 0.9 ? 3 : 4;
     for (const l of labels) {
       if (k >= max) break;
       if (l.y - f.hor < 22 || l.y > f.H - 70 || placed.some((y) => Math.abs(y - l.y) < 18)) continue;
