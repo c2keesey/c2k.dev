@@ -426,3 +426,8 @@ html.abyss {
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
+html.abyss {
+  background:
+    linear-gradient(to bottom, var(--background) 0, var(--sky-horizon, var(--background)) 62vh, var(--sea, var(--background)) 62vh, var(--background) 100vh) fixed,
+    var(--background);
+}

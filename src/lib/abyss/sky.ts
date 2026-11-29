@@ -276,6 +276,11 @@ export function paletteAt(s: Sky, depth: number): Palette {
     '--vignette': `radial-gradient(ellipse at 50% 45%, transparent 42%, ${css(lift(-0.05), 0.5)} 100%)`,
   };
   for (const k in acc) v[`--${k}`] = css(acc[k]);
+  // the first paint, before the canvas: the sky and sea as plain gradients
+  const sc = skyColors(s);
+  const rgbCss = (c: RGB) => `rgb(${c.map((x) => Math.round(x * 255)).join(' ')})`;
+  v['--sky-horizon'] = rgbCss(sc.horizon);
+  v['--sea'] = rgbCss(oklchToRgb(waterColor(s, 0)));
 
   const routes: Record<string, RGB> = {};
   for (const r of ROUTE_KEYS) routes[r] = oklchToRgb(acc[`route-${r}`]);

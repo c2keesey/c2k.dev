@@ -63,7 +63,7 @@ function sprite(rgb: RGB) {
 
 export function glow(c: CanvasRenderingContext2D, x: number, y: number, rad: number, rgb: RGB, a: number) {
   if (a <= 0.004 || rad < 0.5) return;
-  c.globalAlpha = Math.min(1, a);
+  c.globalAlpha = Math.min(1, a * 1.25);
   c.drawImage(sprite(rgb), x - rad, y - rad, rad * 2, rad * 2);
   c.globalAlpha = 1;
 }
@@ -181,7 +181,7 @@ const medusa: Draw = (c, x, y, L, m) => {
 
 const nautilus: Draw = (c, x, y, L, m) => {
   const s = L.scale;
-  const R = 34 * s;
+  const R = 41 * s;
   const glowMode = m === 'glow';
   const I = L.I;
   const b = 0.18;
@@ -320,7 +320,7 @@ const combJelly: Draw = (c, x, y, L, m) => {
   const s = L.scale;
   const glowMode = m === 'glow';
   const I = L.I;
-  const R = 26 * s;
+  const R = 32 * s;
   const rx = R * 0.62, ry = R;
   if (glowMode) glow(c, x, y, R * 2.8, L.rgb, 0.25 * I);
   // two long tentacles with side filaments
@@ -374,7 +374,7 @@ const combJelly: Draw = (c, x, y, L, m) => {
       const wave = Math.exp(-(((j / 9) - cycle) ** 2) / 0.02);
       const col = L.alt[(i + j + Math.floor(L.t * 3)) % L.alt.length];
       const a = (0.25 + 0.75 * wave) * vis * I;
-      if (glowMode) glow(c, px, py, (2.6 + 3.5 * wave) * s, wave > 0.3 ? col : L.rgb, a);
+      if (glowMode) glow(c, px, py, (3.2 + 4.5 * wave) * s, wave > 0.3 ? col : L.rgb, a * 1.2);
       else {
         c.fillStyle = rgba(wave > 0.3 ? col : L.rgb, a);
         c.fillRect(px - 1.2, py - 0.6, 2.4, 1.2);
@@ -497,8 +497,8 @@ export const FORM_DRAW: Record<Route, Draw> = {
 
 /** roughly how far each form reaches from its centre, for hit areas and culling */
 export function extent(route: Route, scale: number, reach: number) {
-  const base = { core: 34, config: 40, claude: 26, automation: 28, software: 30, hardware: 50 }[route] * scale;
-  const down = { core: 30 * (1.4 + 2.6 * reach) + 10, config: 40, claude: 30 * (2.4 + 3.6 * reach), automation: 26 * (1.8 + 2.6 * reach), software: 34, hardware: 40 }[route] * scale;
+  const base = { core: 34, config: 46, claude: 30, automation: 34, software: 30, hardware: 50 }[route] * scale;
+  const down = { core: 30 * (1.4 + 2.6 * reach) + 10, config: 40, claude: 30 * (2.4 + 3.6 * reach), automation: 32 * (1.8 + 2.6 * reach), software: 34, hardware: 40 }[route] * scale;
   return { r: base, up: base, down };
 }
 
