@@ -1,13 +1,12 @@
 import * as React from 'react';
 import { X } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Readout, RelativeTime, ROUTES, Scramble, Sparkline, StatusBadge, StatusDot, STATUS_META, type Route } from '@/components/system';
 import ProjectNetwork, { Legend } from '@/components/network/ProjectNetwork';
 import MobileNetwork from '@/components/network/MobileNetwork';
 import { ProjectFacts, useNetworkLive, useShowcaseMount, type NetworkLive } from '@/components/network/shared';
 import { place, routeEdges } from '@/components/network/layout';
-import { EDGES, PROJECTS, PROJECT_BY_ID, ROUTE_ORDER } from '@/data/projects';
+import { EDGES, PROJECTS, PROJECT_BY_ID } from '@/data/projects';
 import type { SwellsResponse } from '@/data/swells';
 import { useLive } from '@/hooks/use-live';
 import { tideAt, type TideData } from '@/lib/ocean';
@@ -147,8 +146,8 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
       r.wall = skyNow();
       r.real = Date.now();
       // reduced motion: draw when something changes, not every frame
-      if (r.reduced && now - lastDraw < 1000 && !(r as unknown as { dirty?: boolean }).dirty) return;
-      (r as unknown as { dirty?: boolean }).dirty = false;
+      if (r.reduced && now - lastDraw < 1000 && !r.dirty && a.g === a.gTarget) return;
+      r.dirty = false;
       lastDraw = now;
       r.frame(now);
       placeLabels(r);
@@ -196,7 +195,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
     r.selected = selected ?? lastSelected;
     r.hoverU = hoverWeek?.u ?? null;
     r.chartHoverU = selected ? hoverWeek?.u ?? null : null;
-    (r as unknown as { dirty?: boolean }).dirty = true;
+    r.dirty = true;
   });
 
   /** label buttons ride the crests: written straight to the DOM every frame */
@@ -253,6 +252,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
       const p = Math.min(1, Math.max(0, (window.scrollY - start) / Math.max(1, fieldTop - start)));
       const a = anim.current;
       a.progress = p;
+      if (rRef.current) rRef.current.dirty = true;
       const now = p > 0.985;
       if (now !== a.arrived) {
         a.arrived = now;
@@ -744,7 +744,7 @@ function FieldChrome({
 
       {ocean && !riding && (
         <>
-          <div className={cn('pointer-events-auto absolute left-4 z-30 sm:left-6', desktop ? 'bottom-[5.5rem]' : 'bottom-4')}>
+          <div className={cn('pointer-events-auto absolute left-4 z-30 sm:left-6', desktop ? 'bottom-[5.5rem]' : 'bottom-14')}>
             <SwellKey field={field} compact={!desktop} />
           </div>
           {desktop && (
@@ -1027,10 +1027,8 @@ function RideIn({
             </tbody>
           </table>
         )}
-        <Badge>{p.role}</Badge>
       </div>
     </section>
   );
 }
 
-export { ROUTE_ORDER };

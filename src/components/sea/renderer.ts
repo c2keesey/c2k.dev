@@ -74,6 +74,8 @@ export class SeaRenderer {
   real = Date.now(); // data time
   pushes: ActivityPush[] = [];
   tide: TideData | null = null;
+  /** set when React changes an input; reduced-motion mode only redraws then */
+  dirty = true;
   hover: string | null = null;
   statusOf: Record<string, string> = {};
   focusRoute: string | null = null;
@@ -342,8 +344,6 @@ export class SeaRenderer {
       }
     }
 
-    // routes, once the morph lands: canvas holds them until the SVG takes over
-    if (g2 > 0.999 && this.routeFade > 0.001) this.drawLandedRoutes();
 
     while (this.ripples.length && now - this.ripples[0].t0 > 2600) this.ripples.shift();
   }
@@ -956,9 +956,6 @@ export class SeaRenderer {
     }
   }
 
-  private drawLandedRoutes() {
-    // nothing extra: the crests already lie on the routes when g2 = 1
-  }
 }
 
 /* ───────────── helpers ───────────── */
