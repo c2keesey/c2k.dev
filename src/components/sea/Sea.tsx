@@ -54,6 +54,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
   const rRef = React.useRef<SeaRenderer | null>(null);
   const labelRefs = React.useRef<Record<string, HTMLButtonElement | null>>({});
   const cardRef = React.useRef<HTMLDivElement>(null);
+  const axisRef = React.useRef<HTMLDivElement>(null);
 
   const [desktop, setDesktop] = React.useState(true);
   const [reduced, setReduced] = React.useState(false);
@@ -218,6 +219,15 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
       const op = show * (dimmed ? (a.ride > 0.05 ? 0 : 0.3) : 1) * (r.focusRoute && r.focusRoute !== tr.project.route ? 0.35 : 1);
       el.style.opacity = String(op);
       el.style.pointerEvents = op > 0.2 && a.arrived ? 'auto' : 'none';
+    }
+    // the field's time axis, under the nearest crest: a year ago on the left, this week on the right
+    const axis = axisRef.current;
+    const near = r.field?.trains[0] ? r.screens[r.field.trains[0].project.id] : null;
+    if (axis && near && near.pts.length) {
+      const n = near.pts.length / 2;
+      axis.style.transform = `translate(${near.pts[0]}px, ${near.base + 14}px)`;
+      axis.style.width = `${near.pts[2 * n - 2] - near.pts[0]}px`;
+      axis.style.opacity = String(show * (r.hover || a.ride > 0.05 ? 0 : 1));
     }
     const card = cardRef.current;
     if (card && r.hover && r.screens[r.hover]) {
@@ -623,6 +633,13 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
           onRouteFocus={setRouteFocus}
           riding={!!selected}
         />
+
+        {ocean && (
+          <div ref={axisRef} aria-hidden="true" className="chrome pointer-events-none absolute top-0 left-0 flex justify-between opacity-0">
+            <span>{fmtDate(field.start, true)}</span>
+            <span>this week</span>
+          </div>
+        )}
 
         {/* hover: the crest's cross-section, in words */}
         {ocean && hoverTrain && !selected && arrived && (

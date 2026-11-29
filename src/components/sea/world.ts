@@ -112,7 +112,7 @@ export function layoutSlots(n: number, W: number, H: number, measured = n): Slot
   const c = cam(fieldPose(W, H), W, H);
   const mobile = W < 700;
   const top = mobile ? 0.21 : 0.215;
-  const bottom = mobile ? 0.86 : 0.83;
+  const bottom = mobile ? 0.86 : 0.8;
   // trains with a measured history get most of the water; the unmeasured lie further
   // out, closer together, in the haze toward the horizon
   const split = measured < n ? 0.68 : 1;
