@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useLive } from '@/hooks/use-live';
 import type { Activity, ActivityPush } from '@/lib/live';
 import { PROJECTS } from '@/data/projects';
-import { sunPosition, tideAt, tideLevel, type TideData } from '@/lib/ocean';
+import { moonPosition, sunPosition, tideAt, tideLevel, type TideData } from '@/lib/ocean';
 import { getPalette, onPalette, worldNow, type Palette } from '@/lib/daylight';
 import { onDescent } from '@/lib/descent';
 
@@ -180,6 +180,27 @@ export default function OceanWindow({ swells = false, dive = false }: { swells?:
         ctx!.beginPath();
         ctx!.arc(sx, sy, rad, 0, Math.PI * 2);
         ctx!.fill();
+      }
+
+      // the real moon, lit as much as it really is, when it's up and in the window
+      const mp = moonCache(wall);
+      const mx = W * (0.5 + (mp.az - 270) / 110);
+      if (mp.alt > -0.5 && mx > -20 && mx < W + 20) {
+        const my = hy - mp.alt * pxPerDeg;
+        const r = 6;
+        ctx!.save();
+        ctx!.fillStyle = rgba(light.fg, 0.08 * (0.3 + 0.7 * dark));
+        ctx!.beginPath();
+        ctx!.arc(mx, my, r, 0, Math.PI * 2);
+        ctx!.fill();
+        // the lit part: a semicircle plus an ellipse whose width follows the phase
+        const crescent = mp.fraction < 0.5;
+        ctx!.fillStyle = rgba(light.fg, (0.35 + 0.5 * dark) * amp);
+        ctx!.beginPath();
+        ctx!.arc(mx, my, r, -Math.PI / 2, Math.PI / 2, !mp.waxing);
+        ctx!.ellipse(mx, my, Math.abs(1 - 2 * mp.fraction) * r, r, 0, Math.PI / 2, -Math.PI / 2, mp.waxing === crescent);
+        ctx!.fill();
+        ctx!.restore();
       }
 
       // horizon
@@ -365,6 +386,12 @@ export default function OceanWindow({ swells = false, dive = false }: { swells?:
 }
 
 /* ───────────── helpers ───────────── */
+
+let moonMemo = { at: 0, v: { alt: -90, az: 0, fraction: 0, waxing: true } };
+function moonCache(t: number) {
+  if (Math.abs(t - moonMemo.at) > 60_000) moonMemo = { at: t, v: moonPosition(t) };
+  return moonMemo.v;
+}
 
 interface Star { x: number; y: number; r: number; a: number; speed: number; phase: number }
 interface Ripple { x: number; y: number; t0: number }

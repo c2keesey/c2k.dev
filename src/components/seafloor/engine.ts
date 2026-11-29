@@ -664,13 +664,17 @@ export class SeafloorEngine {
     u.uFog.value.copy(fogNow);
     u.uWater.value.copy(mixV(water, mixV(deep, water, 0.5), depth));
     u.uSurface.value.copy(mixV(mixV(water, horizon, 0.55), mixV(water, page, 0.35), day * 0.5));
-    const sunCol = mixV(v3(p.rgb.ember), new THREE.Vector3(1, 0.97, 0.9), day);
-    u.uSunCol.value.copy(sunCol);
-    const az = (p.az * Math.PI) / 180;
-    u.uSunDir.value.set(Math.sin(az), -Math.cos(az));
-    // shafts only while the real sun is up or just under the horizon
+    // shafts come from the real sun while it's up or just under the horizon; after dark,
+    // from the real moon, as bright as its phase and only while it's above the horizon
     const sunLight = smoothstep(-7, 3, p.alt);
-    u.uShafts.value = (1 - depth * 0.8) * sunLight * (0.45 + 0.55 * Math.max(day, p.glow)) * (1 - m);
+    const moonLight = (1 - sunLight) * smoothstep(0, 12, p.moon.alt) * p.moon.fraction;
+    const byMoon = moonLight > sunLight * 0.5;
+    const sunCol = byMoon ? new THREE.Vector3(0.72, 0.8, 0.95) : mixV(v3(p.rgb.ember), new THREE.Vector3(1, 0.97, 0.9), day);
+    u.uSunCol.value.copy(sunCol);
+    const az = ((byMoon ? p.moon.az : p.az) * Math.PI) / 180;
+    u.uSunDir.value.set(Math.sin(az), -Math.cos(az));
+    const light = Math.max(sunLight * (0.45 + 0.55 * Math.max(day, p.glow)), moonLight * 0.55);
+    u.uShafts.value = (1 - depth * 0.8) * light * (1 - m);
     u.uDepth.value = depth;
     u.uPage.value.copy(page);
     u.uLightDir.value.set(Math.sin(az) * 0.8, -Math.cos(az) * 0.8);
@@ -790,7 +794,7 @@ export class SeafloorEngine {
     const G = aim(0, 0, 0, -Math.PI / 2, 0, gDist);
 
     // ocean rest: low and oblique, the whole field in view
-    let o = portrait ? { tx: 0, ty: 0, tz: 60, pitch: -1.12, yaw: 0, dist: gDist * 1.32 } : { tx: 0, ty: 0, tz: 70, pitch: -0.62, yaw: 0, dist: Math.max(1350, gDist * 1.32) };
+    let o = portrait ? { tx: 0, ty: 0, tz: 60, pitch: -1.12, yaw: 0, dist: gDist * 1.32 } : { tx: 0, ty: 0, tz: -10, pitch: -0.62, yaw: 0, dist: Math.max(1380, gDist * 1.36) };
     if (!this.opts.reducedMotion) {
       const t = this.time;
       o.yaw += Math.sin(t * 0.045) * 0.035 + this.pointer.x * 0.03;

@@ -14,7 +14,7 @@
  * The clock can be offset (the hour scrubber in the corner, or ?hour=6 in the URL) to
  * preview another time of day. The offset moves the sun, sky and tide, never the data.
  */
-import { sunPosition } from './ocean';
+import { moonPosition, sunPosition } from './ocean';
 
 /* ───────────── colour maths (OKLCH → sRGB, WCAG contrast) ───────────── */
 
@@ -146,6 +146,8 @@ export interface Palette {
   light: boolean;
   /** the moment's name, for the hour control */
   phase: string;
+  /** the real moon: degrees, and how much of it is lit */
+  moon: { alt: number; az: number; fraction: number; waxing: boolean };
   css: Record<string, string>;
   lch: Record<string, LCH>;
   rgb: Record<string, RGB>;
@@ -223,7 +225,7 @@ export function paletteAt(t: number): Palette {
   const rgb: Record<string, RGB> = {};
   for (const [k, v] of Object.entries(lch)) rgb[k] = lchToRgb(v);
 
-  return { alt, az, day: dayT, glow, dark, light: !!day, phase: phaseOf(alt, rising), css: out, lch, rgb };
+  return { alt, az, day: dayT, glow, dark, light: !!day, phase: phaseOf(alt, rising), moon: moonPosition(t), css: out, lch, rgb };
 }
 
 /* ───────────── the world clock (real time + a preview offset) ───────────── */
