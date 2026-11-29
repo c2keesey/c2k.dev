@@ -41,16 +41,20 @@ function start<T>(url: string, every: number) {
 }
 
 export function getLive<T>(url: string, every: number) {
-  start<T>(url, every);
+  if (typeof window !== 'undefined') start<T>(url, every);
   return entry<T>(url);
 }
 
 export function useShared<T>(url: string, every: number) {
   const e = getLive<T>(url, every);
   const [, force] = React.useReducer((n: number) => n + 1, 0);
+  const rendered = e.data;
   React.useEffect(() => {
     e.subs.add(force);
+    // the data may have landed between this render and subscribing: catch up
+    if (e.data !== rendered) force();
     return () => void e.subs.delete(force);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [e]);
   return { data: e.data, syncedAt: e.at, failed: e.failed };
 }
