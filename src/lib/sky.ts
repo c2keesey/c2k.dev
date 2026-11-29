@@ -293,7 +293,7 @@ export function paletteFor(sky: SkyState): Palette {
 
   const fg = solve(light ? [0.24, 0.02, 50] : [0.94, 0.012, 75], backs, 10);
   const muted = solve(light ? [0.45, 0.02, 50] : [0.74, 0.02, 285], backs, 6.5);
-  const faint = solve(light ? [0.51, 0.02, 50] : [0.62, 0.02, 285], [bg, card], 4.6);
+  const faint = solve(solve(light ? [0.51, 0.02, 50] : [0.62, 0.02, 285], [bg, card], 4.6), [bg, card, heroSky], 4.5);
   // the three sunset stops also paint the name over the sky (large text: 3:1 there)
   const primary = solve(solve(pick({ dark: [0.7, 0.19, 300], light: [0.52, 0.22, 300] }), [bg, card], 4.6), [bg, card, heroSky], 3.2);
   const ember = solve(solve(pick({ dark: [0.76, 0.165, 55], light: [0.56, 0.18, 45] }), [bg, card], 4.6), [bg, card, heroSky], 3.2);

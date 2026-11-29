@@ -63,6 +63,10 @@ export default function SkyDial() {
 
   const hours = n.hourOffset / 3_600_000;
   const shifted = Math.abs(hours) > 0.01;
+  const fmt = (h: number) => {
+    const m = Math.round(Math.abs(h) * 60);
+    return `${h < 0 ? '−' : '+'}${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`;
+  };
 
   return (
     <div ref={boxRef} className="fixed right-3 bottom-3 z-40 flex flex-col items-end gap-2 sm:right-5 sm:bottom-5">
@@ -79,12 +83,12 @@ export default function SkyDial() {
             step={0.25}
             value={hours}
             onChange={(e) => night.setHourOffset(Number(e.target.value) * 3_600_000)}
-            aria-valuetext={`${hours >= 0 ? '+' : ''}${hours} hours from now`}
+            aria-valuetext={shifted ? `${fmt(hours)} from now` : 'now'}
             className="w-full accent-[var(--primary)]"
           />
           <div className="chrome flex items-center justify-between">
             <span>−24h</span>
-            <span className="text-muted-foreground tabular">{shifted ? `${hours > 0 ? '+' : '−'}${Math.abs(hours)}h` : 'now'}</span>
+            <span className="text-muted-foreground tabular">{shifted ? fmt(hours) : 'now'}</span>
             <span>+24h</span>
           </div>
           <span ref={readRef} className="chrome" />
@@ -107,7 +111,7 @@ export default function SkyDial() {
           <circle ref={moonRef} r="2" fill="none" stroke="currentColor" />
         </svg>
         <span ref={timeRef} className="tabular text-foreground">--:--</span>
-        {shifted && <span className="text-primary">{hours > 0 ? `+${hours}h` : `${hours}h`}</span>}
+        {shifted && <span className="text-primary">{fmt(hours)}</span>}
       </Button>
     </div>
   );

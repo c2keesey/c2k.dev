@@ -358,6 +358,7 @@ function ChartSky({ visible, mobile, game }: { visible: boolean; mobile: boolean
   const sunRef = React.useRef<SVGGElement>(null);
   const moonRef = React.useRef<SVGGElement>(null);
   const labelRef = React.useRef<HTMLDivElement>(null);
+  const labelKey = React.useRef('');
   const [size, setSize] = React.useState({ W: 1440, H: 900 });
   const motion = !night.reduced;
 
@@ -442,19 +443,39 @@ function ChartSky({ visible, mobile, game }: { visible: boolean; mobile: boolean
       place(sunRef.current, f.sky.sunHA);
       place(moonRef.current, f.sky.moonHA);
     }
-    // labels for lit lines
+    // labels for lit lines: on the line where they cover no star, name or other label
     const box = labelRef.current;
     if (box) {
       box.style.opacity = f.lines >= 1 ? '1' : '0';
-      const kids = box.children;
-      for (let k = 0; k < kids.length; k++) {
-        const el = kids[k] as HTMLElement;
-        const i = Number(el.dataset.i);
-        const e = EDGES[i];
-        const a = f.byId[e.from], b = f.byId[e.to];
-        const off = Number(el.dataset.off ?? 0);
-        const u = 0.5 + off;
-        el.style.transform = `translate3d(${(a.x + (b.x - a.x) * u).toFixed(1)}px, ${(a.y + (b.y - a.y) * u).toFixed(1)}px, 0) translate(-50%, -50%)`;
+      const kids = Array.from(box.children) as HTMLElement[];
+      const key = `${f.W}x${f.H}:${kids.map((k) => k.dataset.i).join(',')}`;
+      if (key !== labelKey.current && f.lines >= 1) {
+        labelKey.current = key;
+        type B = { l: number; t: number; r: number; b: number };
+        const hit = (a: B, b: B) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+        const placed: B[] = [];
+        for (const p of PROJECTS) {
+          const c = f.chartPos[p.id];
+          const w = p.name.length * (p.kind === 'satellite' ? 6.4 : 7.3) + 10;
+          placed.push({ l: c.x - 8, t: c.y - 8, r: c.x + 8, b: c.y + 8 });
+          if (!f.mobile) placed.push(c.x >= f.disc.cx ? { l: c.x + 22, t: c.y - 9, r: c.x + 28 + w, b: c.y + 9 } : { l: c.x - 28 - w, t: c.y - 9, r: c.x - 22, b: c.y + 9 });
+        }
+        for (const el of kids) {
+          const e = EDGES[Number(el.dataset.i)];
+          const a = f.chartPos[e.from], b = f.chartPos[e.to];
+          const w = e.label.length * 6.7 + 10;
+          let spot: { x: number; y: number } | null = null;
+          for (const u of [0.5, 0.4, 0.6, 0.32, 0.68, 0.25, 0.75, 0.18, 0.82]) {
+            const x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u;
+            const bx = { l: x - w / 2, t: y - 8, r: x + w / 2, b: y + 8 };
+            if (bx.l < 8 || bx.r > f.W - 8 || placed.some((q) => hit(q, bx))) continue;
+            placed.push(bx);
+            spot = { x, y };
+            break;
+          }
+          el.style.display = spot ? '' : 'none';
+          if (spot) el.style.transform = `translate3d(${spot.x.toFixed(1)}px, ${spot.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        }
       }
     }
   });
@@ -594,11 +615,10 @@ function ChartSky({ visible, mobile, game }: { visible: boolean; mobile: boolean
       </svg>
       {!mobile && <ConstellationNames focus={n.routeFocus} />}
       <div ref={labelRef} className="absolute inset-0 opacity-0">
-        {litIdx.map((i, k) => (
+        {litIdx.map((i) => (
           <span
             key={i}
             data-i={i}
-            data-off={((k % 3) - 1) * 0.12}
             className="chrome pointer-events-auto absolute top-0 left-0 rounded-xs bg-background/80 px-1 whitespace-nowrap text-muted-foreground"
             onContextMenu={(ev) => {
               ev.preventDefault();
@@ -956,6 +976,7 @@ function ModeSwitch({ mode, mobile }: { mode: 'ocean' | 'chart'; mobile: boolean
 
 function PositionedDetail({ project, live, mode, onClose, onSelect, onShowcase }: { project: Project; live: NetworkLive; mode: 'ocean' | 'chart'; onClose: () => void; onSelect: (id: string) => void; onShowcase: () => void }) {
   const ref = React.useRef<HTMLElement>(null);
+  const lineRef = React.useRef<SVGLineElement>(null);
   useFrame((f: Frame) => {
     const el = ref.current;
     if (!el) return;
@@ -968,16 +989,36 @@ function PositionedDetail({ project, live, mode, onClose, onSelect, onShowcase }
       x = right ? s.x + 40 : s.x - 40 - w;
       y = Math.min(f.hor + 28, f.H - h - 84);
     } else {
-      const { cx } = chartDisc(f.W, f.H, f.mobile);
-      const right = s.x < cx;
-      x = right ? s.x + 150 : s.x - 150 - w;
-      y = s.y - 70;
+      const { cx, rx } = f.disc;
+      const right = s.x >= cx;
+      // outside the planisphere when the screen has room, so the figure stays readable
+      const outside = right ? cx + rx * 1.16 : cx - rx * 1.16 - w;
+      // no room: the far edge of the screen, so the star's own half of the sky stays clear
+      x = outside >= 16 && outside + w <= f.W - 16 ? outside : right ? 24 : f.W - w - 24;
+      y = s.y - h / 2;
     }
     x = Math.min(Math.max(16, x), f.W - w - 16);
     y = Math.min(Math.max(96, y), f.H - h - 76);
     el.style.transform = `translate3d(${x.toFixed(0)}px, ${y.toFixed(0)}px, 0)`;
+    // a leader from the star to its card, as a chart annotates a star
+    const ln = lineRef.current;
+    if (ln) {
+      const ex = s.x < x ? x : x + w;
+      const ey = Math.min(Math.max(s.y, y + 18), y + h - 18);
+      ln.setAttribute('x1', s.x.toFixed(1));
+      ln.setAttribute('y1', s.y.toFixed(1));
+      ln.setAttribute('x2', ex.toFixed(1));
+      ln.setAttribute('y2', ey.toFixed(1));
+    }
   });
-  return <DetailCard ref={ref} project={project} live={live} mode={mode} onClose={onClose} onSelect={onSelect} onShowcase={onShowcase} />;
+  return (
+    <>
+      <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+        <line ref={lineRef} stroke={ROUTES[project.route].stroke} strokeOpacity={0.5} strokeDasharray="2 4" />
+      </svg>
+      <DetailCard ref={ref} project={project} live={live} mode={mode} onClose={onClose} onSelect={onSelect} onShowcase={onShowcase} />
+    </>
+  );
 }
 
 function GameHud({ tp, rate, mobile }: { tp: number; rate: number; mobile: boolean }) {

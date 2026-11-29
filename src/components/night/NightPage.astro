@@ -18,6 +18,7 @@ import World from './World';
 import NightSea from './NightSea';
 import DuskClock from './DuskClock';
 import SkyDial from './SkyDial';
+import HeroCue from './HeroCue';
 import { paletteFor, skyAt } from '@/lib/sky';
 import MaiaShowcase from '@/components/MaiaShowcase.astro';
 import C2kShowcase from '@/components/C2kShowcase.astro';
@@ -92,6 +93,9 @@ const warm = pal.day > 0.5;
       </ul>
       <div class="mt-6 max-w-xl">
         <RotatingQuote client:load />
+      </div>
+      <div class="mt-8 min-h-8">
+        <HeroCue client:only="react" />
       </div>
     </div>
   </section>
