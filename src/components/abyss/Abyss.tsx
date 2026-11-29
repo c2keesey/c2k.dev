@@ -2,7 +2,7 @@ import * as React from 'react';
 import { ArrowUp, Waves, Radar, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
-import { RelativeTime, ROUTES, Scramble, Sparkline, StatusDot, STATUS_META, type Route } from '@/components/system';
+import { RelativeTime, ROUTES, Scramble, StatusDot, STATUS_META, type Route } from '@/components/system';
 import { ProjectFacts, useNetworkLive, useShowcaseMount, type NetworkLive } from '@/components/network/shared';
 import { EDGES_BY_NODE, PROJECTS, PROJECT_BY_ID, ROUTE_ORDER, type Project } from '@/data/projects';
 import { useLive } from '@/hooks/use-live';
@@ -148,7 +148,7 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
       window.scrollTo({ top: to, behavior: 'instant' as ScrollBehavior });
       return;
     }
-    const dur = Math.min(ms, 600 + Math.abs(to - from) * 0.35);
+    const dur = Math.min(ms, 600 + Math.abs(to - from) * 0.5);
     const t0 = performance.now();
     let cancelled = false;
     const cancel = () => (cancelled = true);
@@ -157,7 +157,7 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
     const step = (now: number) => {
       if (cancelled) return;
       const f = Math.min(1, (now - t0) / dur);
-      const e = f < 0.5 ? 4 * f * f * f : 1 - (-2 * f + 2) ** 3 / 2;
+      const e = 0.5 - 0.5 * Math.cos(Math.PI * f);
       window.scrollTo({ top: from + (to - from) * e, behavior: 'instant' as ScrollBehavior });
       if (f < 1) requestAnimationFrame(step);
     };
@@ -170,7 +170,7 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
   }, [glide]);
   const surface = React.useCallback(() => {
     setSelected(null);
-    glide(0, 3600);
+    glide(0, 5200);
   }, [glide]);
 
   React.useEffect(() => {
@@ -645,16 +645,7 @@ function CreatureDetail({
       <div className="max-h-[min(520px,62vh)] overflow-y-auto overscroll-contain px-4 pt-3 pb-4" data-scrolls>
         <p className="mb-3 text-sm text-foreground">{p.tagline}</p>
         <ProjectFacts project={p} live={live} onSelect={onSelect} showStatus />
-        {p.repo && (
-          <div className="mt-3 flex items-end justify-between gap-3 border-t border-border pt-3">
-            <div className="flex flex-col">
-              <span className="chrome">commits / 52 weeks</span>
-              <span className="font-mono text-sm text-foreground tabular">{total ?? '--'}</span>
-              <span className="chrome">{active != null ? `${active} weeks with commits` : 'private or still counting'}</span>
-            </div>
-            {weeks && <Sparkline values={weeks} width={130} height={26} label={`${total} commits over the last 52 weeks`} className={r.text} />}
-          </div>
-        )}
+        {p.repo && <YearOfCommits weeks={weeks} total={total} active={active} colour={r.stroke} />}
         {p.showcase && (
           <Button variant="outline" size="sm" className="mt-3 w-full" onClick={onShowcase}>
             {p.showcase === 'alldifferent' ? 'Play it here' : 'Open the showcase'}
@@ -662,6 +653,53 @@ function CreatureDetail({
         )}
       </div>
     </section>
+  );
+}
+
+/** 52 weekly totals from GitHub; hover or arrow through the weeks to read one */
+function YearOfCommits({ weeks, total, active, colour }: { weeks: number[] | null; total: number | null; active: number | null; colour: string }) {
+  const [at, setAt] = React.useState<number | null>(null);
+  const W = 150, H = 30;
+  const max = Math.max(1, ...(weeks ?? [1]));
+  const x = (i: number) => (i / 51) * W;
+  const y = (v: number) => H - 1 - (v / max) * (H - 3);
+  const weekLabel = (i: number) => {
+    const d = new Date(Date.now() - (51 - i) * 7 * 86_400_000);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  };
+  return (
+    <div className="mt-3 flex items-end justify-between gap-3 border-t border-border pt-3">
+      <div className="flex min-w-0 flex-col">
+        <span className="chrome">{at != null && weeks ? `week of ${weekLabel(at)}` : 'commits / 52 weeks'}</span>
+        <span className="font-mono text-sm text-foreground tabular">{at != null && weeks ? `${weeks[at]} commits` : total ?? '--'}</span>
+        <span className="chrome">{active != null ? `${active} weeks with commits` : 'private or still counting'}</span>
+      </div>
+      {weeks && (
+        <svg
+          width={W}
+          height={H}
+          viewBox={`0 0 ${W} ${H}`}
+          role="img"
+          tabIndex={0}
+          aria-label={`${total} commits over the last 52 weeks; ${active} weeks had commits. Use arrow keys to read week by week.`}
+          className="shrink-0 overflow-visible rounded-xs outline-offset-4"
+          onPointerMove={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            setAt(Math.max(0, Math.min(51, Math.round(((e.clientX - r.left) / r.width) * 51))));
+          }}
+          onPointerLeave={() => setAt(null)}
+          onBlur={() => setAt(null)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowLeft') setAt((v) => Math.max(0, (v ?? 52) - 1));
+            if (e.key === 'ArrowRight') setAt((v) => Math.min(51, (v ?? -1) + 1));
+          }}
+        >
+          <line x1={0} x2={W} y1={H - 0.5} y2={H - 0.5} stroke="currentColor" className="text-faint-foreground" opacity={0.4} />
+          {weeks.map((v, i) => (v > 0 ? <rect key={i} x={x(i) - 1} y={y(v)} width={2} height={H - 1 - y(v)} rx={1} fill={colour} opacity={at == null || at === i ? 0.9 : 0.35} /> : null))}
+          {at != null && <line x1={x(at)} x2={x(at)} y1={0} y2={H} stroke="currentColor" className="text-foreground" opacity={0.5} />}
+        </svg>
+      )}
+    </div>
   );
 }
 
