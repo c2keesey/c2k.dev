@@ -44,6 +44,8 @@ export interface Field {
   /** commits a day at the top of the shared scale */
   scaleMax: number;
   totalCommits: number;
+  /** the rhythm of all public work together, in days; null when there isn't one */
+  period: number | null;
 }
 
 /** gaussian, σ ≈ 2.2 days: a week of work reads as one swell, not seven spikes */
@@ -152,7 +154,9 @@ export function buildField(swells: SwellsResponse | null, activity: Activity | n
   // depth: the freshest swells nearest; quiet water further out; unmeasured furthest
   trains.sort((a, b) => b.energy - a.energy || (b.total ?? -1) - (a.total ?? -1) || (a.project.kind === b.project.kind ? 0 : a.project.kind === 'project' ? -1 : 1));
   const totalCommits = trains.reduce((a, t) => a + (t.total ?? 0), 0);
-  return { trains, start, end, whitecap, scaleMax, totalCommits };
+  const sum = new Array(364).fill(0);
+  for (const t of trains) t.days?.forEach((v, i) => (sum[i] += v));
+  return { trains, start, end, whitecap, scaleMax, totalCommits, period: totalCommits ? autocorrPeriod(sum) : null };
 }
 
 /** commits a day at a given √-scaled height (inverse of env) */

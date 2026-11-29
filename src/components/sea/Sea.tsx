@@ -215,7 +215,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
       const x = sc.left.x - (mobile ? 9 : 15);
       const y = sc.left.y - (mobile ? 4 : 9);
       el.style.transform = `translate(${x}px, ${y}px) translate(-100%, -50%)`;
-      const op = show * (dimmed ? (a.ride > 0.05 ? 0 : 0.45) : 1) * (r.focusRoute && r.focusRoute !== tr.project.route ? 0.35 : 1);
+      const op = show * (dimmed ? (a.ride > 0.05 ? 0 : 0.3) : 1) * (r.focusRoute && r.focusRoute !== tr.project.route ? 0.35 : 1);
       el.style.opacity = String(op);
       el.style.pointerEvents = op > 0.2 && a.arrived ? 'auto' : 'none';
     }
@@ -726,10 +726,16 @@ function FieldChrome({
       {ocean && !riding && desktop && <SurfReport live={live} tide={tide} field={field} />}
 
       {ocean && !riding && (
-        <div className="pointer-events-auto absolute bottom-4 left-4 z-30 flex flex-col gap-2 sm:left-6">
-          {desktop && <Legend routeFocus={routeFocus} onRouteFocus={onRouteFocus} />}
-          <SwellKey field={field} compact={!desktop} />
-        </div>
+        <>
+          <div className={cn('pointer-events-auto absolute left-4 z-30 sm:left-6', desktop ? 'bottom-[5.5rem]' : 'bottom-4')}>
+            <SwellKey field={field} compact={!desktop} />
+          </div>
+          {desktop && (
+            <div className="pointer-events-auto">
+              <Legend routeFocus={routeFocus} onRouteFocus={onRouteFocus} />
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -795,6 +801,7 @@ function SurfReport({ live, tide, field }: { live: NetworkLive; tide: TideData |
         <Readout label={t ? `next ${t.next.type === 'H' ? 'high' : 'low'}` : 'next tide'} value={t ? clock(t.next.t) : null} size="sm" />
         <Readout label={moonPhaseName(moon.phase)} value={`${Math.round(moon.fraction * 100)}`} unit="% lit" size="sm" />
         <Readout label={nextSun?.k ?? 'sun'} value={nextSun ? clock(nextSun.t) : null} size="sm" />
+        <Readout label="work rhythm" value={field.period ? `@ ${field.period}d` : null} size="sm" />
         <div className="flex items-end gap-2">
           <Readout label="pushes / 7d" value={pushes} size="sm" />
           {days && <Sparkline values={days} width={48} height={14} label={`${pushes} pushes in the last 7 days`} className="mb-4" />}
@@ -809,7 +816,7 @@ function SurfReport({ live, tide, field }: { live: NetworkLive; tide: TideData |
 
 function SwellKey({ field, compact }: { field: Field; compact: boolean }) {
   return (
-    <div className={cn('chrome flex flex-wrap items-center gap-x-4 gap-y-1 pl-2', compact ? 'max-w-[70vw]' : 'max-w-[min(40rem,calc(50vw-7rem))]')}>
+    <div className={cn('chrome flex flex-wrap items-center gap-x-4 gap-y-1 pl-2', compact ? 'max-w-[70vw]' : 'max-w-[44rem]')}>
       <span className="flex items-center gap-1.5">
         <svg width="26" height="10" viewBox="0 0 26 10" aria-hidden className="text-muted-foreground">
           <path d="M0 9 L6 9 C9 9 10 2 13 2 C16 2 17 9 20 9 L26 9" fill="none" stroke="currentColor" strokeWidth="1.2" />

@@ -573,7 +573,7 @@ export class SeaRenderer {
 
     // trains rise out of flat water as the camera arrives, far ones first
     const far = i / 21;
-    const emerge = this.reduced ? (fieldOn > 0.5 ? 1 : 0) : smooth(0.22 + (1 - far) * 0.3, 0.62 + (1 - far) * 0.36, this.progress);
+    const emerge = this.reduced ? (fieldOn > 0.5 ? 1 : 0) : smooth(0.12 + (1 - far) * 0.3, 0.5 + (1 - far) * 0.45, this.progress);
     const zc = camDepth(c, slot.z);
     if (zc < 1) return { pts: new Float32Array(0), base: -999, left: { x: -999, y: -999 }, right: { x: -999, y: -999 }, alpha: 0 };
     const kPx = (c.f * Math.cos(c.pitch)) / zc;

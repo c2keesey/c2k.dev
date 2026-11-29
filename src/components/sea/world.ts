@@ -38,9 +38,11 @@ export const focal = (W: number, H: number) => Math.max(H, W * 0.55);
 
 export function lerpPose(a: Pose, b: Pose, t: number): Pose {
   // rise first, then pitch over: the flight reads as lifting off the beach and looking down
-  const tz = easeInOut(t);
-  const th = easeInOut(Math.min(1, t * 1.15));
-  const tp = easeInOut(Math.max(0, (t - 0.12) / 0.88));
+  // out over the water first (so the swells grow toward you from the start of the scroll),
+  // climbing as you go, and only then tipping the view down onto the field
+  const tz = 1 - (1 - t) ** 2.2;
+  const th = easeInOut(Math.min(1, t * 1.1));
+  const tp = easeInOut(Math.max(0, (t - 0.18) / 0.82));
   // height is interpolated in log space so the climb feels even
   const h = Math.exp(Math.log(a.h) + (Math.log(b.h) - Math.log(a.h)) * th);
   return { z: a.z + (b.z - a.z) * tz, h, pitch: a.pitch + (b.pitch - a.pitch) * tp };
