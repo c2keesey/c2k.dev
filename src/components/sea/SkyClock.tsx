@@ -73,7 +73,7 @@ export function SkyClock({ className }: { className?: string }) {
         <div
           role="dialog"
           aria-label="Preview another hour"
-          className="absolute right-0 bottom-full mb-2 w-[min(320px,calc(100vw-2rem))] rounded-md border border-border-strong bg-popover p-3 shadow-xl"
+          className="absolute right-0 bottom-full mb-2 w-[min(320px,calc(100vw-2rem))] lg:right-auto lg:left-1/2 lg:-translate-x-1/2 rounded-md border border-border-strong bg-popover p-3 shadow-xl"
         >
           <p className="mb-2 text-xs text-muted-foreground">The page is lit by the real sun over Ocean Beach. Drag to see another hour.</p>
           <div className="relative">

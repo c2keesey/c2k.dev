@@ -105,6 +105,8 @@ export class SeaRenderer {
   }
 
   private glint: RGB = [255, 160, 80];
+  private lastNow = 0;
+  private dt = 1 / 60;
   private measured = 22;
   /** lay the trains out again when the number with a measured history changes */
   setField(f: Field | null) {
@@ -198,6 +200,9 @@ export class SeaRenderer {
     const { ctx, W, H } = this;
     if (!W) return;
     const t = this.reduced ? 0 : now / 1000;
+    const dt = Math.min(0.1, (now - (this.lastNow || now)) / 1000) || 1 / 60;
+    this.lastNow = now;
+    this.dt = dt;
     const pal = this.palette.rgb;
     const P = this.palette;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -248,7 +253,7 @@ export class SeaRenderer {
     }
     const fieldOn = smooth(0.25, 0.85, this.progress);
     const tideNow = this.tide ? tideAt(this.tide, this.real) : null;
-    this.shore += ((tideNow && this.tide ? tideLevel(this.tide, tideNow.ft) : 0.5) - this.shore) * 0.05;
+    this.shore += ((tideNow && this.tide ? tideLevel(this.tide, tideNow.ft) : 0.5) - this.shore) * Math.min(1, dt * 3);
 
     // ambient swell: lines fixed in the world, thinned where perspective packs them
     const step = W < 700 ? 6 : 8;
@@ -304,7 +309,7 @@ export class SeaRenderer {
         if (!slot) return;
         const id = tr.project.id;
         const want = (this.hover === id && this.ride < 0.5 ? 1 : 0) + (this.selected === id ? 0 : 0);
-        const l = (this.lift[id] ?? 0) + (want - (this.lift[id] ?? 0)) * (this.reduced ? 1 : 0.14);
+        const l = (this.lift[id] ?? 0) + (want - (this.lift[id] ?? 0)) * (this.reduced ? 1 : 1 - Math.exp(-dt / 0.11));
         this.lift[id] = l;
         items.push({ z: slot.z, draw: () => (screens[id] = this.drawTrain(c, tr, i, slot, t, fieldOn, l, glitter, lx, g1, g2)) });
       });
@@ -626,9 +631,14 @@ export class SeaRenderer {
         y += (flatY - y) * g1;
       }
       if (ride > 0 && this.chart) {
+        // riding in: the swell peels along its length like a breaking wave, past to present,
+        // and each part rises a little over where it lands before settling
         const ch = this.chart;
-        x += (ch.x0 + u * (ch.x1 - ch.x0) - x) * ride;
-        y += (ch.base - e * ch.height - y) * ride;
+        const k = clamp(this.ride * 1.45 - 0.45 * u, 0, 1);
+        const kr = k * k * (3 - 2 * k);
+        const surge = Math.sin(Math.PI * k) * 0.12 * ch.height * (0.3 + e);
+        x += (ch.x0 + u * (ch.x1 - ch.x0) - x) * kr;
+        y += (ch.base - e * ch.height - surge - y) * kr;
       }
       pts[2 * s] = x;
       pts[2 * s + 1] = y;
@@ -811,7 +821,7 @@ export class SeaRenderer {
           const x = pts[2 * s], y = pts[2 * s + 1];
           const j = Math.sin(s * 12.9898 + w) * 0.5 + 0.5;
           ctx.fillRect(x - 0.5, y - 1.5 - j * 2, 1.2 + j, 1);
-          if (!this.reduced && Math.random() < 0.035 * emerge && this.spray.length < 500) {
+          if (!this.reduced && Math.random() < 0.035 * emerge * this.dt * 60 && this.spray.length < 500) {
             this.spray.push({ x, y: y - 2, vx: 0.15 + Math.random() * 0.35, vy: -(0.25 + Math.random() * 0.55), life: 0, max: 0.8 + Math.random() * 0.9, col: mixRgb(pal.fg, col, 0.3) });
           }
         }
@@ -831,7 +841,8 @@ export class SeaRenderer {
   private drawSpray(t: number) {
     const { ctx } = this;
     if (!this.spray.length) return;
-    const dt = 1 / 60;
+    const dt = this.dt;
+    const f = dt * 60;
     for (let i = this.spray.length - 1; i >= 0; i--) {
       const p = this.spray[i];
       p.life += dt;
@@ -839,9 +850,9 @@ export class SeaRenderer {
         this.spray.splice(i, 1);
         continue;
       }
-      p.x += p.vx;
-      p.y += p.vy;
-      p.vy += 0.018;
+      p.x += p.vx * f;
+      p.y += p.vy * f;
+      p.vy += 0.018 * f;
       ctx.fillStyle = rgba(p.col, 0.7 * (1 - p.life / p.max));
       ctx.fillRect(p.x, p.y, 1.2, 1.2);
     }

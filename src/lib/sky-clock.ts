@@ -29,9 +29,9 @@ export function setPreviewOffset(ms: number) {
   applyPalette(true);
 }
 
-export function onSky(fn: () => void) {
+export function onSky(fn: () => void): () => void {
   listeners.add(fn);
-  return () => listeners.delete(fn);
+  return () => void listeners.delete(fn);
 }
 
 export function currentPalette(): Palette {

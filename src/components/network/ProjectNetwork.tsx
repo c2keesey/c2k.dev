@@ -243,7 +243,7 @@ export default function ProjectNetwork({ embedded = false, routesVisible = true 
       {!embedded && <Header live={live} />}
       <Legend routeFocus={routeFocus} onRouteFocus={(r) => { select(null); setRouteFocus(r); }} />
       <Telemetry live={live} />
-      {game.activated && <GameHud tp={game.tp} rate={game.totalRate} raised={embedded} />}
+      {game.activated && <GameHud tp={game.tp} rate={game.totalRate} />}
       {game.popup && <UpgradePopup game={game} />}
 
       {selectedProject?.showcase && docked && (
@@ -595,9 +595,9 @@ function useOptimizer() {
 
 type Game = ReturnType<typeof useOptimizer>;
 
-function GameHud({ tp, rate, raised }: { tp: number; rate: number; raised?: boolean }) {
+function GameHud({ tp, rate }: { tp: number; rate: number }) {
   return (
-    <div className={cn('panel absolute right-6 z-30 flex items-center gap-4 px-3.5 py-2', raised ? 'bottom-16' : 'bottom-4')} aria-live="off">
+    <div className={cn('panel absolute right-6 z-30 flex items-center gap-4 px-3.5 py-2', 'bottom-4')} aria-live="off">
       <span className="chrome">network optimizer</span>
       <Readout label="throughput" value={tp.toFixed(1)} unit="TP" size="sm" />
       <Readout label="rate" value={`+${rate.toFixed(2)}`} unit="/s" size="sm" />

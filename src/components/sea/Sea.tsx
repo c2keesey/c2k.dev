@@ -68,7 +68,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
   const [routeFocus, setRouteFocus] = React.useState<Route | null>(null);
 
   // the animation's own state lives in refs: the loop reads them every frame
-  const anim = React.useRef({ settled: !atSea, progress: 0, g: 0, gTarget: 0, gFrom: 0, gStart: 0, ride: 0, rideTarget: 0, routeFade: 1, fadeStart: 0, arrived: false, mode: 'ocean' as Mode });
+  const anim = React.useRef({ last: 0, settled: !atSea, progress: 0, g: 0, gTarget: 0, gFrom: 0, gStart: 0, ride: 0, rideTarget: 0, routeFade: 1, fadeStart: 0, arrived: false, mode: 'ocean' as Mode });
 
   React.useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
@@ -128,7 +128,10 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
         window.dispatchEvent(new CustomEvent('sea-graph', { detail: a.g }));
       }
       if (a.g === 1 && a.routeFade > 0 && a.fadeStart) a.routeFade = Math.max(0, 1 - (now - a.fadeStart) / 380);
-      a.ride += (a.rideTarget - a.ride) * (r.reduced ? 1 : 0.085);
+      const dt = Math.min(0.1, (now - (a.last || now)) / 1000);
+      a.last = now;
+      // time-based easing, so a 120Hz screen rides in no faster than a 60Hz one
+      a.ride += (a.rideTarget - a.ride) * (r.reduced ? 1 : 1 - Math.exp(-dt / 0.22));
       if (Math.abs(a.ride - a.rideTarget) < 0.001) a.ride = a.rideTarget;
 
       r.progress = r.reduced ? (a.progress > 0.6 ? 1 : 0) : a.progress;
@@ -644,7 +647,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
         )}
       </div>
 
-      <div className="fixed right-4 bottom-4 z-30">
+      <div className="fixed right-4 bottom-4 z-30 lg:right-auto lg:left-1/2 lg:-translate-x-1/2">
         <SkyClock />
       </div>
     </>
