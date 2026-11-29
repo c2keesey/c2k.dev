@@ -865,7 +865,7 @@ function SurfReport({ live, tide, field }: { live: NetworkLive; tide: TideData |
         </div>
       </div>
       <p className="chrome">
-        {field.totalCommits ? <>{field.totalCommits} public commits in 52 weeks · {thisWeek} this week</> : 'counting commits…'}
+        {field.totalCommits ? <>{field.totalCommits} commits to public default branches in 52 weeks · {thisWeek} this week</> : 'counting commits…'}
       </p>
     </aside>
   );
