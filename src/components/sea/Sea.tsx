@@ -55,6 +55,7 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
   const bgRef = React.useRef<HTMLDivElement>(null);
   const rRef = React.useRef<SeaRenderer | null>(null);
   const labelRefs = React.useRef<Record<string, HTMLButtonElement | null>>({});
+  const rhythmRefs = React.useRef<Record<string, HTMLSpanElement | null>>({});
   const cardRef = React.useRef<HTMLDivElement>(null);
   const axisRef = React.useRef<HTMLDivElement>(null);
 
@@ -224,6 +225,12 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
       const op = show * (dimmed ? (a.ride > 0.05 ? 0 : 0.3) : 1) * (r.focusRoute && r.focusRoute !== tr.project.route ? 0.35 : 1);
       el.style.opacity = String(op);
       el.style.pointerEvents = op > 0.2 && a.arrived ? 'auto' : 'none';
+      // the rhythm a crest rolls in at, written at its present-day end
+      const rh = rhythmRefs.current[tr.project.id];
+      if (rh) {
+        rh.style.transform = `translate(${sc.right.x + 10}px, ${sc.base - 9}px) translateY(-50%)`;
+        rh.style.opacity = String(op * (r.hover && r.hover !== tr.project.id ? 0 : 0.9));
+      }
     }
     // the field's time axis, under the nearest crest: a year ago on the left, this week on the right
     const axis = axisRef.current;
@@ -648,6 +655,23 @@ export default function Sea({ atSea = false }: { atSea?: boolean }) {
           riding={!!selected}
         />
 
+        {ocean && desktop && (
+          <div aria-hidden="true">
+            {field.trains.map((tr) =>
+              tr.period ? (
+                <span
+                  key={tr.project.id}
+                  ref={(el) => {
+                    rhythmRefs.current[tr.project.id] = el;
+                  }}
+                  className="chrome pointer-events-none absolute top-0 left-0 opacity-0 tabular"
+                >
+                  @ {tr.period}d
+                </span>
+              ) : null,
+            )}
+          </div>
+        )}
         {ocean && (
           <div ref={axisRef} aria-hidden="true" className="chrome pointer-events-none absolute top-0 left-0 flex justify-between opacity-0">
             <span>{fmtDate(field.start, true)}</span>
@@ -864,6 +888,7 @@ function SwellKey({ field, compact }: { field: Field; compact: boolean }) {
           <span className="flex items-center gap-1.5">
             <span className="text-foreground" aria-hidden>⁘</span> whitecaps: {field.whitecap}+ commits in a week
           </span>
+          <span>@ 5d: the rhythm a swell rolls in at</span>
           <span className="flex items-center gap-1.5">
             <span className="inline-block w-5 border-t border-dashed border-muted-foreground" aria-hidden /> no public history
           </span>
