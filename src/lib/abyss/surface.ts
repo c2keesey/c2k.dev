@@ -237,7 +237,7 @@ export class Surface {
       const scale = 0.12 + d;
       const k = d * N;
       const curl = prog > 0.985 ? (prog - 0.985) / 0.015 : 0;
-      ctx.strokeStyle = rgba(col, (0.03 + 0.28 * d + 0.12 * w) * (C.dark ? 1 : 1.4));
+      ctx.strokeStyle = rgba(col, (0.03 + 0.28 * d + 0.12 * w) * (C.dark ? 1 : 1.4) * (1 - 0.55 * lower));
       ctx.lineWidth = (0.5 + 1.1 * d ** 0.8) * (1 + 2.4 * w);
       ctx.beginPath();
       let labelY = y0;

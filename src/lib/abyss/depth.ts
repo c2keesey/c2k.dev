@@ -73,11 +73,12 @@ export interface Column {
  */
 export function layoutColumn(vw: number, vh: number): Column {
   const mobile = vw < 700;
-  const HEAD = vh * (mobile ? 0.62 : 0.6);
-  const ROW_P = vh * (mobile ? 0.44 : 0.36);
-  const ROW_S = vh * (mobile ? 0.32 : 0.22);
-  const TAIL = vh * 0.28;
-  const LANES = mobile ? [0.3, 0.68, 0.36, 0.62] : [0.3, 0.66, 0.46, 0.8, 0.22, 0.58];
+  const HEAD = vh * (mobile ? 0.5 : 0.22);
+  const ROW_P = vh * (mobile ? 0.42 : 0.3);
+  const ROW_S = vh * (mobile ? 0.3 : 0.19);
+  const TAIL = vh * 0.22;
+  // the first two rows of a zone stay right of its heading
+  const LANES = mobile ? [0.3, 0.68, 0.36, 0.62] : [0.62, 0.84, 0.3, 0.7, 0.46, 0.18, 0.86, 0.56, 0.26, 0.74];
 
   const slots: Slot[] = [];
   const zoneTops = {} as Record<ZoneId, number>;
@@ -86,6 +87,7 @@ export function layoutColumn(vw: number, vh: number): Column {
   bands.push({ px0: 0, px1: y, m0: 6, m1: 14 });
   let lane = 0;
   for (const z of ZONES) {
+    lane = 0;
     const top = y;
     zoneTops[z.id] = top;
     y += HEAD;
@@ -103,7 +105,7 @@ export function layoutColumn(vw: number, vh: number): Column {
     if (floorers.length) {
       y += vh * 0.25;
       floorers.forEach((p, i) => {
-        slots.push({ id: p.id, zone: z.id, y: y + vh * 0.32, x: mobile ? [0.32, 0.66][i % 2] : [0.34, 0.64][i % 2], depth: 0, floor: true });
+        slots.push({ id: p.id, zone: z.id, y: y + vh * 0.3 + i * vh * 0.04, x: mobile ? [0.3, 0.62][i % 2] : [0.26, 0.6][i % 2], depth: 0, floor: true });
       });
       y += vh * 0.5;
     }

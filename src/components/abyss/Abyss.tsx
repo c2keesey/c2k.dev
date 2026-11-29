@@ -346,7 +346,7 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
         </div>
       </section>
 
-      <section ref={deepSec} id="deep" aria-label="The projects, by depth" className="relative">
+      <section ref={deepSec} id="deep" aria-label="The projects, by depth" className={cn('relative transition-opacity duration-500', view === 'chart' && 'opacity-0')}>
         {col &&
           ZONES.map((z, i) => (
             <header key={z.id} className="abyss-halo absolute left-0 w-full px-5 sm:px-10" style={{ top: col.zoneTops[z.id] + window.innerHeight * 0.1 }}>
@@ -451,13 +451,13 @@ export default function Abyss({ start = 'surface' }: { start?: 'surface' | 'deep
       </div>
 
       {/* depth gauge, right edge */}
-      <aside aria-label="Depth" className={cn('abyss-halo fixed top-1/2 right-3 z-30 flex -translate-y-1/2 flex-col items-end gap-3 transition-opacity duration-300 sm:right-5', view === 'chart' && 'opacity-0')}>
+      <aside aria-label="Depth" className={cn('abyss-halo fixed right-3 bottom-3 z-30 flex flex-col items-end gap-3 transition-opacity duration-300 sm:top-1/2 sm:right-5 sm:bottom-auto sm:-translate-y-1/2', view === 'chart' && 'opacity-0', !under && 'max-sm:opacity-0')}>
         <div className="flex flex-col items-end">
           <span ref={depthRef} className="font-mono text-sm text-foreground tabular sm:text-base" aria-live="off">surface</span>
           <span ref={zoneRef} className="chrome">Ocean Beach</span>
           <span ref={tideRef} className="chrome hidden sm:block">tide --</span>
         </div>
-        <div ref={trackRef} className="relative h-[34vh] w-3" aria-hidden>
+        <div ref={trackRef} className="relative hidden h-[34vh] w-3 sm:block" aria-hidden>
           <span className="absolute top-0 right-0 h-full w-px bg-[color-mix(in_oklch,var(--foreground)_25%,transparent)]" />
           {[...ZONES.map((z) => z.from), 4000].map((m) => (
             <span key={m} data-m={m} className="absolute right-0 h-px w-2.5 bg-[color-mix(in_oklch,var(--foreground)_45%,transparent)]" />
@@ -497,12 +497,12 @@ function ModeButton({ on, disabled, onClick, icon, label }: { on: boolean; disab
       disabled={disabled && !on}
       onClick={onClick}
       className={cn(
-        'flex h-7 items-center gap-1.5 rounded-xs px-2.5 font-mono text-2xs transition-colors duration-200',
+        'flex h-7 items-center gap-1.5 rounded-xs px-2 font-mono text-2xs transition-colors duration-200 sm:px-2.5',
         on ? 'bg-[color-mix(in_oklch,var(--foreground)_12%,transparent)] text-foreground' : 'text-faint-foreground hover:text-foreground',
       )}
     >
       {icon}
-      {label}
+      <span className="sr-only sm:not-sr-only">{label}</span>
     </button>
   );
 }
@@ -562,7 +562,7 @@ function CreatureLabel({
             side === 'right' ? (big ? 'left-[calc(100%+6px)] items-start text-left' : 'left-[calc(100%+2px)] items-start text-left') : big ? 'right-[calc(100%+6px)] items-end text-right' : 'right-[calc(100%+2px)] items-end text-right',
           )}
         >
-          <span className="flex items-center gap-2">
+          <span className={cn('flex gap-x-2 max-sm:flex-col max-sm:gap-0', side === 'left' ? 'items-end sm:items-center' : 'items-start sm:items-center')}>
             <span className={cn('font-mono font-medium', big ? 'text-sm' : 'text-xs', r.text)}>
               <Scramble text={p.name} />
             </span>

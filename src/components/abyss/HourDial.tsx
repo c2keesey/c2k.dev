@@ -79,8 +79,8 @@ export function HourDial() {
       >
         {s.sun.alt > -0.8 ? <Sun className="size-3" aria-hidden /> : <Moon className="size-3" aria-hidden />}
         <span className="tabular text-foreground">{sfClock(t)}</span>
-        <span>{s.phase}</span>
-        {previewing && <span className="text-ember">preview</span>}
+        <span className="hidden sm:inline">{s.phase}</span>
+        {previewing && <span className="text-ember">{'preview'}</span>}
       </button>
       {open && (
         <div role="dialog" aria-label="The hour" className="abyss-open absolute top-full right-0 mt-2 w-[284px] rounded-md border border-border-strong bg-popover p-4 shadow-xl sm:left-1/2 sm:-translate-x-1/2">

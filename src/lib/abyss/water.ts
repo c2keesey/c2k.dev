@@ -38,6 +38,10 @@ vec3 sky(vec3 d){
   vec3 c = mix(uHor, uZen, pow(e, .45));
   float s = max(dot(d, uSunDir), 0.);
   c += uSunCol * (pow(s, 6.) * .35 * uGlow + pow(s, 60.) * .6 + smoothstep(.9994,.9997,s) * 3.);
+  // stars, when the sky is dark enough to show them
+  float dark = 1. - smoothstep(.08, .3, dot(uZen, vec3(.2126,.7152,.0722)));
+  if (dark > 0. && d.y > .05) { vec2 sp = d.xz / (d.y + .35) * 90.; vec2 id = floor(sp); float st = h21(id);
+    if (st > .985) c += vec3(.8,.85,1.) * smoothstep(.35, 0., length(fract(sp) - .5)) * dark * (st - .985) * 40.; }
   float m = max(dot(d, uMoonDir), 0.);
   c += vec3(.85,.88,1.) * (smoothstep(.9996,.9998,m) * 1.6 * uMoonFrac + pow(m, 200.) * .25 * uMoonFrac);
   return c;
@@ -50,6 +54,9 @@ vec2 surfGrad(vec2 q, float t){
   g += vec2(0., cos(q.y*.17-t*.7)) * .17 * .6;
   g += vec2(cos((q.x+q.y)*.33+t*1.3)) * .33 * .25;
   g += vec2(cos((q.x*.7-q.y)*.5-t*1.7)*.7, -cos((q.x*.7-q.y)*.5-t*1.7)) * .5 * .12;
+  // small chop: the window shivers
+  g += vec2(cos(q.x*1.9 + q.y*.6 + t*2.1), cos(q.y*1.7 - q.x*.4 - t*1.8)) * .045;
+  g += vec2(cos(q.x*3.7 - q.y*1.1 - t*2.9), cos(q.y*3.3 + q.x*.9 + t*2.6)) * .02;
   for (int i=0;i<32;i++){
     if (i>=uSwN) break;
     vec4 s = uSw[i];
@@ -81,19 +88,27 @@ void main(){
   vec3 col = water(pd);
 
   // Snell's window
-  if (rd.y > 0.) {
+  if (rd.y > .004) {
     float t = D / rd.y;
     vec2 q = rd.xz * t;
     vec2 g = surfGrad(q, uTime * uMotion);
     vec3 n = normalize(vec3(-g.x, 1., -g.y));
     vec3 tr = refract(rd, -n, 1.333);
-    vec3 above = dot(tr,tr) < 1e-4 ? water(D + 25.) * .9 : sky(tr);
+    // inside the window: the sky, bent; at its rim the light piles up; outside, the
+    // surface mirrors the dark water below
+    float cosT = rd.y; // angle from vertical
+    float rim = smoothstep(.6, .66, cosT) * (1. - smoothstep(.66, .86, cosT));
+    vec3 above = dot(tr,tr) < 1e-4 ? water(D + 40.) * .75 : sky(tr) * (.85 + .15*smoothstep(.66,.9,cosT));
+    above += uHor * rim * .12 * (.3 + uLight);
     // ridges of the swells catch more light
-    float att = exp(-t * .018) * smoothstep(0., .08, rd.y);
+    // beyond ~50° from vertical the surface only mirrors the deep (total internal reflection)
+    float att = exp(-t * .018) * smoothstep(.42, .6, rd.y);
+    float mirror = smoothstep(.05, .5, rd.y) * (1. - smoothstep(.42, .6, rd.y));
     float ridge = 0.;
     for (int i=0;i<32;i++){ if(i>=uSwN) break; vec4 s=uSw[i]; float dz=q.y-s.x; float w=1.4+2.*s.y;
       float cr = exp(-dz*dz/(2.*w*w)); ridge += cr*(.35+.9*s.y); above += uSwCol[int(s.z)] * cr * (.25+.6*s.y) * uLight; }
     col = mix(col, above, att);
+    col = mix(col, water(D + 60.) * .8, mirror * .5 * exp(-t * .01));
   }
 
   // light shafts along the refracted sun
@@ -133,7 +148,7 @@ void main(){
       float s = smoothstep(.045 - fl*.01, 0., length(d));
       col += sgn * vec3(.6,.62,.7) * s * (.18 - fl*.04) * (.4 + .6*(1. - lum));
       // plankton sparks when disturbed, deep enough to be dark
-      if (r > .93 && lum < .2) col += vec3(.25,.55,1.) * s * clamp(abs(uSpeed)*.0015, 0., 1.) * 1.6;
+      if (r > .96 && lum < .2 && l == 2) col += vec3(.25,.55,1.) * s * clamp(abs(uSpeed)*.001, 0., 1.) * .7;
     }
   }
 
@@ -141,10 +156,17 @@ void main(){
   col = mix(col, col*.42 + vec3(.004,.008,.02), uChart*.75);
   if (uPing.w > 0.) {
     float dd = length(fc - uPing.xy) - uPing.z;
-    float ring = exp(-dd*dd/(2.*(9.*uRes.y/900.)*(9.*uRes.y/900.)));
-    float wake = dd < 0. ? exp(dd/(uRes.y*.25)) * .25 : 0.;
-    col += (uInk > .5 ? vec3(-.2,-.12,-.05) : vec3(.35,.65,.9)) * (ring + wake) * uPing.w;
+    float wd = 2.2*uRes.y/900.;
+    float ring = exp(-dd*dd/(2.*wd*wd));
+    float wake = dd < 0. ? exp(dd/(uRes.y*.08)) * .12 : 0.;
+    col += (uInk > .5 ? vec3(-.2,-.12,-.05) : vec3(.3,.55,.75)) * (ring*.55 + wake) * uPing.w;
   }
+
+  // just under the waterline the surface is seen edge-on: a silver band where it mirrors
+  // the light, rippling
+  float under = smoothstep(.0, .06, edge) * (1. - smoothstep(.06, .16, edge));
+  float rip = .75 + .25*sin(fc.x/uRes.x*11. + uTime*1.3*uMotion) * sin(fc.x/uRes.x*5. - uTime*.7*uMotion);
+  col = mix(col, mix(uHor, vec3(1.), .25), under * rip * .35 * step(.001, uMen));
 
   // the waterline: a bright meniscus and a clear lens above it
   float line = exp(-edge*edge/ (2.*.0025*.0025)) * smoothstep(-.002,.0,edge);

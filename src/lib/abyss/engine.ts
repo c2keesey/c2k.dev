@@ -112,6 +112,8 @@ export class World {
   private lastP = 0;
   private styleEl: HTMLStyleElement;
   private chartPing = 0;
+  private trails: Record<string, Pt[]> = {};
+  private drops: Array<{ x: number; y: number; r: number; v: number; born: number }> = [];
 
   // state from React
   readings: Readings = { pushes: [], tide: null, pulse: {}, statusOf: (p) => p.status };
@@ -334,11 +336,14 @@ export class World {
     const deepPx = sy + H * 0.5 - g.deepTop;
     const depth = under ? Math.max(smooth(0.5, 1, P) * 4, this.col.metresAt(deepPx)) : 0;
     const uiDepth = men < 0.5 ? depth : 0;
-    const pitch = smooth(0.72, 0.86, P) * 0.62 * (1 - smooth(0.92, 1.3, P)) + 0.05 * smooth(0.9, 1.3, P);
+    const pitch = smooth(0.72, 0.88, P) * 0.44 * (1 - smooth(0.95, 1.35, P)) + 0.05 * smooth(0.9, 1.3, P);
 
     // bubbles: a burst when you break the surface, then a trail while you descend
     if (this.motion) {
       if ((this.lastP < 0.55 && P >= 0.55) || (this.lastP > 0.55 && P <= 0.55)) this.burst(sy, 110);
+      // coming up, the lens is wet: droplets bead and run on it
+      if (this.lastP > 0.5 && P <= 0.5 && this.drops.length < 40)
+        for (let i = 0; i < 34; i++) this.drops.push({ x: Math.random() * W, y: Math.random() * H * 0.7, r: 2 + Math.random() * 7, v: 4 + Math.random() * 30, born: performance.now() + Math.random() * 300 });
       if (under && this.speed > 120 && depth < 600) {
         const n = Math.min(6, this.speed / 600);
         for (let i = 0; i < n; i++) if (Math.random() < n / 6) this.spawn(sy, W * (0.35 + Math.random() * 0.3), H * (0.85 + Math.random() * 0.2), 0.6);
@@ -346,6 +351,7 @@ export class World {
     }
     this.lastP = P;
 
+    if (import.meta.env.DEV) (window as unknown as { __abyss: unknown }).__abyss = { P, men, pitch, depth, lower };
     if (under !== this.wasUnder) {
       this.wasUnder = under;
       this.hooks.onUnder?.(under);
@@ -415,7 +421,7 @@ export class World {
     if (tr?.kind === 'toChart') {
       chart = smooth(0, 700, u);
       pingR = maxR * seg(u, 0, 900) ** 0.8;
-      pingA = 1 - seg(u, 700, 1100);
+      pingA = 0.9 * (1 - seg(u, 650, 1000));
     } else if (tr?.kind === 'toOcean') {
       chart = 1 - smooth(150, 1000, u);
     }
@@ -423,7 +429,7 @@ export class World {
       // an idle ping every 9s, faint
       const k = ((now - this.chartPing) % 9000) / 9000;
       pingR = maxR * k ** 0.8;
-      pingA = 0.18 * (1 - k);
+      pingA = 0.07 * (1 - k);
     }
 
     const waterVisible = under && !!this.water;
@@ -524,6 +530,27 @@ export class World {
         c.stroke();
         c.fillStyle = rgba(bc, 0.7 * a);
         c.fillRect(x - b.r * 0.35, y - b.r * 0.45, Math.max(1, b.r * 0.3), Math.max(1, b.r * 0.3));
+        return true;
+      });
+    }
+
+    // droplets on the lens, refracting the sky behind them
+    if (this.drops.length) {
+      const nowMs = performance.now();
+      this.drops = this.drops.filter((d) => {
+        const age = (nowMs - d.born) / 1000;
+        if (age < 0) return true;
+        if (age > 4.5) return false;
+        d.y += d.v * dt * (1 + age);
+        const a = Math.min(1, age * 5) * (1 - age / 4.5);
+        const g = c.createRadialGradient(d.x - d.r * 0.3, d.y - d.r * 0.4, 0, d.x, d.y, d.r);
+        g.addColorStop(0, rgba([1, 1, 1], 0.5 * a));
+        g.addColorStop(0.5, rgba(pal.rgb.bg, 0.12 * a));
+        g.addColorStop(1, rgba(pal.rgb.fg, 0.25 * a));
+        c.fillStyle = g;
+        c.beginPath();
+        c.ellipse(d.x, d.y, d.r * 0.9, d.r, 0, 0, Math.PI * 2);
+        c.fill();
         return true;
       });
     }
@@ -653,7 +680,10 @@ export class World {
       const ca = oklchToRgb((ink ? ROUTE_INK : ROUTE_LIGHT)[ra]);
       const cb = oklchToRgb((ink ? ROUTE_INK : ROUTE_LIGHT)[rb]);
       const base = (ink ? 0.32 : 0.2) * Math.min(da.I, db.I) * (1 - 0.5 * Math.max(a.m, b.m) * (1 - straight));
-      const alpha = lit === true ? 0.75 : lit === false ? 0.05 : base + straight * 0.25;
+      // mid-flight the threads let go, and take hold again as straight routes on the chart
+      const held = tr ? Math.max(straight, 1 - Math.max(a.m, b.m)) : 1;
+      if (held < 0.02) return;
+      const alpha = (lit === true ? 0.75 : lit === false ? 0.05 : base + straight * 0.3) * held;
       c.globalCompositeOperation = ink ? 'source-over' : 'lighter';
       const gr = c.createLinearGradient(a.x, a.y, b.x, b.y);
       gr.addColorStop(0.15, rgba(ca, alpha));
@@ -681,7 +711,7 @@ export class World {
       const p = PROJECT_BY_ID[s.id];
       const d = this.derived[s.id];
       const S = st[s.id];
-      const scale = (p.kind === 'project' ? 1 : 0.6) * (this.W < 700 ? 0.85 : 1);
+      const scale = (p.kind === 'project' ? 1 : 0.62) * (this.W < 700 ? 0.85 : this.W >= 1280 ? 1.22 : 1.08);
       const ex = extent(p.route, scale, d.reach);
       if (S.y + ex.down < -40 || S.y - ex.up - 40 > H) continue;
       const status = this.readings.statusOf(p);
@@ -719,10 +749,28 @@ export class World {
           c.stroke();
         }
       }
+      // the return's wake while it travels
+      if (tr) {
+        const tl = (this.trails[s.id] ??= []);
+        tl.push({ x: S.x, y: S.y });
+        if (tl.length > 14) tl.shift();
+        if (tl.length > 2 && S.m > 0.3 && S.gl < 0.9) {
+          const tc = oklchToRgb(ROUTE_LIGHT[p.route]);
+          c.globalCompositeOperation = inkWorld ? 'source-over' : 'lighter';
+          for (let k = 1; k < tl.length; k++) {
+            c.strokeStyle = rgba(inkWorld ? rgb : tc, (k / tl.length) * 0.7 * (1 - S.gl));
+            c.lineWidth = 1 + 2.5 * (k / tl.length);
+            c.beginPath();
+            c.moveTo(tl[k - 1].x, tl[k - 1].y);
+            c.lineTo(tl[k].x, tl[k].y);
+            c.stroke();
+          }
+        }
+      } else if (this.trails[s.id]) delete this.trails[s.id];
       // the sonar return: a point of light
       if (S.m > 0.001 || S.fl > 0.01) {
-        const pr = 2 + 3 * S.m + 10 * S.fl;
-        glow(c, S.x, S.y, pr * 3, ink ? oklchToRgb(ROUTE_LIGHT[p.route]) : rgb, (0.5 * S.m + S.fl) * (1 - S.gl * 0.6));
+        const pr = 3 + 4 * S.m + 10 * S.fl;
+        glow(c, S.x, S.y, pr * 3.2, ink ? oklchToRgb(ROUTE_LIGHT[p.route]) : rgb, (0.75 * S.m + S.fl) * (1 - S.gl * 0.5));
         if (S.fl > 0.05) {
           c.strokeStyle = rgba(rgb, 0.6 * S.fl);
           c.beginPath();
@@ -735,6 +783,11 @@ export class World {
         const tg = tr.targets.nodes[s.id];
         c.globalCompositeOperation = 'source-over';
         const col = oklchToRgb(inkWorld ? ROUTE_INK[p.route] : ROUTE_LIGHT[p.route]);
+        if (!inkWorld) {
+          c.globalCompositeOperation = 'lighter';
+          glow(c, S.x, S.y, (tg.diamond ? 26 : tg.w * 0.45) * S.gl, col, 0.22 * S.gl);
+          c.globalCompositeOperation = 'source-over';
+        }
         c.strokeStyle = rgba(col, 0.85 * S.gl);
         c.fillStyle = rgba(pal.rgb.bg, 0.55 * S.gl);
         c.lineWidth = 1.2;
