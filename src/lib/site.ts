@@ -5,9 +5,6 @@
  */
 export const BASE = '/next';
 
-export const NAV = [
-  { href: `${BASE}/`, label: 'home', match: (p: string) => p === `${BASE}` || p === `${BASE}/` },
-  { href: `${BASE}/projects`, label: 'projects', match: (p: string) => p.startsWith(`${BASE}/projects`) },
-] as const;
+// No navbar: home (the shore) and the network are joined by the water. See src/lib/voyage.ts.
 
 export const THEME_STORAGE_KEY = 'c2k-theme'; // shared with the legacy ThemeToggle

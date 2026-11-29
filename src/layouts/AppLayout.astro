@@ -3,12 +3,14 @@
  * The new shell. Every ported page renders inside this.
  * - loads src/styles/app.css (Tailwind + tokens); legacy global.css is NOT loaded
  * - applies the saved theme before first paint
- * - header (mark, sliding nav, theme) and the live system strip
+ * - no header: you move between the shore and the network over the water (src/lib/voyage.ts)
+ * - a quiet theme toggle in the corner, and the live system strip
  */
 import '@/styles/app.css';
-import { SiteHeader } from '@/components/system/SiteHeader';
+import { ThemeToggle } from '@/components/system/ThemeToggle';
 import { SystemStrip } from '@/components/system/SystemStrip';
-import { BASE, THEME_STORAGE_KEY } from '@/lib/site';
+import { THEME_STORAGE_KEY } from '@/lib/site';
+import { VOYAGE_KEY } from '@/lib/voyage';
 
 interface Props {
   title?: string;
@@ -17,9 +19,11 @@ interface Props {
   bleed?: boolean;
   /** hide the bottom system strip (e.g. a page that already shows live system data) */
   hideStrip?: boolean;
+  /** where the theme toggle sits: 'corner' everywhere, or 'mobile' when the page shows its own on desktop */
+  toggle?: 'corner' | 'mobile';
 }
 
-const { title, description = 'Christopher Keesey — the systems I build, live.', bleed = false, hideStrip = false } = Astro.props;
+const { title, description = 'Christopher Keesey — the systems I build, live.', bleed = false, hideStrip = false, toggle = 'corner' } = Astro.props;
 const pageTitle = title ? `${title} · c2k` : 'c2k';
 ---
 
@@ -37,10 +41,30 @@ const pageTitle = title ? `${title} · c2k` : 'c2k';
     <script is:inline define:vars={{ key: THEME_STORAGE_KEY }}>
       if (localStorage.getItem(key) === 'warm') document.documentElement.dataset.theme = 'warm';
     </script>
+    <script is:inline define:vars={{ vkey: VOYAGE_KEY }}>
+      // arriving from the water: scale the view transition around the point we left from
+      try {
+        const v = JSON.parse(sessionStorage.getItem(vkey) || 'null');
+        sessionStorage.removeItem(vkey);
+        if (v && Date.now() - v.t < 6000) {
+          const d = document.documentElement;
+          d.dataset.voyage = v.kind;
+          if (v.id) d.dataset.voyageId = v.id;
+          d.style.setProperty('--vy-x', v.x + 'px');
+          d.style.setProperty('--vy-y', v.y + 'px');
+          addEventListener('pagereveal', (e) => {
+            const done = () => delete d.dataset.voyage;
+            e.viewTransition ? e.viewTransition.finished.then(done, done) : done();
+          }, { once: true });
+        }
+      } catch {}
+    </script>
   </head>
   <body class="flex min-h-dvh flex-col">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-sm focus:bg-popover focus:px-3 focus:py-2 focus:text-sm">Skip to content</a>
-    <SiteHeader client:load pathname={Astro.url.pathname} homeHref={`${BASE}/`} />
+    <div class:list={['absolute top-3 right-4 z-40', toggle === 'mobile' && 'lg:hidden']}>
+      <ThemeToggle client:idle />
+    </div>
     <main id="main" class:list={['flex-1', !bleed && 'mx-auto w-full max-w-screen-xl px-4 py-10 sm:px-6 lg:py-16']}>
       <slot />
     </main>

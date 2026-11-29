@@ -9,6 +9,7 @@ import Decode from '@/components/system/Decode.astro';
 import OceanWindow from '@/components/home/OceanWindow';
 import RotatingQuote from '@/components/home/RotatingQuote';
 import HomeBoard from '@/components/home/HomeBoard';
+import { PROJECTS } from '@/data/projects';
 
 const LINKS = [
   { label: 'github', href: 'https://github.com/c2keesey' },
@@ -18,10 +19,11 @@ const LINKS = [
 ---
 
 <AppLayout description="Christopher Keesey: CTO and context engineer at MAIA Analytics, Outer Sunset, SF.">
-  <OceanWindow client:only="react" swells />
+  <OceanWindow client:only="react" swells total={PROJECTS.length} />
 
-  <div class="mx-auto max-w-5xl">
-    <section class="pt-2 pb-10 lg:pt-8 lg:pb-14">
+  <!-- content sits above the water's doorways; the gaps between panels are still open water -->
+  <div class="relative z-[2] mx-auto max-w-5xl" data-water>
+    <section class="pt-2 pb-10 lg:pt-8 lg:pb-14" data-water>
       <Decode
         as="h1"
         text="CHRISTOPHER CARSON KEESEY"
@@ -51,6 +53,9 @@ const LINKS = [
 
     <HomeBoard client:load />
   </div>
+
+  <!-- open water: scroll past the panels and nothing stands between you and the swells -->
+  <div data-water class="h-[58dvh] lg:h-[42dvh]" aria-hidden="true"></div>
 </AppLayout>
 
 <style is:global>

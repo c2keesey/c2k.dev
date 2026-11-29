@@ -2,6 +2,8 @@ import * as React from 'react';
 import { Panel, PanelBody, PanelHeader, Readout, RelativeTime, StatusDot } from '@/components/system';
 import { useNetworkLive } from '@/components/network/shared';
 import type { ActivityRepo } from '@/lib/live';
+import { PROJECTS } from '@/data/projects';
+import { dive, projectIdForRepo } from '@/lib/voyage';
 import { MaiaFeature } from './MaiaFeature';
 
 /**
@@ -12,8 +14,8 @@ import { MaiaFeature } from './MaiaFeature';
 export default function HomeBoard() {
   const live = useNetworkLive();
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-8">
-      <div className="flex min-w-0 flex-col gap-6">
+    <div data-water className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-8">
+      <div data-water className="flex min-w-0 flex-col gap-6">
         <Building repos={live.activity?.repos ?? null} />
         <Systems live={live} />
       </div>
@@ -42,17 +44,36 @@ function Building({ repos }: { repos: ActivityRepo[] | null }) {
           <p className="py-1 text-sm text-muted-foreground">Nothing pushed in the last seven days.</p>
         ) : (
           <ul className="flex flex-col">
-            {pub.map((r) => (
-              <li key={r.name}>
-                <a href={r.url} target="_blank" rel="noopener" className="-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 rounded-sm px-2 py-1.5 hover:bg-surface-2">
+            {pub.map((r) => {
+              const id = projectIdForRepo(r.name, PROJECTS);
+              const body = (
+                <>
                   <span className="min-w-0">
-                    <span className="block font-mono text-sm text-foreground">{r.name}</span>
+                    <span className="block font-mono text-sm text-foreground">
+                      {r.name}
+                      {id && <span className="ml-1.5 text-faint-foreground opacity-0 transition-opacity duration-150 group-hover/row:opacity-100">→ station</span>}
+                    </span>
                     {(r.lastCommit || r.description) && <span className="block truncate text-xs text-muted-foreground">{r.lastCommit || r.description}</span>}
                   </span>
                   <RelativeTime date={r.pushedAt} tick={60_000} className="chrome" />
-                </a>
-              </li>
-            ))}
+                </>
+              );
+              const cls = 'group/row -mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 rounded-sm px-2 py-1.5 hover:bg-surface-2';
+              return (
+                <li key={r.name}>
+                  {id ? (
+                    // a repo with a station on the network rides out to it, like its swell does
+                    <a href={`/next/projects#${id}`} className={cls} onClick={(e) => { e.preventDefault(); dive(e.clientX, e.clientY, id); }}>
+                      {body}
+                    </a>
+                  ) : (
+                    <a href={r.url} target="_blank" rel="noopener" className={cls}>
+                      {body}
+                    </a>
+                  )}
+                </li>
+              );
+            })}
             {priv.length > 0 && (
               <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-1.5">
                 <span className="font-mono text-sm text-muted-foreground">
@@ -63,7 +84,16 @@ function Building({ repos }: { repos: ActivityRepo[] | null }) {
             )}
           </ul>
         )}
-        <p className="chrome mt-3 border-t border-border pt-2.5">each push is a swell on the water; it reaches the shore 24h later</p>
+        <div className="mt-3 flex items-baseline justify-between gap-4 border-t border-border pt-2.5">
+          <p className="chrome">each push is a swell on the water; it reaches the shore 24h later. click one to ride it out</p>
+          <a
+            href="/next/projects"
+            className="chrome shrink-0 text-muted-foreground hover:text-primary"
+            onClick={(e) => { e.preventDefault(); dive(e.clientX, e.clientY); }}
+          >
+            the network →
+          </a>
+        </div>
       </PanelBody>
     </Panel>
   );

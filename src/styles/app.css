@@ -357,3 +357,121 @@
 .text-sunset .decode-idle {
   -webkit-text-fill-color: transparent;
 }
+
+/* ───────────── Voyage: shore ⇄ network (cross-document view transitions) ─────────────
+   No navbar. You head out over the water and come back to the shore; src/lib/voyage.ts
+   records where you clicked and AppLayout sets data-voyage + --vy-x/--vy-y before first
+   paint, so both snapshots scale around that exact point. */
+@view-transition {
+  navigation: auto;
+}
+html[data-voyage]::view-transition-group(root) {
+  animation-duration: 1210ms;
+}
+html[data-voyage]::view-transition-old(root),
+html[data-voyage]::view-transition-new(root) {
+  transform-origin: var(--vy-x, 50%) var(--vy-y, 60%);
+  mix-blend-mode: normal;
+}
+/* dive: fly into the point on the water; the network opens out of it */
+html[data-voyage="dive"]::view-transition-old(root) {
+  animation: vy-dive-out 700ms cubic-bezier(0.55, 0, 0.85, 0.35) both;
+}
+html[data-voyage="dive"]::view-transition-new(root) {
+  animation: vy-dive-in 950ms cubic-bezier(0.2, 0.8, 0.2, 1) 260ms both;
+}
+/* surface: the reverse. The network falls away into the horizon; the shore settles back */
+html[data-voyage="surface"]::view-transition-old(root) {
+  animation: vy-surface-out 700ms cubic-bezier(0.55, 0, 0.85, 0.35) both;
+}
+html[data-voyage="surface"]::view-transition-new(root) {
+  animation: vy-surface-in 950ms cubic-bezier(0.2, 0.8, 0.2, 1) 260ms both;
+}
+@keyframes vy-dive-out {
+  to { transform: scale(3.4); opacity: 0; filter: blur(10px); }
+}
+@keyframes vy-dive-in {
+  from { transform: scale(0.18); opacity: 0; filter: blur(8px); }
+}
+@keyframes vy-surface-out {
+  to { transform: scale(0.18); opacity: 0; filter: blur(8px); }
+}
+@keyframes vy-surface-in {
+  from { transform: scale(3.4); opacity: 0; filter: blur(10px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-voyage]::view-transition-old(root),
+  html[data-voyage]::view-transition-new(root) {
+    animation: none;
+  }
+}
+
+/* Doorways on the water (OceanWindow). Labels are real links, positioned every frame. */
+.ocean-doors .swell-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  padding: 2px 4px;
+  border-radius: var(--radius-xs, 2px);
+  font: 11px/1.2 "JetBrains Mono Variable", ui-monospace, monospace;
+  white-space: nowrap;
+  text-decoration: none;
+  will-change: transform;
+  transition: background-color 150ms ease-out;
+}
+.ocean-doors .swell-label::after {
+  content: " →";
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+.ocean-doors .swell-label:hover,
+.ocean-doors .swell-label:focus-visible {
+  background: color-mix(in oklch, var(--background) 70%, transparent);
+}
+.ocean-doors .swell-label:hover::after,
+.ocean-doors .swell-label:focus-visible::after {
+  opacity: 1;
+}
+.ocean-doors .horizon-door {
+  position: absolute;
+  top: 0;
+  left: clamp(16px, 4vw, 48px);
+  /* lives in the margin beside the page's column, so the content never covers it */
+  max-width: max(150px, calc(50vw - 32rem - clamp(16px, 4vw, 48px) - 12px));
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px 7px;
+  translate: 0 -100%;
+  font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+  text-decoration: none;
+  will-change: transform;
+}
+.horizon-door-name {
+  font-size: 12px;
+  color: var(--foreground);
+  opacity: 0.75;
+  transition: opacity 150ms ease-out;
+}
+.horizon-door-name::after {
+  content: "→";
+  display: inline-block;
+  margin-left: 0.5ch;
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.horizon-door-sub {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--faint-foreground, var(--muted-foreground));
+}
+.horizon-door:hover .horizon-door-name,
+.horizon-door:focus-visible .horizon-door-name,
+.horizon-door[data-hot="1"] .horizon-door-name {
+  opacity: 1;
+}
+.horizon-door:hover .horizon-door-name::after,
+.horizon-door[data-hot="1"] .horizon-door-name::after {
+  transform: translateX(4px);
+}

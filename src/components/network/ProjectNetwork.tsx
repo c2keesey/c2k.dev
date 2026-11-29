@@ -11,8 +11,11 @@ import {
   StatusBadge,
   StatusDot,
   STATUS_META,
+  ThemeToggle,
   type Route,
 } from '@/components/system';
+import { surface } from '@/lib/voyage';
+import ShoreLink from './ShoreLink';
 import { cn } from '@/lib/utils';
 import { prefersReducedMotion } from '@/lib/scramble';
 import { NetworkOptimizer } from '@/game/optimizer';
@@ -69,11 +72,37 @@ export default function ProjectNetwork() {
     setHovered(null);
   }, []);
 
-  // /projects#maia (linked from the home page's line map) opens that node
+  // /projects#maia (a swell ridden in from the shore) opens that node
   React.useEffect(() => {
     const id = decodeURIComponent(location.hash.slice(1));
     if (id && PROJECT_BY_ID[id]) select(id);
   }, [select]);
+
+  // Arriving from the water: the camera comes in close on the station you rode out to,
+  // then pulls back to the whole map, so you see where it sits in the network.
+  const arrived = React.useRef(false);
+  React.useEffect(() => {
+    if (arrived.current || !size || !mapRef.current) return;
+    const d = document.documentElement;
+    const id = d.dataset.voyageId;
+    if (d.dataset.voyage !== 'dive' && !id) return;
+    arrived.current = true;
+    if (prefersReducedMotion()) return;
+    const map = mapRef.current;
+    const frame = map.getBoundingClientRect();
+    const station = id ? document.querySelector<HTMLElement>(`[aria-controls="node-${id}"]`) : null;
+    const r = station?.getBoundingClientRect();
+    const ox = r ? r.left + r.width / 2 - frame.left : frame.width / 2;
+    const oy = r ? r.top + r.height / 2 - frame.top : frame.height / 2;
+    map.animate(
+      [
+        { transform: `scale(${id ? 2.1 : 1.35})`, transformOrigin: `${ox}px ${oy}px` },
+        { transform: 'scale(1)', transformOrigin: `${ox}px ${oy}px` },
+      ],
+      { duration: id ? 1500 : 1100, easing: 'cubic-bezier(.2,.8,.2,1)', delay: 250 },
+    );
+    delete d.dataset.voyageId;
+  }, [size]);
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -82,6 +111,7 @@ export default function ProjectNetwork() {
       else if (docked) setDocked(false);
       else if (selected) select(null);
       else if (routeFocus) setRouteFocus(null);
+      else surface(); // nothing left open on the map: head back to the shore
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -441,7 +471,9 @@ function Header({ live }: { live: NetworkLive }) {
           last sync{' '}
           <span className="text-muted-foreground">{live.systemSyncedAt ? <RelativeTime date={live.systemSyncedAt} tick={1000} /> : '--'}</span>
         </span>
+        <ThemeToggle />
       </div>
+      <ShoreLink inline />
     </div>
   );
 }
