@@ -2,14 +2,6 @@ export const prerender = false;
 
 const GITHUB_USERNAME = 'c2keesey';
 
-// Override URLs for private repos or repos with dedicated websites
-const URL_OVERRIDES: Record<string, string> = {
-  'maia-analytics': 'https://maia-analytics.com',
-};
-
-// Repos that should never show commit messages publicly
-const HIDE_COMMITS: Set<string> = new Set(['maia-analytics']);
-
 interface GHEvent {
   type: string;
   repo: { name: string };
@@ -19,6 +11,7 @@ interface GHEvent {
 
 interface GHRepo {
   description: string | null;
+  private: boolean;
 }
 
 export async function GET() {
@@ -87,7 +80,7 @@ export async function GET() {
     }
 
     // Fetch repo descriptions and last commit messages in parallel
-    const repos = await Promise.all(repoNames.map(async (r) => {
+    const pushed = await Promise.all(repoNames.map(async (r) => {
       const [repoRes, commitRes] = await Promise.all([
         fetch(`https://api.github.com/repos/${r.fullName}`, { headers, signal: AbortSignal.timeout(3000) }).catch(() => null),
         r.head ? fetch(`https://api.github.com/repos/${r.fullName}/commits/${r.head}`, { headers, signal: AbortSignal.timeout(3000) }).catch(() => null) : null,
@@ -97,17 +90,19 @@ export async function GET() {
       const commitData = commitRes?.ok ? await commitRes.json() as { commit: { message: string } } : null;
       const lastCommit = commitData?.commit?.message?.split('\n')[0] ?? '';
 
-      const isPrivate = (repoData as { private?: boolean } | null)?.private ?? false;
-      const hideCommit = isPrivate || HIDE_COMMITS.has(r.name);
+      // A failed lookup counts as private: the events feed is authenticated and includes private repos.
+      if (repoData?.private !== false) return null;
+
       return {
         name: r.name,
-        url: URL_OVERRIDES[r.name] ?? (isPrivate ? '#' : `https://github.com/${r.fullName}`),
-        description: repoData?.description ?? '',
-        lastCommit: hideCommit ? '' : lastCommit,
+        url: `https://github.com/${r.fullName}`,
+        description: repoData.description ?? '',
+        lastCommit,
         pushedAt: r.pushedAt,
       };
     }));
 
+    const repos = pushed.filter((r) => r !== null);
     return json({ repos, totalPushes, pushesByDay });
   } catch {
     return json({ repos: [], totalPushes: 0, pushesByDay: [0,0,0,0,0,0,0] });
