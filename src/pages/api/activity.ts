@@ -10,9 +10,28 @@ interface GHEvent {
 }
 
 interface GHRepo {
+  name: string;
+  full_name: string;
   description: string | null;
   private: boolean;
+  fork: boolean;
+  archived: boolean;
+  pushed_at: string;
 }
+
+interface GHCommit {
+  commit: { message: string };
+}
+
+interface PublicRepo {
+  fullName: string;
+  name: string;
+  description: string;
+  head?: string;
+  pushedAt: string;
+}
+
+const MAX_REPOS = 4;
 
 export async function GET() {
   try {
@@ -70,42 +89,77 @@ export async function GET() {
       repoNames.push({ fullName: e.repo.name, name, head: e.payload?.head, pushedAt: e.created_at });
     }
 
-    // If nothing in 24h, fall back to most recent push
-    if (repoNames.length === 0) {
-      const push = events.find(e => e.type === 'PushEvent');
-      if (push) {
-        const name = push.repo.name.replace(`${GITHUB_USERNAME}/`, '');
-        repoNames.push({ fullName: push.repo.name, name, head: push.payload?.head, pushedAt: push.created_at });
+    // Classify each pushed repo. A failed lookup counts as private: the events
+    // feed is authenticated and includes private repos, so never name a repo we
+    // could not confirm is public.
+    const pushCount = new Map<string, number>();
+    for (const e of events) {
+      if (e.type !== 'PushEvent' || new Date(e.created_at).getTime() < cutoff) continue;
+      pushCount.set(e.repo.name, (pushCount.get(e.repo.name) ?? 0) + 1);
+    }
+
+    const classified = await Promise.all(repoNames.map(async (r) => {
+      const repoRes = await fetch(`https://api.github.com/repos/${r.fullName}`, { headers, signal: AbortSignal.timeout(3000) }).catch(() => null);
+      const repoData = repoRes?.ok ? await repoRes.json() as GHRepo : null;
+      return { ...r, repoData };
+    }));
+
+    const publicRepos = new Map<string, PublicRepo>();
+    let privateRepos = 0;
+    let privatePushes = 0;
+    for (const r of classified) {
+      if (r.repoData?.private !== false) {
+        privateRepos++;
+        privatePushes += pushCount.get(r.fullName) ?? 0;
+        continue;
+      }
+      if (r.repoData.fork) continue;
+      publicRepos.set(r.name, { fullName: r.fullName, name: r.name, description: r.repoData.description ?? '', head: r.head, pushedAt: r.pushedAt });
+    }
+
+    // The events feed misses some pushes, so also take public repos by pushed_at.
+    const listRes = await fetch(
+      `https://api.github.com/users/${GITHUB_USERNAME}/repos?type=owner&sort=pushed&per_page=30`,
+      { headers, signal: AbortSignal.timeout(5000) }
+    ).catch(() => null);
+    const listed = listRes?.ok ? (await listRes.json() as GHRepo[]).filter((r) => r.private === false && !r.fork && !r.archived) : [];
+    for (const r of listed) {
+      if (publicRepos.has(r.name)) continue;
+      if (new Date(r.pushed_at).getTime() >= cutoff) {
+        publicRepos.set(r.name, { fullName: r.full_name, name: r.name, description: r.description ?? '', pushedAt: r.pushed_at });
       }
     }
 
-    // Fetch repo descriptions and last commit messages in parallel
-    const pushed = await Promise.all(repoNames.map(async (r) => {
-      const [repoRes, commitRes] = await Promise.all([
-        fetch(`https://api.github.com/repos/${r.fullName}`, { headers, signal: AbortSignal.timeout(3000) }).catch(() => null),
-        r.head ? fetch(`https://api.github.com/repos/${r.fullName}/commits/${r.head}`, { headers, signal: AbortSignal.timeout(3000) }).catch(() => null) : null,
-      ]);
+    // Quiet public week: show the most recent public repo rather than nothing.
+    if (publicRepos.size === 0 && listed.length > 0) {
+      const r = listed[0];
+      publicRepos.set(r.name, { fullName: r.full_name, name: r.name, description: r.description ?? '', pushedAt: r.pushed_at });
+    }
 
-      const repoData = repoRes?.ok ? await repoRes.json() as GHRepo : null;
-      const commitData = commitRes?.ok ? await commitRes.json() as { commit: { message: string } } : null;
-      const lastCommit = commitData?.commit?.message?.split('\n')[0] ?? '';
+    const chosen = [...publicRepos.values()]
+      .sort((a, b) => b.pushedAt.localeCompare(a.pushedAt))
+      .slice(0, MAX_REPOS);
 
-      // A failed lookup counts as private: the events feed is authenticated and includes private repos.
-      if (repoData?.private !== false) return null;
-
+    const repos = await Promise.all(chosen.map(async (r) => {
+      const commitUrl = r.head
+        ? `https://api.github.com/repos/${r.fullName}/commits/${r.head}`
+        : `https://api.github.com/repos/${r.fullName}/commits?per_page=1`;
+      const commitRes = await fetch(commitUrl, { headers, signal: AbortSignal.timeout(3000) }).catch(() => null);
+      const raw = commitRes?.ok ? await commitRes.json() as GHCommit | GHCommit[] : null;
+      const commit = Array.isArray(raw) ? raw[0] : raw;
       return {
         name: r.name,
         url: `https://github.com/${r.fullName}`,
-        description: repoData.description ?? '',
-        lastCommit,
+        description: r.description,
+        lastCommit: commit?.commit?.message?.split('\n')[0] ?? '',
         pushedAt: r.pushedAt,
       };
     }));
 
-    const repos = pushed.filter((r) => r !== null);
-    return json({ repos, totalPushes, pushesByDay });
+    const privateActivity = { repos: privateRepos, pushes: privatePushes };
+    return json({ repos, private: privateActivity, totalPushes, pushesByDay });
   } catch {
-    return json({ repos: [], totalPushes: 0, pushesByDay: [0,0,0,0,0,0,0] });
+    return json({ repos: [], private: { repos: 0, pushes: 0 }, totalPushes: 0, pushesByDay: [0,0,0,0,0,0,0] });
   }
 }
 

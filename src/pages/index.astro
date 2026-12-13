@@ -716,8 +716,12 @@ import '../styles/global.css';
   if (buildingRepos) {
     fetch('/api/activity')
       .then(r => r.json())
-      .then((data: { repos: Array<{ name: string; url: string; description: string; lastCommit: string; pushedAt: string }> }) => {
-        if (data.repos.length === 0) {
+      .then((data: {
+        repos: Array<{ name: string; url: string; description: string; lastCommit: string; pushedAt: string }>;
+        private?: { repos: number; pushes: number };
+      }) => {
+        const priv = data.private ?? { repos: 0, pushes: 0 };
+        if (data.repos.length === 0 && priv.repos === 0) {
           buildingSection?.remove();
           return;
         }
@@ -755,6 +759,39 @@ import '../styles/global.css';
           row.appendChild(time);
           buildingRepos.appendChild(row);
         });
+
+        // Private work: counts only, never names.
+        if (priv.repos > 0) {
+          const row = document.createElement('div');
+          row.className = 'building-row building-row-private';
+          row.style.animationDelay = `${data.repos.length * 120}ms`;
+
+          const dot = document.createElement('span');
+          dot.className = 'building-dot';
+
+          const info = document.createElement('span');
+          info.className = 'building-info';
+
+          const name = document.createElement('span');
+          name.className = 'building-name';
+          name.textContent = `${data.repos.length > 0 ? '+ ' : ''}${priv.repos} private repo${priv.repos === 1 ? '' : 's'}`;
+
+          const detail = document.createElement('span');
+          detail.className = 'building-commit';
+          detail.textContent = `${priv.pushes} push${priv.pushes === 1 ? '' : 'es'} this week · names redacted`;
+
+          info.appendChild(name);
+          info.appendChild(detail);
+
+          const time = document.createElement('span');
+          time.className = 'building-time';
+          time.textContent = '';
+
+          row.appendChild(dot);
+          row.appendChild(info);
+          row.appendChild(time);
+          buildingRepos.appendChild(row);
+        }
       })
       .catch(() => buildingSection?.remove());
   }
@@ -1027,6 +1064,27 @@ import '../styles/global.css';
 
   .building-row:hover .building-time {
     color: var(--text-tertiary);
+  }
+
+  .building-row-private {
+    cursor: default;
+  }
+
+  .building-row-private:hover {
+    background: none;
+  }
+
+  .building-row-private .building-dot {
+    background: var(--orange);
+    opacity: 0.5;
+  }
+
+  .building-row-private .building-name {
+    color: var(--text-tertiary);
+  }
+
+  .building-row-private .building-commit {
+    letter-spacing: 0.02em;
   }
 
   /* Home grid — two columns on desktop */
