@@ -1,6 +1,8 @@
 export const prerender = false;
 
-const DASHBOARD_URL = 'http://localhost:3000';
+// The OptiPlex dashboard this panel reports on. The site itself runs on mi-casa
+// since 2026-12-17 and reaches the dashboard over the tailnet (C2K_DASHBOARD_URL).
+const DASHBOARD_URL = process.env.C2K_DASHBOARD_URL || 'http://localhost:3000';
 
 interface HealthData {
   cpu: { percent: number };
