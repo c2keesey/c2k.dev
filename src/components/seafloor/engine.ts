@@ -110,6 +110,14 @@ export class SeafloorEngine {
   private glowMaterials: THREE.ShaderMaterial[] = [];
   private additive = true;
   private dirty = true;
+  /** everything on the seabed: not drawn while there is too much water in the way to see it */
+  private floor: THREE.Object3D[] = [];
+  private warm = false;
+  private warming = false;
+  /** drawing resolution, stepped down when this machine can't keep up */
+  private res = 1;
+  private avg = 16;
+  private frames = 0;
 
   onProject: ((p: Projected) => void) | null = null;
   onArrive: (() => void) | null = null;
@@ -270,6 +278,7 @@ export class SeafloorEngine {
     );
     terrain.frustumCulled = false;
     this.scene.add(terrain);
+    this.floor.push(terrain);
 
     // cables: two vertices per sample, extruded to a screen-space ribbon in the shader
     const cg = new THREE.BufferGeometry();
@@ -308,6 +317,7 @@ export class SeafloorEngine {
     cables.frustumCulled = false;
     cables.renderOrder = 2;
     this.scene.add(cables);
+    this.floor.push(cables);
 
     // a soft halo under each cable, so the network reads as light lying on the seabed
     const glowMat = new THREE.ShaderMaterial({
@@ -326,6 +336,7 @@ export class SeafloorEngine {
     halo.frustumCulled = false;
     halo.renderOrder = 1;
     this.scene.add(halo);
+    this.floor.push(halo);
 
     // packets of light
     const PER = 3;
@@ -360,6 +371,7 @@ export class SeafloorEngine {
     packets.frustumCulled = false;
     packets.renderOrder = 3;
     this.scene.add(packets);
+    this.floor.push(packets);
 
     // summit lights and vents
     const VENT = 28;
@@ -392,6 +404,7 @@ export class SeafloorEngine {
     summits.frustumCulled = false;
     summits.renderOrder = 4;
     this.scene.add(summits);
+    this.floor.push(summits);
 
     // marine snow: what the seamounts are made of, on its way down. One flake for each
     // commit in the survey, in its project's colour; none until the survey is in.
@@ -445,7 +458,7 @@ export class SeafloorEngine {
     this.W = w;
     this.H = h;
     this.dpr = Math.min(window.devicePixelRatio || 1, this.opts.mobile ? 2 : 1.75);
-    this.renderer.setPixelRatio(this.dpr);
+    this.renderer.setPixelRatio(Math.max(1, this.dpr * this.res));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -484,6 +497,7 @@ export class SeafloorEngine {
       this.speed[i] = 38 / Math.max(120, Math.hypot(b.x - a.x, b.y - a.y) * 1.15);
     });
     this.dirty = true;
+    this.warmUp();
   }
 
   setMounts(mounts: Mount[]) {
@@ -616,7 +630,16 @@ export class SeafloorEngine {
 
   private frame = (now: number) => {
     this.raf = 0;
-    const dt = Math.min(0.05, (now - this.last) / 1000);
+    const raw = now - this.last;
+    const dt = Math.min(0.05, raw / 1000);
+    if (raw > 0 && raw < 200) this.avg = this.avg * 0.95 + raw * 0.05;
+    if (++this.frames > 75) {
+      this.frames = 0;
+      if (this.avg > 21 && this.dpr * this.res > 1.01) {
+        this.res = Math.max(1 / this.dpr, this.res - 0.2);
+        this.renderer.setPixelRatio(Math.max(1, this.dpr * this.res));
+      }
+    }
     this.last = now;
     const visible = this.descent > WAKE && !document.hidden;
     const animating = this.m !== this.mTarget || (this.sweep.start > 0 && now - this.sweep.start < this.sweep.dur + 400);
@@ -640,6 +663,22 @@ export class SeafloorEngine {
     }
   };
 
+  /**
+   * Draw one whole frame while nobody can see this canvas, so the shaders are compiled and
+   * the seabed is on the GPU before the lens goes under, not at the moment it does.
+   */
+  private warmUp() {
+    if (this.warm) return;
+    this.warm = true;
+    if (this.descent > WAKE) return;
+    this.warming = true;
+    this.update(performance.now(), 0);
+    this.warming = false;
+    this.renderer.render(this.scene, this.camera);
+    this.renderer.clear();
+    this.camInit = false;
+  }
+
   /** render one frame now (reduced motion, resize) */
   renderOnce() {
     if (this.descent <= WAKE) return;
@@ -653,6 +692,8 @@ export class SeafloorEngine {
     const d = this.descent;
     const m = this.m;
     const em = ease(m);
+    const floorInSight = d > 0.57 || m > 0;
+    for (const o of this.floor) o.visible = floorInSight || this.warming;
     const flat = smoothstep(0.12, 0.72, m);
     const posT = smoothstep(0.08, 0.78, m);
     const u = this.u;
@@ -810,14 +851,14 @@ export class SeafloorEngine {
     this.cableGlow.uniforms.uAlpha.value = cableA * lerp(0.22, 0.1, day) * (1 - em * 0.6);
     this.cableGlow.uniforms.uWidth.value = lerp(7, 3, em) * (this.opts.mobile ? 1.2 : 1);
     this.packetMat.uniforms.uAlpha.value = cableA * (this.opts.reducedMotion ? 0.5 : 1);
-    this.packetMat.uniforms.uSize.value = 7 * this.dpr;
+    this.packetMat.uniforms.uSize.value = 7 * Math.max(1, this.dpr * this.res);
     this.packetMat.uniforms.uWhite.value = 0.6;
     this.summitMat.uniforms.uAlpha.value = smoothstep(0.82, 0.96, d) * (1 - smoothstep(0.5, 0.85, m));
-    this.summitMat.uniforms.uSize.value = 9 * this.dpr;
+    this.summitMat.uniforms.uSize.value = 9 * Math.max(1, this.dpr * this.res);
     const sinking = smoothstep(DIVE.under, DIVE.lookUp, d) * (1 - smoothstep(0.88, 1, d));
     this.snowMat.uniforms.uAlpha.value = (1 - smoothstep(0.2, 0.7, m)) * (lerp(0.45, 0.35, day) + 0.5 * sinking);
     this.snowMat.uniforms.uTint.value = 0.75 * gone;
-    this.snowMat.uniforms.uSize.value = (2.2 + 1.6 * sinking) * this.dpr;
+    this.snowMat.uniforms.uSize.value = (2.2 + 1.6 * sinking) * Math.max(1, this.dpr * this.res);
     // after dark the drift is bioluminescent: some of it flares when it's disturbed
     this.snowMat.uniforms.uGlow.value = night * (1 - m);
     this.snowMat.blending = night > 0.3 ? THREE.AdditiveBlending : THREE.NormalBlending;

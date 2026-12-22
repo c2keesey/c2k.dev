@@ -63,7 +63,7 @@ function Building({ repos }: { repos: ActivityRepo[] | null }) {
             )}
           </ul>
         )}
-        <p className="chrome mt-3 border-t border-border pt-2.5">each push is a swell, as thick as its commits; it reaches the shore 7 days later</p>
+        <p className="chrome mt-3 border-t border-border pt-2.5">each push is a swell, as tall as its commits; it reaches the shore 7 days later. Private work rides in without a name.</p>
       </PanelBody>
     </Panel>
   );

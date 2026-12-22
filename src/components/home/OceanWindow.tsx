@@ -304,7 +304,7 @@ export default function OceanWindow({ swells = false, dive = false }: { swells?:
           score: (n ?? 0.5) * (0.3 + d),
           y: labelY,
           col,
-          text: `${p.private ? 'private' : p.repo}${n != null && n > 1 ? ` ×${n}` : ''} ${ago(age)}`,
+          text: `${p.private ? 'private' : p.repo}${!p.private && n != null && n > 1 ? ` ×${n}` : ''} ${ago(age)}`,
         });
       }
       ctx!.lineWidth = 1;

@@ -4,8 +4,8 @@ import { ROUTES, type Route } from '@/components/system';
 import { cn } from '@/lib/utils';
 import { useLive } from '@/hooks/use-live';
 import { prefersReducedMotion } from '@/lib/scramble';
-import { getPalette, onPalette, setDeep, startDaylight } from '@/lib/daylight';
-import { DIVE, glideTo, metresAt, onDescent, restY, zoneAt } from '@/lib/descent';
+import { deepPalette, getPalette, onPalette, setDeep, startDaylight } from '@/lib/daylight';
+import { DIVE, darknessAt, glideTo, metresAt, onDescent, restY, zoneAt } from '@/lib/descent';
 import type { TideData } from '@/lib/ocean';
 import { EDGES, EDGES_BY_NODE, PROJECTS, PROJECT_BY_ID } from '@/data/projects';
 import { useNetworkLive } from '@/components/network/shared';
@@ -376,10 +376,11 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
 
   return (
     <>
+      {!glOk && <PlainWater />}
       <canvas ref={canvasRef} aria-hidden className="pointer-events-none fixed inset-0 -z-20 h-full w-full" />
       <div
         ref={stageRef}
-        className={cn('seafloor-stage fixed inset-0 z-10', arrived ? 'is-arrived' : 'pointer-events-none')}
+        className={cn('seafloor-stage fixed inset-0 z-10', arrived ? 'is-arrived' : 'pointer-events-none', !glOk && !arrived && 'invisible')}
         inert={!arrived}
         aria-hidden={!arrived}
       >
@@ -444,6 +445,32 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
       <SoundingLine flakes={mounts.reduce((n, m) => n + (m.commits ?? 0), 0)} />
     </>
   );
+}
+
+/** Without WebGL the dive is still a dive: the hour's water, going dark with the depth. */
+function PlainWater() {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    let last = 0;
+    const paint = (d: number) => {
+      last = d;
+      const el = ref.current;
+      if (!el) return;
+      const under = d > DIVE.wet;
+      el.style.opacity = under ? '1' : '0';
+      if (!under) return;
+      const from = getPalette().rgb.water, to = deepPalette().rgb.background;
+      const k = Math.max(darknessAt(metresAt(d)), 1 - Math.exp(-metresAt(d) / 260));
+      el.style.background = `rgb(${from.map((c, i) => Math.round(c + (to[i] - c) * k)).join(',')})`;
+    };
+    const a = onDescent(paint);
+    const b = onPalette(() => paint(last));
+    return () => {
+      a();
+      b();
+    };
+  }, []);
+  return <div ref={ref} aria-hidden className="pointer-events-none fixed inset-0 -z-20" />;
 }
 
 /* ───────────── controls ───────────── */
