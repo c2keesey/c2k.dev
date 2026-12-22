@@ -136,7 +136,7 @@ export default function Surface() {
       const sunDir = dirOf(sun.alt, sun.az);
       const lowSun = clamp(1 - sunDir[1] * 3, 0, 1);
       const moonUp = p.moon.alt > 0 && !p.light;
-      sea.render({
+      sea!.render({
         cam: c,
         time: t,
         seaAmp: 1 + 0.9 * out,

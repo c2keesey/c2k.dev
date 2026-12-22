@@ -13,6 +13,8 @@
  * During the dive the waterline crosses the lens: below that line this canvas is clear,
  * and the water column underneath shows through.
  */
+import { RIPPLE_N, rippleData } from '@/lib/ripples';
+
 export type V3 = [number, number, number];
 
 export interface SurfaceCam {
@@ -204,6 +206,9 @@ uniform int u_sn;
 // ambient sea: a groundswell rolling in toward the beach, a second swell across it, and
 // wind chop in between; non-harmonic wavelengths and spread directions so no lattice shows
 float g_chop = 1.0; // the chop fades with distance, leaving the long swell lines
+float g_foot = 0.0; // metres of water between one grid row and the next, out where this vertex is
+// a wave the grid can't resolve out there is left out, not drawn as a lattice
+float resolved(float wavelength) { return 1.0 - smoothstep(0.1, 0.42, g_foot / wavelength); }
 float ambient(vec2 p, float t) {
   float h = 0.0;
   // (direction x, direction z, wavelength, amplitude)
@@ -223,7 +228,7 @@ float ambient(vec2 p, float t) {
     vec2 d = normalize(W[i].xy);
     float k = 2.0 * PI / (W[i].z * u_sea.y);
     float om = sqrt(9.81 * k) * 0.8;
-    float a = W[i].w * u_sea.x * (i < 2 ? 1.0 : group * g_chop);
+    float a = W[i].w * u_sea.x * (i < 2 ? 1.0 : group * g_chop) * resolved(W[i].z * u_sea.y);
     h += a * sin(dot(d, p) * k + om * t + float(i) * 2.39);
   }
   return h;
@@ -238,7 +243,7 @@ float setWave(vec4 q, vec2 p, float t, out float e, out float c) {
   float bend = sin(p.x * 0.004 + q.x * 0.37) * 0.35 + sin(p.x * 0.0013 - q.x * 0.11) * 0.5;
   float k = 2.2 / q.z;
   c = cos((p.y - q.x) * k + bend + t * sqrt(9.81 * k) * 0.55);
-  return q.y * e * c;
+  return q.y * e * c * resolved(2.86 * q.z);
 }
 
 float heightOnly(vec2 p, float t) {
@@ -261,6 +266,7 @@ uniform vec2 u_res;
 uniform vec4 u_cam;
 uniform float u_time;
 uniform float u_hy;      // horizon row in px
+uniform float u_rows;
 const float PI = 3.14159265;
 ${HEIGHT}
 out vec3 v_world;
@@ -273,7 +279,7 @@ void main() {
   float W = u_res.x, H = u_res.y;
   float sx = mix(-60.0, W + 60.0, a_grid.x);
   float top = max(u_hy + 1.5, -40.0);
-  float sy = mix(top, H + 80.0, pow(a_grid.y, 1.35));
+  float sy = mix(top, H * 1.5 + 80.0, pow(a_grid.y, 1.35));
   float f = u_cam.w;
   float sp = sin(u_cam.z), cp = cos(u_cam.z);
   float v = (H * 0.5 - sy) / f;
@@ -284,6 +290,8 @@ void main() {
   tHit = min(tHit, 9000.0);
   vec2 p = vec2(uu * tHit, u_cam.x + dirZ * tHit);
   g_chop = clamp(1.0 - tHit / 520.0, 0.15, 1.0);
+  float rowPx = max(0.6, 1.35 * pow(max(a_grid.y, 1e-4), 0.35) * (H * 1.5 + 80.0 - top) / u_rows);
+  g_foot = tHit * tHit / (f * max(u_cam.y, 0.2)) * rowPx;
 
   float h = ambient(p, u_time);
   vec3 tint = vec3(0.0);
@@ -294,7 +302,8 @@ void main() {
     if (abs(p.y - q.x) > 2.6 * q.z) continue;
     float e, c;
     h += setWave(q, p, u_time, e, c);
-    float lit = e * max(c, 0.0);
+    // far out a set is too fine to see as waves: it is a band of its colour on the water
+    float lit = e * mix(0.45, max(c, 0.0), resolved(2.86 * q.z));
     if (lit * (0.4 + q.w) > best) {
       best = lit * (0.4 + q.w);
       crest = lit * (0.35 + 0.65 * q.w);
@@ -342,7 +351,17 @@ uniform vec3 u_moonDir;
 uniform float u_moonInt;
 uniform float u_dark;
 uniform float u_shore;
+uniform float u_rough;
+uniform sampler2D u_ripple;
 out vec4 outColor;
+
+// one sheet of wind ripples: a tile 'size' metres across, turned by 'rot', running at 'vel'
+vec2 sheet(vec2 p, float size, float rot, vec2 vel) {
+  float c = cos(rot), s = sin(rot);
+  mat2 R = mat2(c, s, -s, c);
+  vec2 g = texture(u_ripple, R * (p + vel * u_time) / size).rg * 2.0 - 1.0;
+  return g * R;
+}
 
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -354,14 +373,16 @@ void main() {
   lens();
   vec3 cam = vec3(0.0, u_cam.y, u_cam.x);
   vec3 V = normalize(cam - v_world);
-  // fine ripples for the glitter, faded with distance so far water doesn't shimmer
-  float fine = clamp(1.0 - v_dist / 420.0, 0.0, 1.0);
+  // the wind's ripples on the back of the swell: sheets of them crossing at several sizes,
+  // running in with the swell. The texture's own mips thin them out toward the horizon.
   vec2 q = v_world.xz;
-  vec3 N = normalize(v_normal + fine * 0.22 * vec3(
-    sin(q.x * 1.9 + u_time * 1.7) + 0.6 * sin(q.y * 2.7 - u_time * 1.3 + q.x),
-    0.0,
-    cos(q.y * 2.3 + u_time * 1.5) + 0.6 * cos(q.x * 3.1 + u_time * 1.1)
-  ));
+  vec2 rs = sheet(q, 47.0, 0.0, vec2(0.4, 2.1)) * 0.5
+          + sheet(q, 31.0, 0.55, vec2(-0.7, 1.5)) * 0.42
+          + sheet(q, 11.3, -0.35, vec2(0.3, 1.2)) * 0.5
+          + sheet(q, 6.1, 0.8, vec2(-0.5, 0.8)) * 0.42
+          + sheet(q, 2.3, -0.2, vec2(0.15, 0.55)) * 0.36;
+  rs *= 0.34 * (0.75 + 0.25 * u_rough);
+  vec3 N = normalize(vec3(v_normal.x - rs.x, v_normal.y, v_normal.z - rs.y));
   float ndv = max(dot(N, V), 0.0);
   float F = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
   vec3 R = reflect(-V, N);
@@ -382,6 +403,8 @@ void main() {
   vec3 col = mix(body, sky, clamp(F * (u_dark > 0.5 ? 0.92 : 0.8), 0.0, 1.0));
   // a little sky light on every face, so the night sea still has a surface
   col += u_sky[0] * (0.08 + 0.22 * F) * u_dark * (0.6 + 0.4 * clamp(N.y, 0.0, 1.0));
+  // and under a moon the whole sea takes a sheen from it, wherever in the sky it is
+  col += vec3(0.5, 0.56, 0.72) * u_moonInt * u_dark * (0.035 + 0.16 * F);
   // the named crest keeps its colour through the reflection
   col = mix(col, v_tint.rgb, clamp(v_tint.a * 0.34, 0.0, 0.5));
 
@@ -412,6 +435,24 @@ void main() {
 }
 `;
 
+/** The shared ripple tile (src/lib/ripples.ts) as a mip-mapped texture: distance smooths the water by itself. */
+function rippleTexture(gl: WebGL2RenderingContext): WebGLTexture {
+  const N = RIPPLE_N;
+  const data = rippleData();
+  const tex = gl.createTexture()!;
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  // looked at this flat, the water needs its ripples filtered along the view, not just down
+  const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+  if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+  return tex;
+}
+
 export class SurfaceGL {
   gl: WebGL2RenderingContext;
   private sky: WebGLProgram;
@@ -421,6 +462,8 @@ export class SurfaceGL {
   private vb: WebGLBuffer;
   private ib: WebGLBuffer;
   private count = 0;
+  private rows = 200;
+  private ripple: WebGLTexture;
   private locSky: Record<string, WebGLUniformLocation | null> = {};
   private locWater: Record<string, WebGLUniformLocation | null> = {};
   private setBuf = new Float32Array(MAX_SETS * 4);
@@ -436,7 +479,9 @@ export class SurfaceGL {
     // a software rasteriser can't keep up with a full-screen sea; the line sea is kinder there
     const info = gl.getExtension('WEBGL_debug_renderer_info');
     const renderer = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
-    if (/swiftshader|llvmpipe|software/i.test(renderer)) return null;
+    // (?gl draws it anyway: how a machine without a GPU takes stills of the real sea)
+    const forced = typeof location !== 'undefined' && new URLSearchParams(location.search).has('gl');
+    if (!forced && /swiftshader|llvmpipe|software/i.test(renderer)) return null;
     try {
       return new SurfaceGL(gl);
     } catch (e) {
@@ -485,6 +530,7 @@ export class SurfaceGL {
     gl.enableVertexAttribArray(ap);
     gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
 
+    this.ripple = rippleTexture(gl);
     this.vao = gl.createVertexArray()!;
     this.vb = gl.createBuffer()!;
     this.ib = gl.createBuffer()!;
@@ -501,6 +547,7 @@ export class SurfaceGL {
     gl.canvas.height = Math.round(H * dpr);
     const cols = Math.min(340, Math.round(W / 5));
     const rows = Math.min(240, Math.round(H / 4.4));
+    this.rows = rows;
     const verts = new Float32Array((cols + 1) * (rows + 1) * 2);
     let k = 0;
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
@@ -580,6 +627,11 @@ export class SurfaceGL {
       L = this.locWater;
       common(L);
       gl.uniform1f(L.u_hy, hy);
+      gl.uniform1f(L.u_rows, this.rows);
+      gl.uniform1f(L.u_rough, p.seaAmp);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.ripple);
+      gl.uniform1i(L.u_ripple, 0);
       gl.uniform2f(L.u_sea, p.seaAmp, p.seaLen);
       const sets = p.sets.slice(0, MAX_SETS);
       this.setBuf.fill(0);

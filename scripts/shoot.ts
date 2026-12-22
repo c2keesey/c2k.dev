@@ -4,9 +4,17 @@
 import { chromium } from 'playwright';
 const [out, planPath] = process.argv.slice(2);
 const plan = JSON.parse(await Bun.file(planPath).text());
-const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+// A Mac has a GPU behind Metal; a Linux box without one renders WebGL in software.
+const gpuArgs = process.platform === 'darwin'
+  ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
+  : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+// SHOOT_CHROME points at a browser when the installed build is not the one this Playwright expects.
+const browser = await chromium.launch({ args: gpuArgs, ...(process.env.SHOOT_CHROME ? { executablePath: process.env.SHOOT_CHROME } : {}) });
 const errors: string[] = [];
-for (const job of plan) {
+// jobs don't depend on each other: a few at a time (one at a time when measuring frame rate)
+const lanes = plan.some((j: any) => j.steps.some((s: any) => s.fps)) ? 1 : 4;
+const queue = [...plan];
+async function run(job: any) {
   const ctx = await browser.newContext({ viewport: { width: job.w, height: job.h }, deviceScaleFactor: job.dpr ?? 1, reducedMotion: job.reduced ? 'reduce' : 'no-preference', isMobile: !!job.mobile, hasTouch: !!job.mobile, ...(job.video ? { recordVideo: { dir: `${out}/video-${job.name}`, size: { width: job.w, height: job.h } } } : {}) });
   const page = await ctx.newPage();
   page.on('console', (m) => { if ((m.type() === 'error' && !m.text().startsWith('Failed to load resource')) || m.type() === 'warning') errors.push(`[${job.name}] ${m.type()}: ${m.text()}`); });
@@ -82,6 +90,7 @@ for (const job of plan) {
   }
   await ctx.close();
 }
+await Promise.all(Array.from({ length: lanes }, async () => { while (queue.length) await run(queue.shift()); }));
 await browser.close();
 const uniq = [...new Set(errors)];
 console.log(uniq.length ? uniq.join('\n') : 'no console errors');

@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { EDGES, PROJECTS } from '@/data/projects';
 import { deepPalette, lchToRgb, skyLch, type Palette, type RGB } from '@/lib/daylight';
 import { DIVE, darknessAt, metresAt, sunlightAt } from '@/lib/descent';
+import { RIPPLE_N, rippleData } from '@/lib/ripples';
 import {
   CABLE_FRAG,
   CABLE_VERT,
@@ -134,6 +135,14 @@ export class SeafloorEngine {
     noiseTex.magFilter = noiseTex.minFilter = THREE.LinearFilter;
     noiseTex.needsUpdate = true;
 
+    // the surface's ripples, the same tile the sea above is drawn with
+    const rippleTex = new THREE.DataTexture(rippleData(), RIPPLE_N, RIPPLE_N, THREE.RGBAFormat);
+    rippleTex.wrapS = rippleTex.wrapT = THREE.RepeatWrapping;
+    rippleTex.magFilter = THREE.LinearFilter;
+    rippleTex.minFilter = THREE.LinearMipmapLinearFilter;
+    rippleTex.generateMipmaps = true;
+    rippleTex.needsUpdate = true;
+
     const profTex = new THREE.DataTexture(new Uint8Array(64 * N_MOUNTS * 4), 64, N_MOUNTS, THREE.RGBAFormat);
     profTex.magFilter = profTex.minFilter = THREE.LinearFilter;
     profTex.wrapS = profTex.wrapT = THREE.ClampToEdgeWrapping;
@@ -146,6 +155,12 @@ export class SeafloorEngine {
       uMountC: { value: vec4s(N_MOUNTS) },
       uProfiles: { value: profTex },
       uNoise: { value: noiseTex },
+      uRipple: { value: rippleTex },
+      uLightUp: { value: new THREE.Vector3(0, 1, 0) },
+      uGlowA: { value: new THREE.Vector3() },
+      uGlowB: { value: new THREE.Vector3() },
+      uGlowC: { value: new THREE.Vector3() },
+      uGlow: { value: 0 },
       uEdge: { value: vec4s(N_EDGES) },
       uRoute: { value: vec3s(6) },
       uStatus: { value: vec3s(5) },
@@ -215,7 +230,7 @@ export class SeafloorEngine {
     tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     const water = new THREE.Mesh(
       tri,
-      this.mat(WATER_VERT, WATER_FRAG, ['uInvViewProj', 'uCam', 'uSurface', 'uWater', 'uFog', 'uSunCol', 'uSunDir', 'uDepth', 'uShafts', 'uTime', 'uFlat', 'uPage', 'uSky', 'uElTop', 'uSunVec', 'uSunDisc', 'uMoonVec', 'uMoonLit', 'uMetres', 'uWindow'], {
+      this.mat(WATER_VERT, WATER_FRAG, ['uInvViewProj', 'uCam', 'uSurface', 'uWater', 'uFog', 'uSunCol', 'uDepth', 'uShafts', 'uTime', 'uFlat', 'uPage', 'uSky', 'uElTop', 'uSunVec', 'uSunDisc', 'uMoonVec', 'uMoonLit', 'uMetres', 'uWindow', 'uLightUp', 'uRipple', 'uGlowA', 'uGlowB', 'uGlowC', 'uGlow'], {
         depthTest: false,
         depthWrite: false,
       }),
@@ -709,6 +724,16 @@ export class SeafloorEngine {
       return new THREE.Vector3(Math.sin(A) * Math.cos(E), Math.sin(E), -Math.cos(A) * Math.cos(E));
     };
     u.uSunVec.value.copy(vec(p.alt, p.az));
+    u.uGlowA.value.copy(v3(p.rgb.ember));
+    u.uGlowB.value.copy(v3(p.rgb['dusk-pink']));
+    u.uGlowC.value.copy(v3(p.rgb.primary));
+    u.uGlow.value = p.glow * (p.light ? 0.75 : 1);
+    // the light inside the water: bent toward straight down as it crossed the surface
+    // (Snell), so even a sun on the horizon comes down at no more than 48.6 degrees
+    const src = byMoon ? vec(Math.max(0, p.moon.alt), p.moon.az) : vec(Math.max(0, p.alt), p.az);
+    const sinW = Math.hypot(src.x, src.z) / 1.333;
+    const hl = Math.hypot(src.x, src.z) || 1;
+    u.uLightUp.value.set((src.x / hl) * sinW, Math.sqrt(1 - sinW * sinW), (src.z / hl) * sinW);
     u.uSunDisc.value.copy(mixV(v3(p.rgb.ember), new THREE.Vector3(1, 0.96, 0.86), p.day)).multiplyScalar(smoothstep(-1.5, 2, p.alt));
     u.uMoonVec.value.copy(vec(p.moon.alt, p.moon.az));
     u.uMoonLit.value = p.moon.alt > 0 ? p.moon.fraction * (0.25 + 0.75 * p.dark) : 0;
@@ -861,13 +886,17 @@ export class SeafloorEngine {
 
     // the dive: through the surface, a long look back up at the sky through the water,
     // then rolling over and sinking until the floor comes up out of the dark
+    // Under the surface the lens still faces west, the way home does, so the sun that was
+    // setting over the water is the sun you see through it; the turn to the chart's north
+    // happens in the dark, where there is nothing to see it by.
+    const WEST = Math.PI / 2;
     const K: { d: number; p: CamParams }[] = [
-      { d: DIVE.wet, p: { x: 520, y: SURF - 20, z: 2500, pitch: 0.2, yaw: 0.26 } },
-      { d: DIVE.under, p: { x: 500, y: SURF - 60, z: 2440, pitch: 0.62, yaw: 0.25 } },
-      { d: 0.36, p: { x: 470, y: SURF - 150, z: 2360, pitch: 0.98, yaw: 0.23 } },
-      { d: DIVE.lookUp, p: { x: 440, y: SURF - 290, z: 2260, pitch: 0.7, yaw: 0.21 } },
-      { d: 0.56, p: { x: 340, y: 2250, z: 1900, pitch: -0.3, yaw: 0.17 } },
-      { d: 0.7, p: { x: 220, y: 1850, z: 1450, pitch: -0.85, yaw: 0.12 } },
+      { d: DIVE.wet, p: { x: 520, y: SURF - 20, z: 2500, pitch: 0.2, yaw: WEST } },
+      { d: DIVE.under, p: { x: 500, y: SURF - 60, z: 2440, pitch: 0.62, yaw: WEST } },
+      { d: 0.36, p: { x: 470, y: SURF - 150, z: 2360, pitch: 0.98, yaw: WEST - 0.04 } },
+      { d: DIVE.lookUp, p: { x: 440, y: SURF - 290, z: 2260, pitch: 0.7, yaw: WEST - 0.12 } },
+      { d: 0.56, p: { x: 340, y: 2250, z: 1900, pitch: -0.3, yaw: 1.05 } },
+      { d: 0.7, p: { x: 220, y: 1850, z: 1450, pitch: -0.85, yaw: 0.34 } },
       { d: 0.84, p: { x: 90, y: 1450, z: 980, pitch: -1.18, yaw: 0.06 } },
       { d: 1, p: O },
     ];

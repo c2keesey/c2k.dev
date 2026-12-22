@@ -68,22 +68,6 @@ float seabed(vec2 p) {
 `;
 
 
-/* light shafts: beams fanning from the real sun's bearing, converging below toward the
-   antisolar point, the way they look from inside the water */
-export const SHAFTS = /* glsl */ `
-float shafts(vec3 dir, vec2 sunDir, float time) {
-  vec3 L = normalize(vec3(sunDir.x * 0.55, -1.0, sunDir.y * 0.55));
-  vec3 t1 = normalize(cross(L, vec3(0.0, 0.0, 1.0)));
-  vec3 t2 = cross(L, t1);
-  float ang = atan(dot(dir, t2), dot(dir, t1));
-  float along = dot(dir, L);
-  float beams = smoothstep(0.62, 1.0, sin(ang * 13.0 + sin(ang * 3.0 + time * 0.11) * 1.6 + time * 0.05));
-  beams += 0.7 * smoothstep(0.7, 1.0, sin(ang * 29.0 - time * 0.08 + 2.1));
-  float fan = (1.0 - smoothstep(0.86, 0.995, abs(along))) * smoothstep(0.0, 0.55, abs(along));
-  return beams * fan;
-}
-`;
-
 /* ───────────── water volume (the background) ───────────── */
 
 export const WATER_VERT = /* glsl */ `
@@ -94,6 +78,19 @@ void main() {
 }
 `;
 
+/**
+ * The water column, in metres. The lens is uMetres under a surface whose ripples are the
+ * same tile the sea above is drawn with (src/lib/ripples.ts).
+ *
+ * Looking up: inside 48.6 degrees of straight up the light gets out, so the whole sky of
+ * this hour is folded into that circle (Snell's window), broken up by the ripples it comes
+ * through; outside it the surface is a mirror of the water underneath.
+ *
+ * Light shafts: every point in the water is lit by the ray that came down to it from the
+ * real sun (bent to at most 48.6 degrees off vertical on the way in), and that ray is
+ * bright if it entered where the surface was a lens. Summing that along the line of
+ * sight gives beams that lean, converge and drift the way they do, with no beams drawn.
+ */
 export const WATER_FRAG = /* glsl */ `
 uniform mat4 uInvViewProj;
 uniform vec3 uCam;
@@ -101,7 +98,6 @@ uniform vec3 uSurface;    // the lit underside, looking up
 uniform vec3 uWater;      // mid water
 uniform vec3 uFog;        // what the distance fades to at this depth
 uniform vec3 uSunCol;
-uniform vec2 uSunDir;     // horizontal direction the light comes from
 uniform float uDepth;     // 0 at the surface .. 1 at the floor
 uniform float uShafts;    // 0..1 light shafts
 uniform float uTime;
@@ -115,8 +111,13 @@ uniform vec3 uMoonVec;
 uniform float uMoonLit;
 uniform float uMetres;    // metres of water over the lens
 uniform float uWindow;    // how much of the surface is still worth drawing
+uniform vec3 uLightUp;    // toward the light, as it travels inside the water
+uniform sampler2D uRipple;
+uniform vec3 uGlowA;      // the sunset: ember at the sun's foot,
+uniform vec3 uGlowB;      // through pink,
+uniform vec3 uGlowC;      // out to violet
+uniform float uGlow;
 varying vec2 vNdc;
-${SHAFTS}
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
 vec3 skyRamp(float el) {
@@ -127,32 +128,84 @@ vec3 skyRamp(float el) {
   return mix(a, b, clamp(e - float(i), 0.0, 1.0));
 }
 
-// the sky as it is right now, seen along a ray that has left the water
+// the sky as it is right now, seen along a ray that has left the water: the same ramp,
+// the same sunset around the sun's bearing, the same sun and moon as the sea above draws
 vec3 above(vec3 r) {
-  vec3 c = skyRamp(asin(clamp(r.y, 0.0, 1.0)));
+  float el = asin(clamp(r.y, 0.0, 1.0));
+  vec3 c = skyRamp(el);
+  if (uGlow > 0.01) {
+    float az = atan(r.x, -r.z) - atan(uSunVec.x, -uSunVec.z);
+    az = mod(az + 3.14159265, 6.2831853) - 3.14159265;
+    float q = length(vec2(az / 2.1, el)) / 0.62;
+    vec3 g; float k;
+    if (q < 0.28) { float t = q / 0.28; g = mix(uGlowA, uGlowB, t); k = mix(0.5, 0.26, t); }
+    else if (q < 0.62) { float t = (q - 0.28) / 0.34; g = mix(uGlowB, uGlowC, t); k = mix(0.26, 0.09, t); }
+    else { g = uGlowC; k = 0.09 * clamp(1.0 - (q - 0.62) / 0.38, 0.0, 1.0); }
+    c = mix(c, g, k * uGlow);
+  }
   float s = max(dot(r, uSunVec), 0.0);
-  c += uSunDisc * (pow(s, 24.0) * 0.3 + pow(s, 400.0) * 0.9 + smoothstep(0.9990, 0.9996, s) * 2.2) * step(-0.03, uSunVec.y);
+  c += uSunDisc * (pow(s, 40.0) * 0.2 + pow(s, 700.0) * 0.6 + smoothstep(0.9990, 0.9996, s) * 1.6) * step(-0.03, uSunVec.y);
   float m = max(dot(r, uMoonVec), 0.0);
   c += vec3(0.85, 0.88, 1.0) * (smoothstep(0.9993, 0.9997, m) * 1.5 + pow(m, 160.0) * 0.22) * uMoonLit;
   return c;
 }
 
-// slope of the surface at a point (metres): the swell, and chop that blurs out with depth
-vec2 surfaceSlope(vec2 p) {
-  vec2 g = vec2(0.0);
-  vec4 W0 = vec4(0.06, 1.0, 60.0, 0.035);
-  vec4 W1 = vec4(-0.3, 1.0, 37.0, 0.035);
-  vec4 W2 = vec4(0.5, 0.8, 9.0, 0.07);
-  vec4 W3 = vec4(-0.8, 0.6, 3.7, 0.085);
-  vec4 W4 = vec4(0.3, -1.0, 1.7, 0.07);
-  for (int i = 0; i < 5; i++) {
-    vec4 w = i == 0 ? W0 : i == 1 ? W1 : i == 2 ? W2 : i == 3 ? W3 : W4;
-    vec2 d = normalize(w.xy);
-    float k = 6.2832 / w.z;
-    float keep = clamp(w.z * 9.0 / (uMetres + 1.0), 0.0, 1.0);
-    g += d * w.w * keep * cos(dot(d, p) * k + sqrt(9.81 * k) * 0.8 * uTime + float(i) * 2.39);
+vec4 sheet(vec2 p, float size, float rot, vec2 vel, float blur) {
+  float c = cos(rot), s = sin(rot);
+  mat2 R = mat2(c, s, -s, c);
+  vec4 t = texture2D(uRipple, R * (p + vel * uTime) / size, blur);
+  return vec4((t.rg * 2.0 - 1.0) * R, t.b * 2.0 - 1.0, 0.0);
+}
+
+// the surface at a point (metres): xy its slope, z how much it focuses light there.
+// The finest ripples blur out as the lens goes deeper.
+vec3 surfaceAt(vec2 p) {
+  float deep = log2(1.0 + uMetres * 0.12);
+  vec4 a = sheet(p, 47.0, 0.0, vec2(0.4, 2.1), deep * 0.3);
+  vec4 b = sheet(p, 31.0, 0.55, vec2(-0.7, 1.5), deep * 0.3);
+  vec4 c = sheet(p, 11.3, -0.35, vec2(0.3, 1.2), deep * 0.7);
+  vec4 d = sheet(p, 6.1, 0.8, vec2(-0.5, 0.8), deep);
+  vec4 e = sheet(p, 2.3, -0.2, vec2(0.15, 0.55), deep * 1.6);
+  vec2 g = (a.xy * 0.5 + b.xy * 0.42 + c.xy * 0.5 + d.xy * 0.55 + e.xy * 0.8) * 0.46;
+  return vec3(g, (a.z + b.z) * 0.6 + (c.z + d.z) * 0.4);
+}
+
+// how bright the sun's ray is that entered the water at p: where the surface is a lens.
+// 'blur' is how far apart the line of sight is being sampled there, so a beam too thin
+// to catch is averaged, not missed.
+float lens(vec2 p, float blur) {
+  // the level is given outright: neighbouring pixels step differently, so the GPU's own
+  // guess at it would be noise
+  vec2 q = p + vec2(0.3, 1.4) * uTime;
+  float a = textureLod(uRipple, vec2(q.x * 0.98 + q.y * 0.199, q.y * 0.98 - q.x * 0.199) / 23.0, blur).b * 2.0 - 1.0;
+  // most of the surface spreads the light; the beams come from the few places that gather it
+  float v = clamp(0.2 + a * 2.6, 0.0, 1.0);
+  return v * v * v * 6.0;
+}
+
+float shafts(vec3 dir) {
+  float acc = 0.0;
+  // the blur below already averages over each step, so the dither only has to be a whisper
+  float jit = 0.5 + 0.14 * (hash(gl_FragCoord.xy) - 0.5);
+  vec2 at = uCam.xz * 0.02;
+  float t0 = 0.0;
+  // how fast the entry point moves across the surface per metre along the line of sight:
+  // nothing when looking straight up a beam, which is why beams are sharp there
+  float slide = length(dir.xz - uLightUp.xz * (dir.y / uLightUp.y));
+  for (int i = 0; i < 16; i++) {
+    float t1 = 1.1 * pow(float(i) + 1.0, 1.55);
+    float t = mix(t0, t1, jit);
+    float under = uMetres - dir.y * t;
+    if (under > 0.0) {
+      float down = under / uLightUp.y;
+      float blur = log2(max(1.0, slide * (t1 - t0) / 0.09));
+      acc += lens(at + dir.xz * t + uLightUp.xz * down, blur) * exp(-down / 34.0 - t / 26.0) * (t1 - t0);
+    }
+    t0 = t1;
   }
-  return g;
+  // water scatters light mostly onward, so beams are brightest looking up into them
+  float phase = 0.5 + 0.5 * pow(max(dot(dir, uLightUp), 0.0), 3.0);
+  return acc * phase / 26.0;
 }
 
 void main() {
@@ -165,27 +218,27 @@ void main() {
   vec3 col = mix(uFog, uWater, smoothstep(0.12, 0.6, up) * (1.0 - uDepth * 0.85));
   col = mix(col, uSurface, smoothstep(0.1, 0.95, up) * uWindow * 0.35);
 
-  // the surface from below. Inside 48.6 degrees of straight up the rays get out, and the
-  // whole sky is folded into that circle (Snell's window); outside it the surface is a
-  // mirror of the water underneath. Every metre of water in between takes some of it away.
+  // the surface from below
   if (up > 0.004 && uWindow > 0.002) {
     float path = uMetres / up;
-    vec2 sp = dir.xz / up * uMetres + uCam.xz * 0.004;
-    vec2 g = surfaceSlope(sp);
-    vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+    vec3 sf = surfaceAt(dir.xz / up * uMetres + uCam.xz * 0.02);
+    vec3 n = normalize(vec3(-sf.x, 1.0, -sf.y));
     vec3 r = refract(dir, -n, 1.333);
-    vec3 look;
-    vec3 mirror = mix(uFog, uWater, 0.35) * (0.92 + 0.5 * (g.x + g.y));
-    if (dot(r, r) < 0.5) look = mirror;
-    else {
+    // the mirror: the water below, darker the steeper the facet looks down into it
+    vec3 down = reflect(dir, -n);
+    vec3 look = mix(uWater, uFog, clamp(0.35 - down.y * 1.6, 0.0, 1.0)) * (0.9 + 0.35 * sf.z);
+    if (dot(r, r) > 0.5) {
       float F = 0.02 + 0.98 * pow(1.0 - max(dot(r, n), 0.0), 5.0);
-      look = mix(above(r), mirror, F);
+      // a facet that focuses the light is a brighter piece of sky
+      look = mix(above(r) * (1.0 + 0.22 * sf.z), look, F);
     }
-    float T = exp(-path / 46.0);
-    col = mix(col, look, T * uWindow);
+    // water takes the red out first, then everything
+    look *= exp(-path * vec3(0.009, 0.005, 0.004));
+    col = mix(col, look, exp(-path / 60.0) * uWindow);
   }
-  // light shafts in the water column
-  col += uSunCol * shafts(dir, uSunDir, uTime) * uShafts * 0.3;
+  if (uShafts > 0.004) col += (1.0 - clamp(col, 0.0, 1.0)) * uSunCol * mix(vec3(1.0), uWater * 1.8, 0.4) * shafts(dir) * uShafts * 0.75;
+  // the brightest water rolls off instead of clipping
+  col = mix(col, 0.78 + 0.22 * (1.0 - exp(-(col - 0.78) / 0.22)), step(0.78, col));
   col = mix(col, uPage, uFlat);
   // a hair of dither against banding in the deep gradients
   col += (hash(gl_FragCoord.xy + fract(uTime)) - 0.5) / 255.0;
@@ -245,7 +298,6 @@ void main() {
 `;
 
 export const TERRAIN_FRAG = /* glsl */ `
-${SHAFTS}
 uniform vec3 uLow;       // ground colour in the deeps
 uniform vec3 uHigh;      // ground colour on the summits
 uniform vec3 uInk;       // contour ink
@@ -332,7 +384,6 @@ void main() {
   float fog = 1.0 - exp(-dist * uFogDensity);
   col = mix(col, uFog, clamp(fog, 0.0, 1.0));
   // sunlight in the water between here and the floor
-  if (uShafts > 0.001) col += uSunCol * shafts(normalize(vWorld - cameraPosition), uSunDir, uTime) * uShafts * 0.24 * clamp(fog * 1.4, 0.0, 1.0);
 
   // on the way down the floor is out of sight; each sonar ping draws its contours for a moment
   if (uPing.w > 0.001) {
