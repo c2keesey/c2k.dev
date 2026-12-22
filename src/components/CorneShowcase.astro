@@ -60,8 +60,9 @@
 </div>
 
 <script>
-  // Fetch GitHub stats
-  fetch('https://api.github.com/repos/c2keesey/urob-zmk-config-corne')
+  // GitHub stats, asked for once somebody is looking at the board: the page parks this
+  // showcase off screen, and every visitor asking on load would spend their GitHub limit
+  const loadStats = () => fetch('https://api.github.com/repos/c2keesey/urob-zmk-config-corne')
     .then(r => r.json())
     .then(data => {
       const stars = data.stargazers_count ?? 0;
@@ -75,6 +76,15 @@
       }
     })
     .catch(() => {});
+  const statsEl = document.getElementById('crn-stats')?.parentElement;
+  if (statsEl) {
+    const io = new IntersectionObserver((e) => {
+      if (!e.some((x) => x.isIntersecting)) return;
+      io.disconnect();
+      loadStats();
+    });
+    io.observe(statsEl);
+  }
 
   function initCorne() {
     const board = document.getElementById('crn-board');
