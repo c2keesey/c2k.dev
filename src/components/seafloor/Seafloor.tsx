@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { useLive } from '@/hooks/use-live';
 import { prefersReducedMotion } from '@/lib/scramble';
 import { getPalette, onPalette, setDeep, startDaylight } from '@/lib/daylight';
-import { DIVE, darknessAt, glideTo, metresAt, onDescent, restY, zoneAt } from '@/lib/descent';
+import { DIVE, glideTo, metresAt, onDescent, restY, zoneAt } from '@/lib/descent';
 import type { TideData } from '@/lib/ocean';
 import { EDGES, EDGES_BY_NODE, PROJECTS, PROJECT_BY_ID } from '@/data/projects';
 import { useNetworkLive } from '@/components/network/shared';
@@ -207,7 +207,7 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
     return onDescent((d) => {
       engineRef.current?.setDescent(d);
       // past the light, the page's own colours are the deep's
-      setDeep(darknessAt(metresAt(d)) > 0.5);
+      setDeep(metresAt(d) > 170);
       const here = d >= DIVE.arrived;
       setArrived((a) => (a === here ? a : here));
     });
@@ -441,7 +441,7 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
 
       </div>
       {!arrived && <DiveCue />}
-      <SoundingLine />
+      <SoundingLine flakes={mounts.reduce((n, m) => n + (m.commits ?? 0), 0)} />
     </>
   );
 }
@@ -501,7 +501,7 @@ function DiveCue() {
  * over the side; this is the same line paying out, read in metres, with the sea's own
  * zones marked on it.
  */
-function SoundingLine() {
+function SoundingLine({ flakes }: { flakes: number }) {
   const ref = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     const el = ref.current;
@@ -509,6 +509,7 @@ function SoundingLine() {
     const num = el.querySelector<HTMLElement>('[data-m]')!;
     const zone = el.querySelector<HTMLElement>('[data-zone]')!;
     const lead = el.querySelector<HTMLElement>('[data-lead]')!;
+    const note = el.querySelector<HTMLElement>('[data-flakes]')!;
     const fmt = new Intl.NumberFormat('en-US');
     let lastText = '';
     return onDescent((d) => {
@@ -521,6 +522,7 @@ function SoundingLine() {
         lastText = text;
         num.textContent = text;
         zone.textContent = zoneAt(m);
+        note.style.opacity = m > 60 && m < 3600 ? '1' : '0';
       }
       // the lead runs down the line on a square-root scale, so the first metres show
       lead.style.transform = `translateY(${(Math.sqrt(m / 4000) * 100).toFixed(2)}%)`;
@@ -538,6 +540,10 @@ function SoundingLine() {
             </p>
             <p data-zone className="chrome mt-1 whitespace-nowrap">surface</p>
           </div>
+          {/* what's falling past you, and where it's going */}
+          <p data-flakes className={cn('chrome absolute top-9 right-0 w-44 rounded-sm bg-background/70 px-2 py-1 text-right opacity-0 backdrop-blur-sm transition-opacity duration-500 tabular', !flakes && 'hidden')}>
+            {flakes.toLocaleString('en-US')} flakes falling, one for each commit of the last 52 weeks. The seamounts are what they add up to.
+          </p>
         </div>
       </div>
       <div className="relative w-px">

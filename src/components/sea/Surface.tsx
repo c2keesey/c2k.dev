@@ -97,6 +97,12 @@ export default function Surface() {
       const low = smooth(0.02, DIVE.wet + 0.03, d);
       const home = homePose(W, H);
       const pose = { z: home.z + 52 * out ** 1.4, h: home.h + (0.42 - home.h) * low, pitch: home.pitch + (0.035 - home.pitch) * smooth(0, DIVE.wet, d) };
+      // the lens floats: down at the water it rides the swell instead of being buried by it,
+      // and the sea eases as you go out past the break so there is a horizon to go under
+      const calm = 1 - 0.6 * smooth(0.03, DIVE.wet, d);
+      const seaAmp = (1 + 0.5 * out) * calm;
+      const seaLen = 1 + 0.5 * out;
+      pose.h += smooth(0.05, DIVE.wet, d) * swellAt(pose.z, t, seaAmp, seaLen);
       const c = camOf(pose, W, H);
       const hy = horizonY(c);
       const wl = d > DIVE.wet ? H * (1 - smooth(DIVE.wet, DIVE.under, d)) - 8 : H + 200;
@@ -119,14 +125,14 @@ export default function Surface() {
         const w = s.commits == null ? 0.1 : clamp(Math.log1p(s.commits) / Math.log1p(40), 0.08, 1);
         const route = s.private ? null : ROUTE_OF_REPO[s.repo];
         const col = route ? (p.rgb[`route-${route}`] as RGB) : s.private ? (p.rgb.foreground as RGB) : (p.rgb.ember as RGB);
-        waves.push({ z, amp: (0.14 + 0.46 * w) * (1 + 0.8 * out), w: Math.max(2.4, z * 0.075) * (0.8 + 0.5 * w), weight: w, col: v3(col), tint: s.private ? 0 : 1 });
+        waves.push({ z, amp: (0.14 + 0.46 * w) * (1 + 0.4 * out) * calm, w: Math.max(2.4, z * 0.075) * (0.8 + 0.5 * w), weight: w, col: v3(col), tint: s.private ? 0 : 1 });
         const ly = rowOf(c, z);
         if (ly != null && ly > hy + 16 && ly < H - 40) {
           labels.push({
             score: (s.commits ?? 0.5) * (0.3 + (ly - hy) / H),
             y: ly,
             col: s.private ? (p.rgb['muted-foreground'] as RGB) : col,
-            text: `${s.repo}${s.commits != null && s.commits > 1 ? ` ×${s.commits}` : ''} ${ago(age)}`,
+            text: `${s.repo}${!(s.private && s.repo === 'private') && s.commits != null && s.commits > 1 ? ` ×${s.commits}` : ''} ${ago(age)}`,
           });
         }
       }
@@ -139,8 +145,8 @@ export default function Surface() {
       sea!.render({
         cam: c,
         time: t,
-        seaAmp: 1 + 0.9 * out,
-        seaLen: 1 + 0.5 * out,
+        seaAmp,
+        seaLen,
         sky: look.sky,
         elTop: 0.58 * (Math.atan((0.5 * H) / c.f) - home.pitch),
         glow: p.glow * (p.light ? 0.75 : 1),
@@ -342,6 +348,17 @@ const horizonY = (c: SurfaceCam) => c.H / 2 - c.f * Math.tan(c.pitch);
 function homePose(W: number, H: number): Pose {
   const horizon = W < 700 ? 0.66 : 0.62;
   return { z: -3.4, h: 2, pitch: Math.atan(((0.5 - horizon) * H) / focal(W, H)) };
+}
+
+/** height of the long swell under the lens: the first two waves of ambient() in surface-gl */
+function swellAt(z: number, t: number, amp: number, len: number) {
+  let h = 0;
+  const W = [[0.06, 1, 71, 0.26], [-0.17, 1, 43, 0.13]];
+  W.forEach(([dx, dz, wl, a], i) => {
+    const k = (2 * Math.PI) / (wl * len);
+    h += a * amp * Math.sin((dz / Math.hypot(dx, dz)) * z * k + Math.sqrt(9.81 * k) * 0.8 * t + i * 2.39);
+  });
+  return h;
 }
 
 /** the water distance (z) seen at screen row sy */

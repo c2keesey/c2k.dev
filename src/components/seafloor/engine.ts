@@ -36,6 +36,7 @@ import { NOISE_N, ROUTE_KEYS, STATUS_KEYS, cablePaths, makeNoise, seabedCpu, smo
 const FOV = 38;
 /** the descent at which this canvas starts drawing: just before the lens touches the water */
 const WAKE = DIVE.wet - 0.03;
+const MAX_FLAKES = 6000;
 /** world height of the sea surface over the seabed */
 const SURF = 2900;
 const PROJECT_INDEX: Record<string, number> = Object.fromEntries(PROJECTS.map((p, i) => [p.id, i]));
@@ -392,8 +393,9 @@ export class SeafloorEngine {
     summits.renderOrder = 4;
     this.scene.add(summits);
 
-    // marine snow
-    const SN = this.opts.mobile ? 700 : 1600;
+    // marine snow: what the seamounts are made of, on its way down. One flake for each
+    // commit in the survey, in its project's colour; none until the survey is in.
+    const SN = MAX_FLAKES;
     const snowPos = new Float32Array(SN * 3), snowSeed = new Float32Array(SN);
     let seed = 99;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -406,11 +408,14 @@ export class SeafloorEngine {
     const snowG = new THREE.BufferGeometry();
     snowG.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
     snowG.setAttribute('aSeed', new THREE.BufferAttribute(snowSeed, 1));
-    const snowU = { ...this.u, uAlpha: { value: 0.5 }, uSize: { value: 2.2 }, uColor: { value: new THREE.Vector3(1, 1, 1) }, uBio: { value: new THREE.Vector3(0.45, 1, 0.85) }, uGlow: { value: 0 } };
+    snowG.setAttribute('aRoute', new THREE.BufferAttribute(new Float32Array(SN), 1));
+    snowG.setDrawRange(0, 0);
+    this.snowGeo = snowG;
+    const snowU = { ...this.u, uAlpha: { value: 0.5 }, uSize: { value: 2.2 }, uColor: { value: new THREE.Vector3(1, 1, 1) }, uBio: { value: new THREE.Vector3(0.45, 1, 0.85) }, uGlow: { value: 0 }, uTint: { value: 0 } };
     const snowMat = new THREE.ShaderMaterial({
       vertexShader: SNOW_VERT,
       fragmentShader: SNOW_FRAG,
-      uniforms: pick(snowU, ['uTime', 'uSize', 'uCamPos', 'uColor', 'uAlpha', 'uBio', 'uGlow']),
+      uniforms: pick(snowU, ['uTime', 'uSize', 'uCamPos', 'uColor', 'uAlpha', 'uBio', 'uGlow', 'uTint', 'uRoute']),
       transparent: true,
       depthWrite: false,
     });
@@ -432,6 +437,7 @@ export class SeafloorEngine {
   private packetMat!: THREE.ShaderMaterial;
   private summitMat!: THREE.ShaderMaterial;
   private snowMat!: THREE.ShaderMaterial;
+  private snowGeo!: THREE.BufferGeometry;
 
   /* ───────────── inputs ───────────── */
 
@@ -498,6 +504,12 @@ export class SeafloorEngine {
       for (let s = 0; s < 64; s++) m.profile[s] = Math.round(m.profile[s] * 255) / 255;
     });
     tex.needsUpdate = true;
+    // flakes are scattered at random, so handing them out project by project mixes them
+    const flake = this.snowGeo.getAttribute('aRoute') as THREE.BufferAttribute;
+    let n = 0;
+    for (const m of mounts) for (let c = 0; c < (m.commits ?? 0) && n < MAX_FLAKES; c++) (flake.array as Float32Array)[n++] = m.route;
+    flake.needsUpdate = true;
+    this.snowGeo.setDrawRange(0, n);
     EDGES.forEach((e, i) => {
       const E = this.u.uEdge.value[i] as THREE.Vector4;
       E.x = PROJECT_INDEX[e.from];
@@ -803,8 +815,9 @@ export class SeafloorEngine {
     this.summitMat.uniforms.uAlpha.value = smoothstep(0.82, 0.96, d) * (1 - smoothstep(0.5, 0.85, m));
     this.summitMat.uniforms.uSize.value = 9 * this.dpr;
     const sinking = smoothstep(DIVE.under, DIVE.lookUp, d) * (1 - smoothstep(0.88, 1, d));
-    this.snowMat.uniforms.uAlpha.value = (1 - smoothstep(0.2, 0.7, m)) * (lerp(0.45, 0.35, day) + 0.35 * sinking);
-    this.snowMat.uniforms.uSize.value = (2.2 + 0.8 * sinking) * this.dpr;
+    this.snowMat.uniforms.uAlpha.value = (1 - smoothstep(0.2, 0.7, m)) * (lerp(0.45, 0.35, day) + 0.5 * sinking);
+    this.snowMat.uniforms.uTint.value = 0.75 * gone;
+    this.snowMat.uniforms.uSize.value = (2.2 + 1.6 * sinking) * this.dpr;
     // after dark the drift is bioluminescent: some of it flares when it's disturbed
     this.snowMat.uniforms.uGlow.value = night * (1 - m);
     this.snowMat.blending = night > 0.3 ? THREE.AdditiveBlending : THREE.NormalBlending;
@@ -894,9 +907,9 @@ export class SeafloorEngine {
       { d: DIVE.wet, p: { x: 520, y: SURF - 20, z: 2500, pitch: 0.2, yaw: WEST } },
       { d: DIVE.under, p: { x: 500, y: SURF - 60, z: 2440, pitch: 0.62, yaw: WEST } },
       { d: 0.36, p: { x: 470, y: SURF - 150, z: 2360, pitch: 0.98, yaw: WEST - 0.04 } },
-      { d: DIVE.lookUp, p: { x: 440, y: SURF - 290, z: 2260, pitch: 0.7, yaw: WEST - 0.12 } },
-      { d: 0.56, p: { x: 340, y: 2250, z: 1900, pitch: -0.3, yaw: 1.05 } },
-      { d: 0.7, p: { x: 220, y: 1850, z: 1450, pitch: -0.85, yaw: 0.34 } },
+      { d: DIVE.lookUp, p: { x: 440, y: SURF - 290, z: 2260, pitch: 0.7, yaw: WEST - 0.1 } },
+      { d: 0.56, p: { x: 340, y: 2250, z: 1900, pitch: -0.3, yaw: 0.3 } },
+      { d: 0.7, p: { x: 220, y: 1850, z: 1450, pitch: -0.85, yaw: 0.12 } },
       { d: 0.84, p: { x: 90, y: 1450, z: 980, pitch: -1.18, yaw: 0.06 } },
       { d: 1, p: O },
     ];

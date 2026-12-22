@@ -380,7 +380,8 @@ void main() {
           + sheet(q, 31.0, 0.55, vec2(-0.7, 1.5)) * 0.42
           + sheet(q, 11.3, -0.35, vec2(0.3, 1.2)) * 0.5
           + sheet(q, 6.1, 0.8, vec2(-0.5, 0.8)) * 0.42
-          + sheet(q, 2.3, -0.2, vec2(0.15, 0.55)) * 0.36;
+          + sheet(q, 2.3, -0.2, vec2(0.15, 0.55)) * 0.36
+          + sheet(q, 0.71, 0.4, vec2(-0.1, 0.3)) * 0.3; // only there when it's at your chin
   rs *= 0.34 * (0.75 + 0.25 * u_rough);
   vec3 N = normalize(vec3(v_normal.x - rs.x, v_normal.y, v_normal.z - rs.y));
   float ndv = max(dot(N, V), 0.0);
@@ -416,10 +417,13 @@ void main() {
   col += vec3(0.86, 0.88, 0.95) * (pow(md, 420.0) * 1.4 + pow(md, 30.0) * 0.07) * u_moonInt;
 
   // foam: where a big set steepens near the shore, streaked by the wind
-  float n = noise(q * vec2(0.9, 2.4) + vec2(u_time * 0.6, -u_time * 0.9)) * noise(q * 2.7 - u_time * 0.4);
+  // lace, not paint: torn at three sizes, so it holds up when it goes by at arm's length
+  vec2 fq = q + vec2(0.2, 0.9) * u_time;
+  float lace = texture(u_ripple, fq / 9.0).b * 0.5 + texture(u_ripple, fq.yx / 3.1).b * 0.3 + texture(u_ripple, fq / 0.83).b * 0.2;
+  float n = noise(q * vec2(0.5, 1.1) + u_time * 0.3);
   float near = smoothstep(90.0, 8.0, v_world.z - u_shore);
-  float foam = smoothstep(0.5, 0.95, v_crest) * near * smoothstep(0.1, 0.5, n);
-  col = mix(col, u_foam, clamp(foam * 1.2, 0.0, 0.8));
+  float foam = smoothstep(0.5, 0.95, v_crest) * near * smoothstep(0.52, 0.72, lace + 0.12 * n) * smoothstep(1.5, 9.0, v_dist);
+  col = mix(col, u_foam, clamp(foam, 0.0, 0.8));
 
   // the beach: wet sand and the swash line, seen from home
   float beach = smoothstep(u_shore + 0.4, u_shore - 0.6, v_world.z);

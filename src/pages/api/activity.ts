@@ -32,7 +32,8 @@ const HIDE_COMMITS: Set<string> = new Set(['maia-analytics']);
 // - a private repo's name only when projects.ts already names it in public; every other
 //   private repo is reported as "private", with no description, message or link;
 // - nothing that sizes company work: a repo outside my own account (MAIA's org) is
-//   always "private" and its pushes carry no commit count.
+//   always "private", and each of its pushes is reported as one commit whatever it
+//   carried. (Reporting null instead would mark exactly which pushes are the company's.)
 const NAMED = new Set(PROJECTS.map((p) => p.repo).filter((r): r is string => !!r));
 const isCompany = (full: string) => full.split('/')[0].toLowerCase() !== GITHUB_USERNAME.toLowerCase();
 
@@ -60,8 +61,8 @@ interface Store {
   repos: Record<string, { at: number; description: string | null; private: boolean } | null>;
 }
 
-// v2: the cached answer is already scrubbed; an older file's unscrubbed answer is never served
-const DISK = join(tmpdir(), 'c2k-activity-v2.json');
+// v3: the cached answer is already scrubbed; an older file's unscrubbed answer is never served
+const DISK = join(tmpdir(), 'c2k-activity-v3.json');
 const store: Store = (() => {
   const read = (file: string, keepAnswer: boolean): Store | null => {
     try {
@@ -72,7 +73,7 @@ const store: Store = (() => {
     }
   };
   // the older file's counts and repo details are still good (and save GitHub calls); its answer isn't
-  return read(DISK, true) ?? read(join(tmpdir(), 'c2k-activity.json'), false) ?? { lastGood: null, failedAt: 0, counts: {}, commits: {}, repos: {} };
+  return read(DISK, true) ?? read(join(tmpdir(), 'c2k-activity-v2.json'), false) ?? read(join(tmpdir(), 'c2k-activity.json'), false) ?? { lastGood: null, failedAt: 0, counts: {}, commits: {}, repos: {} };
 })();
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 function persist() {
@@ -255,7 +256,7 @@ async function refresh(): Promise<Response> {
     }
 
     // Every push in the window, newest first, for the swells. Unnamed repos ride in as
-    // "private"; company pushes carry no commit count, so they can't be sized.
+    // "private"; company pushes all count as one commit, so they can't be sized or told apart.
     const byKey = new Map(repos.map((r) => [r.key, r]));
     const pushEvents = events.filter((e) => e.type === 'PushEvent' && new Date(e.created_at).getTime() >= cutoff).slice(0, 300);
     const countable = pushEvents.filter((e) => !isCompany(e.repo.name));
@@ -263,7 +264,7 @@ async function refresh(): Promise<Response> {
     const pushes = pushEvents.map((e) => {
       const r = byKey.get(e.repo.name.split('/').pop()!);
       const org = isCompany(e.repo.name);
-      return { repo: r?.name ?? 'private', at: e.created_at, private: r?.private ?? true, commits: org ? null : commitsOf(e) };
+      return { repo: r?.name ?? 'private', at: e.created_at, private: r?.private ?? true, commits: org ? 1 : commitsOf(e) };
     });
 
     const body = { repos: repos.map(({ key: _key, ...r }) => r), totalPushes, pushesByDay, pushes };

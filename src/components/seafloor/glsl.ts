@@ -146,6 +146,8 @@ vec3 above(vec3 r) {
   float s = max(dot(r, uSunVec), 0.0);
   c += uSunDisc * (pow(s, 40.0) * 0.2 + pow(s, 700.0) * 0.6 + smoothstep(0.9990, 0.9996, s) * 1.6) * step(-0.03, uSunVec.y);
   float m = max(dot(r, uMoonVec), 0.0);
+  // a sky with a moon in it isn't black: it is lit from the moon outward
+  c += vec3(0.16, 0.21, 0.32) * (0.35 + 0.65 * m * m) * uMoonLit;
   c += vec3(0.85, 0.88, 1.0) * (smoothstep(0.9993, 0.9997, m) * 1.5 + pow(m, 160.0) * 0.22) * uMoonLit;
   return c;
 }
@@ -604,20 +606,24 @@ uniform float uSize;
 uniform vec3 uCamPos;
 uniform float uGlow;      // after dark some of the drift lights up when it's disturbed
 attribute float aSeed;
+attribute float aRoute;
+uniform vec3 uRoute[6];
 varying float vA;
 varying float vFlash;
+varying vec3 vRoute;
 void main() {
-  vec3 box = vec3(1800.0, 1400.0, 1800.0);
+  vRoute = uRoute[int(aRoute + 0.5)];
+  vec3 box = vec3(1000.0, 800.0, 1000.0);
   vec3 p = position * box + vec3(sin(uTime * 0.05 + aSeed * 9.0) * 30.0, -uTime * (6.0 + aSeed * 8.0), uTime * 4.0);
   p = mod(p - uCamPos + box * 0.5, box) - box * 0.5 + uCamPos;
   vec4 c = projectionMatrix * viewMatrix * vec4(p, 1.0);
   gl_Position = c;
   float d = length(p - uCamPos);
-  vA = (1.0 - smoothstep(300.0, 1100.0, d)) * smoothstep(20.0, 120.0, d);
+  vA = (1.0 - smoothstep(260.0, 600.0, d)) * smoothstep(12.0, 70.0, d);
   float flash = pow(max(0.0, sin(uTime * (0.35 + aSeed * 0.5) + aSeed * 61.0)), 18.0) * step(0.55, fract(aSeed * 13.7));
   vFlash = flash * uGlow;
   vA *= 1.0 + vFlash * 3.0;
-  gl_PointSize = uSize * (0.6 + aSeed) * clamp(500.0 / d, 0.3, 3.0) * (1.0 + vFlash * 1.4);
+  gl_PointSize = uSize * (0.6 + aSeed) * clamp(420.0 / d, 0.5, 4.0) * (1.0 + vFlash * 1.4);
 }
 `;
 
@@ -625,12 +631,14 @@ export const SNOW_FRAG = /* glsl */ `
 uniform vec3 uColor;
 uniform vec3 uBio;
 uniform float uAlpha;
+uniform float uTint;      // how much of its project's colour a flake shows
 varying float vA;
 varying float vFlash;
+varying vec3 vRoute;
 void main() {
   vec2 q = gl_PointCoord * 2.0 - 1.0;
   float r = dot(q, q);
   if (r > 1.0) discard;
-  gl_FragColor = vec4(mix(uColor, uBio, clamp(vFlash * 1.5, 0.0, 1.0)), exp(-r * 3.0) * vA * uAlpha);
+  gl_FragColor = vec4(mix(mix(uColor, vRoute, uTint), uBio, clamp(vFlash * 1.5, 0.0, 1.0)), exp(-r * 3.0) * vA * uAlpha);
 }
 `;
