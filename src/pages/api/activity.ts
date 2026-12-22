@@ -16,6 +16,7 @@ export const prerender = false;
 import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PROJECTS } from '@/data/projects';
 
 const GITHUB_USERNAME = 'c2keesey';
 
@@ -26,6 +27,14 @@ const URL_OVERRIDES: Record<string, string> = {
 
 // Repos that should never show commit messages publicly
 const HIDE_COMMITS: Set<string> = new Set(['maia-analytics']);
+
+// What may leave the server (ship blocker c2-qm5pc):
+// - a private repo's name only when projects.ts already names it in public; every other
+//   private repo is reported as "private", with no description, message or link;
+// - nothing that sizes company work: a repo outside my own account (MAIA's org) is
+//   always "private" and its pushes carry no commit count.
+const NAMED = new Set(PROJECTS.map((p) => p.repo).filter((r): r is string => !!r));
+const isCompany = (full: string) => full.split('/')[0].toLowerCase() !== GITHUB_USERNAME.toLowerCase();
 
 const FRESH = 10 * 60_000;
 const STALE_LIMIT = 6 * 3_600_000;
@@ -51,14 +60,19 @@ interface Store {
   repos: Record<string, { at: number; description: string | null; private: boolean } | null>;
 }
 
-const DISK = join(tmpdir(), 'c2k-activity.json');
+// v2: the cached answer is already scrubbed; an older file's unscrubbed answer is never served
+const DISK = join(tmpdir(), 'c2k-activity-v2.json');
 const store: Store = (() => {
-  try {
-    const s = JSON.parse(readFileSync(DISK, 'utf8')) as Store;
-    return { lastGood: s.lastGood ?? null, failedAt: 0, counts: s.counts ?? {}, commits: s.commits ?? {}, repos: s.repos ?? {} };
-  } catch {
-    return { lastGood: null, failedAt: 0, counts: {}, commits: {}, repos: {} };
-  }
+  const read = (file: string, keepAnswer: boolean): Store | null => {
+    try {
+      const s = JSON.parse(readFileSync(file, 'utf8')) as Store;
+      return { lastGood: keepAnswer ? s.lastGood ?? null : null, failedAt: 0, counts: s.counts ?? {}, commits: s.commits ?? {}, repos: s.repos ?? {} };
+    } catch {
+      return null;
+    }
+  };
+  // the older file's counts and repo details are still good (and save GitHub calls); its answer isn't
+  return read(DISK, true) ?? read(join(tmpdir(), 'c2k-activity.json'), false) ?? { lastGood: null, failedAt: 0, counts: {}, commits: {}, repos: {} };
 })();
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 function persist() {
@@ -220,32 +234,39 @@ async function refresh(): Promise<Response> {
     }
 
     const repos = [];
+    const company = new Set<string>();
     for (const r of repoNames) {
       const info = await repoInfo(r.fullName, headers);
       const isPrivate = info?.private ?? true; // unknown visibility stays unnamed
-      const hide = isPrivate || HIDE_COMMITS.has(r.name);
+      const org = isCompany(r.fullName);
+      if (org) company.add(r.name);
+      const unnamed = org || (isPrivate && !NAMED.has(r.name));
+      const hide = isPrivate || org || HIDE_COMMITS.has(r.name);
       const lastCommit = hide ? '' : await workMessage(r.fullName, r.head, headers);
       repos.push({
-        name: r.name,
-        url: URL_OVERRIDES[r.name] ?? (isPrivate ? '#' : `https://github.com/${r.fullName}`),
-        description: info?.description ?? '',
+        key: r.name,
+        name: unnamed ? 'private' : r.name,
+        url: unnamed || isPrivate ? '#' : URL_OVERRIDES[r.name] ?? `https://github.com/${r.fullName}`,
+        description: isPrivate || org ? '' : info?.description ?? '',
         lastCommit,
         pushedAt: r.pushedAt,
-        private: isPrivate,
+        private: isPrivate || org,
       });
     }
 
-    // Every push in the window, newest first, for the swells. Private repos are marked
-    // so the page can leave their names off.
-    const privateRepos = new Set(repos.filter((r) => r.private).map((r) => r.name));
+    // Every push in the window, newest first, for the swells. Unnamed repos ride in as
+    // "private"; company pushes carry no commit count, so they can't be sized.
+    const byKey = new Map(repos.map((r) => [r.key, r]));
     const pushEvents = events.filter((e) => e.type === 'PushEvent' && new Date(e.created_at).getTime() >= cutoff).slice(0, 300);
-    const commitsOf = token ? await countAll(pushEvents, events, headers) : () => null;
+    const countable = pushEvents.filter((e) => !isCompany(e.repo.name));
+    const commitsOf = token ? await countAll(countable, events, headers) : () => null;
     const pushes = pushEvents.map((e) => {
-      const name = e.repo.name.split('/').pop()!;
-      return { repo: name, at: e.created_at, private: privateRepos.has(name) || !seen.has(name), commits: commitsOf(e) };
+      const r = byKey.get(e.repo.name.split('/').pop()!);
+      const org = isCompany(e.repo.name);
+      return { repo: r?.name ?? 'private', at: e.created_at, private: r?.private ?? true, commits: org ? null : commitsOf(e) };
     });
 
-    const body = { repos, totalPushes, pushesByDay, pushes };
+    const body = { repos: repos.map(({ key: _key, ...r }) => r), totalPushes, pushesByDay, pushes };
     store.lastGood = { at: Date.now(), body };
     persist();
     return json(body);
