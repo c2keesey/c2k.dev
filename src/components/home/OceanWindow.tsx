@@ -4,10 +4,11 @@ import type { Activity, ActivityPush } from '@/lib/live';
 import { PROJECTS } from '@/data/projects';
 import { moonPosition, sunPosition, tideAt, tideLevel, type TideData } from '@/lib/ocean';
 import { getPalette, onPalette, worldNow, type Palette } from '@/lib/daylight';
-import { onDescent } from '@/lib/descent';
+import { DIVE, onDescent } from '@/lib/descent';
 
 /**
- * The background: the view west from the Outer Sunset, drawn as line art.
+ * The view west from the Outer Sunset, drawn as line art: what the page shows above the
+ * water when WebGL2 isn't there (see sea/Surface.tsx for the sea itself).
  *
  * Nothing in it is invented. The sun sits where it actually is over Ocean Beach right
  * now (computed, so it never needs the network); its glow is the site's sunset gradient,
@@ -68,7 +69,7 @@ export default function OceanWindow({ swells = false, dive = false }: { swells?:
       ? onDescent((v) => {
           d = v;
           // fully under: nothing of the surface left to draw
-          if (d >= 0.52) {
+          if (d >= DIVE.under) {
             if (!stopped) {
               stopped = true;
               cancelAnimationFrame(raf);
@@ -78,14 +79,14 @@ export default function OceanWindow({ swells = false, dive = false }: { swells?:
             stopped = false;
             if (!reduced) raf = requestAnimationFrame(loop);
           }
-          if (reduced && d < 0.52) draw(performance.now());
+          if (reduced && d < DIVE.under) draw(performance.now());
         })
       : () => {};
 
     const onPointer = (e: PointerEvent) => {
       if (reduced) return;
       const hy = H * horizonFrac(W) * (1 - tip(d));
-      if (e.clientY < hy + 8 || d > 0.3) return;
+      if (e.clientY < hy + 8 || d > DIVE.wet) return;
       const dx = e.clientX - lastPointer.x, dy = e.clientY - lastPointer.y;
       if (dx * dx + dy * dy < 50 * 50) return;
       lastPointer = { x: e.clientX, y: e.clientY };
@@ -106,8 +107,8 @@ export default function OceanWindow({ swells = false, dive = false }: { swells?:
       // the water goes glassy, then the waterline climbs the lens
       const tilt = tip(d);
       const hy = H * horizonFrac(W) * (1 - tilt) - tilt * H * 0.12;
-      const glass = 1 - 0.88 * smooth(0.04, 0.3, d);
-      const wl = dive ? H * (1 - smooth(0.3, 0.5, d)) : H + 40; // the waterline on the lens
+      const glass = 1 - 0.88 * smooth(0.02, DIVE.wet, d);
+      const wl = dive ? H * (1 - smooth(DIVE.wet, DIVE.under, d)) : H + 40; // the waterline on the lens
       const light = colors;
       ctx!.clearRect(0, 0, W, H);
       ctx!.save();
@@ -334,7 +335,7 @@ export default function OceanWindow({ swells = false, dive = false }: { swells?:
 
       // the waterline on the lens: a bright, uneven meniscus, refracting what's above it
       if (wl < H + 20 && wl > -30) {
-        const lift = smooth(0.3, 0.34, d) * (1 - smooth(0.47, 0.5, d));
+        const lift = smooth(DIVE.wet, DIVE.wet + 0.02, d) * (1 - smooth(DIVE.under - 0.025, DIVE.under, d));
         ctx!.lineWidth = 2;
         ctx!.strokeStyle = rgba(mixRgb(light.fg, light.horizon, 0.4), 0.55 * lift);
         ctx!.beginPath();
@@ -449,7 +450,7 @@ function smooth(e0: number, e1: number, x: number) {
 
 /** how far the view has tipped down toward the water (0 level, 1 looking down) */
 function tip(d: number) {
-  return smooth(0, 0.3, d);
+  return smooth(0, DIVE.wet, d);
 }
 
 /** the waterline's wobble across the lens */

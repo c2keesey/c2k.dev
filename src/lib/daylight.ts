@@ -175,6 +175,31 @@ function phaseOf(alt: number, rising: boolean) {
 export function paletteAt(t: number): Palette {
   const { alt, az } = sunPosition(t);
   const rising = sunPosition(t + 600_000).alt > alt;
+  return paletteFor(alt, az, rising, moonPosition(t));
+}
+
+let deepMemo: Palette | null = null;
+/**
+ * The palette where no sunlight reaches. Below a few hundred metres the sea is the same
+ * at noon as at midnight, so the seafloor, its chart and the network are always drawn
+ * in this one, whatever the hour is at the surface.
+ */
+export function deepPalette(): Palette {
+  return (deepMemo ??= paletteFor(-40, 0, false, { alt: -40, az: 0, fraction: 0, waxing: true }));
+}
+
+/**
+ * The sky behind the writing. The top of the sky stays close to the page colour (that is
+ * where the name and the quote sit); the hour's full colour is kept for the band above
+ * the horizon. `e` is 0 at the horizon, 1 at the top of the screen.
+ */
+export function skyLch(p: Pick<Palette, 'lch'>, e: number): LCH {
+  const top = mixLch(p.lch.background, p.lch.sky, 0.32);
+  const t = Math.min(1, Math.max(0, e / 0.58));
+  return mixLch(p.lch.horizon, top, t * t * (3 - 2 * t));
+}
+
+function paletteFor(alt: number, az: number, rising: boolean, moon: Palette['moon']): Palette {
   const s = stopAt(alt);
   const day = luminance(s.bg) > 0.18 ? 1 : 0;
   const dayT = smooth(0.5, 2.5, alt);
@@ -186,7 +211,10 @@ export function paletteAt(t: number): Palette {
   const surface = lift(0.03);
   const surface2 = lift(0.06);
   const popover = day ? ([Math.min(0.995, bg[0] + 0.015), bg[1] * 0.6, bg[2]] as LCH) : lift(0.055);
-  const grounds = [bg, surface, popover];
+  // text also sits straight on the sky (the name, the quote): the sky's colour from the
+  // top of the screen down to 40% above the horizon is a ground it has to clear too
+  const skyGrounds = [1, 0.4].map((e) => skyLch({ lch: { background: bg, sky: s.sky, horizon: s.horizon } }, e));
+  const grounds = [bg, surface, popover, ...skyGrounds];
 
   const lch: Record<string, LCH> = {
     background: bg,
@@ -211,6 +239,8 @@ export function paletteAt(t: number): Palette {
   lch.horizon = s.horizon;
   lch.water = s.water;
   lch.deep = s.deep;
+  lch['sky-top'] = skyGrounds[0];
+  lch['sky-text'] = skyGrounds[1];
 
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(lch)) out[`--${k}`] = css(v);
@@ -233,7 +263,7 @@ export function paletteAt(t: number): Palette {
   const rgb: Record<string, RGB> = {};
   for (const [k, v] of Object.entries(lch)) rgb[k] = lchToRgb(v);
 
-  return { alt, az, day: dayT, glow, dark, light: !!day, phase: phaseOf(alt, rising), moon: moonPosition(t), css: out, lch, rgb };
+  return { alt, az, day: dayT, glow, dark, light: !!day, phase: phaseOf(alt, rising), moon, css: out, lch, rgb };
 }
 
 /* ───────────── the world clock (real time + a preview offset) ───────────── */
@@ -285,9 +315,21 @@ export function apply(p: Palette, root: HTMLElement = document.documentElement) 
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', `rgb(${p.rgb.background.join(',')})`);
 }
 
+/**
+ * Below the light the page itself is drawn in the palette of the deep. The hour's palette
+ * is still what listeners get (the water column needs to know what is overhead).
+ */
+let inDeep = false;
+export function setDeep(v: boolean) {
+  if (v === inDeep) return;
+  inDeep = v;
+  if (current && typeof document !== 'undefined') apply(v ? deepPalette() : current);
+}
+export const isDeep = () => inDeep;
+
 function refresh() {
   current = paletteAt(worldNow());
-  apply(current);
+  apply(inDeep ? deepPalette() : current);
   listeners.forEach((fn) => fn(current!));
 }
 

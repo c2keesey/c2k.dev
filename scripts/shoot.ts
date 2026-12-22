@@ -19,7 +19,7 @@ for (const job of plan) {
       await page.evaluate((v) => {
         const rest = document.getElementById('seafloor-rest')!;
         const restY = rest.getBoundingClientRect().top + window.scrollY;
-        const y = v === 'rest' ? restY : typeof v === 'string' && v.startsWith('d') ? (() => { const a = document.getElementById('descent')!; const st = a.getBoundingClientRect().top + window.scrollY - innerHeight * 0.55; return st + Number(v.slice(1)) * (restY - st); })() : Number(v);
+        const y = v === 'rest' ? restY : typeof v === 'string' && v.startsWith('d') ? (() => { const a = document.getElementById('descent')!; const st = a.getBoundingClientRect().top + window.scrollY - innerHeight * 0.5; return st + Number(v.slice(1)) * (restY - st); })() : Number(v);
         window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
       }, s.scroll);
     }
@@ -32,7 +32,7 @@ for (const job of plan) {
         const rest = document.getElementById('seafloor-rest')!;
         const restY = rest.getBoundingClientRect().top + window.scrollY;
         const a = document.getElementById('descent')!;
-        const st = a.getBoundingClientRect().top + window.scrollY - innerHeight * 0.55;
+        const st = a.getBoundingClientRect().top + window.scrollY - innerHeight * 0.5;
         const from = st + o.from * (restY - st), to = st + o.to * (restY - st);
         const t0 = performance.now();
         await new Promise<void>((res) => {
@@ -55,7 +55,7 @@ for (const job of plan) {
             const rest = document.getElementById('seafloor-rest')!;
             const restY = rest.getBoundingClientRect().top + window.scrollY;
             const a = document.getElementById('descent')!;
-            const st = a.getBoundingClientRect().top + window.scrollY - innerHeight * 0.55;
+            const st = a.getBoundingClientRect().top + window.scrollY - innerHeight * 0.5;
             window.scrollTo({ top: st + v * (restY - st), behavior: 'instant' as ScrollBehavior });
           }, d);
           await page.waitForTimeout(s.frames.every);

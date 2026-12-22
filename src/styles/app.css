@@ -542,3 +542,10 @@
   opacity: 0;
   pointer-events: none;
 }
+
+/* the sounding line: a dashed line going down, on the page and on the way to the seafloor */
+.sounding-rope {
+  display: block;
+  background-image: linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 45%, transparent) 50%, transparent 50%);
+  background-size: 1px 6px;
+}

@@ -1,14 +1,16 @@
 ---
 /**
- * The whole site as one dive. Home sits on the water at Ocean Beach; scroll down and the
- * view tips to the water, the surface goes glassy, the waterline crosses the lens, and
- * you sink to the seafloor, where the projects are seamounts joined by cables. Switch to
- * the network and the camera rises straight up while the seabed flattens into the chart.
+ * The whole site as one sea. Home is the view west from Ocean Beach, on the water under
+ * the real sky; scroll down and you go out past the break, the waterline crosses the
+ * lens, you look back up at the sky through the surface, roll over and sink through the
+ * light into the dark, down to the seafloor, where the projects are seamounts joined by
+ * cables. Switch to the network and the camera rises straight up while the seabed
+ * flattens into the chart.
  *
  * /next and /next/projects render this same page; projects just starts at the bottom.
  */
 import Decode from '@/components/system/Decode.astro';
-import OceanWindow from '@/components/home/OceanWindow';
+import Surface from '@/components/sea/Surface';
 import RotatingQuote from '@/components/home/RotatingQuote';
 import HomeBoard from '@/components/home/HomeBoard';
 import Seafloor, { type Start } from '@/components/seafloor/Seafloor';
@@ -58,52 +60,54 @@ const LINKS = [
   </script>
 )}
 
-<OceanWindow client:only="react" swells dive />
+<Surface client:only="react" />
 
-<!-- home: on the beach -->
-<div class="home relative mx-auto w-full max-w-screen-xl px-4 pt-10 pb-24 sm:px-6 lg:pt-16">
-  <div class="mx-auto max-w-5xl">
-    <section class="pt-2 pb-10 lg:pt-8 lg:pb-14">
-      <Decode
-        as="h1"
-        text="CHRISTOPHER CARSON KEESEY"
-        delay={0}
-        class="text-sunset mb-3 inline-block font-sans text-[clamp(1.25rem,4vw,1.75rem)] font-semibold tracking-[0.03em] whitespace-nowrap"
-      />
-      <p class="font-mono text-sm text-muted-foreground">
-        <Decode text="CTO, context engineer " delay={150} />
-        <a href="https://maia-analytics.com" target="_blank" rel="noopener" class="text-primary hover:opacity-75">
-          <Decode text="@maia_analytics" delay={150} />
-        </a>
-      </p>
-      <Decode as="p" text="Outer Sunset, SF · Ridiculous output · Living in agreement with nature" delay={250} class="mt-1 block font-mono text-xs text-faint-foreground" />
-      <ul class="mt-2 flex gap-3 font-mono text-xs">
-        {LINKS.map((l) => (
-          <li>
-            <a href={l.href} target="_blank" rel="noopener me" class="text-faint-foreground hover:text-primary">
-              <Decode text={l.label} delay={350} />
-            </a>
-          </li>
-        ))}
-      </ul>
-      <div class="mt-5">
-        <RotatingQuote client:load />
-      </div>
-    </section>
+<div class="home relative">
+  <!-- on the beach: the name, over the water -->
+  <section class="relative flex min-h-dvh flex-col px-5 pt-14 sm:px-10 lg:px-16 lg:pt-20">
+    <Decode
+      as="h1"
+      text="CHRISTOPHER CARSON KEESEY"
+      delay={0}
+      class="text-sunset mb-3 inline-block self-start font-sans text-[clamp(1.25rem,4vw,1.75rem)] font-semibold tracking-[0.03em] whitespace-nowrap"
+    />
+    <p class="font-mono text-sm text-muted-foreground">
+      <Decode text="CTO, context engineer " delay={150} />
+      <a href="https://maia-analytics.com" target="_blank" rel="noopener" class="text-primary hover:opacity-75">
+        <Decode text="@maia_analytics" delay={150} />
+      </a>
+    </p>
+    <Decode as="p" text="Outer Sunset, SF · Ridiculous output · Living in agreement with nature" delay={250} class="mt-1 block font-mono text-xs text-faint-foreground" />
+    <ul class="mt-2 flex gap-3 font-mono text-xs">
+      {LINKS.map((l) => (
+        <li>
+          <a href={l.href} target="_blank" rel="noopener me" class="text-faint-foreground hover:text-primary">
+            <Decode text={l.label} delay={350} />
+          </a>
+        </li>
+      ))}
+    </ul>
+    <div class="mt-5 max-w-xl">
+      <RotatingQuote client:load />
+    </div>
+  </section>
 
+  <section aria-label="Now" class="relative mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
     <HomeBoard client:load />
 
     <!-- a sounding line over the side: where the rest of the page is -->
-    <div class="sounding-line mx-auto mt-20 flex flex-col items-center gap-3 text-center" aria-hidden="true">
-      <span class="sounding-rope"></span>
-      <p class="chart-note text-sm text-muted-foreground">The projects are on the seafloor below</p>
-      <p class="chrome tabular">{PROJECTS.filter((p) => p.kind === 'project').length} seamounts · {PROJECTS.filter((p) => p.kind !== 'project').length} knolls · {EDGES.length} cables</p>
+    <div class="mx-auto mt-24 flex flex-col items-center gap-3 text-center" aria-hidden="true">
+      <div class="rounded-sm bg-background/70 px-3 py-2 backdrop-blur-sm">
+        <p class="chart-note text-sm text-muted-foreground">The projects are on the seafloor, 4,000 m down</p>
+        <p class="chrome tabular mt-1">{PROJECTS.filter((p) => p.kind === 'project').length} seamounts · {PROJECTS.filter((p) => p.kind !== 'project').length} knolls · {EDGES.length} cables</p>
+      </div>
+      <span class="sounding-rope home-rope"></span>
     </div>
-  </div>
+  </section>
 </div>
 
 <!-- the dive: nothing here but the scroll it takes to get down -->
-<div id="descent" aria-hidden="true" class="h-[190dvh]"></div>
+<div id="descent" aria-hidden="true" class="h-[380dvh]"></div>
 <section id="seafloor-rest" aria-label="Projects" class="h-dvh"></section>
 
 <Seafloor client:only="react" start={start} />
@@ -121,13 +125,10 @@ const LINKS = [
 </div>
 
 <style>
-  .sounding-rope {
-    display: block;
+  .home-rope {
     width: 1px;
-    height: 96px;
-    background-image: linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 45%, transparent) 50%, transparent 50%);
-    background-size: 1px 6px;
-    mask-image: linear-gradient(to bottom, transparent, black 40%);
+    height: 120px;
+    mask-image: linear-gradient(to bottom, black 60%, transparent);
   }
   .showcase-source {
     position: absolute;

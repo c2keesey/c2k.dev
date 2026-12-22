@@ -107,9 +107,53 @@ uniform float uShafts;    // 0..1 light shafts
 uniform float uTime;
 uniform float uFlat;      // graph mode: the page itself
 uniform vec3 uPage;
+uniform vec3 uSky[5];     // the hour's sky, horizon to overhead
+uniform float uElTop;
+uniform vec3 uSunVec;     // toward the real sun
+uniform vec3 uSunDisc;
+uniform vec3 uMoonVec;
+uniform float uMoonLit;
+uniform float uMetres;    // metres of water over the lens
+uniform float uWindow;    // how much of the surface is still worth drawing
 varying vec2 vNdc;
 ${SHAFTS}
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+vec3 skyRamp(float el) {
+  float e = clamp(el / uElTop, 0.0, 1.0) * 4.0;
+  int i = int(min(floor(e), 3.0));
+  vec3 a = i == 0 ? uSky[0] : i == 1 ? uSky[1] : i == 2 ? uSky[2] : uSky[3];
+  vec3 b = i == 0 ? uSky[1] : i == 1 ? uSky[2] : i == 2 ? uSky[3] : uSky[4];
+  return mix(a, b, clamp(e - float(i), 0.0, 1.0));
+}
+
+// the sky as it is right now, seen along a ray that has left the water
+vec3 above(vec3 r) {
+  vec3 c = skyRamp(asin(clamp(r.y, 0.0, 1.0)));
+  float s = max(dot(r, uSunVec), 0.0);
+  c += uSunDisc * (pow(s, 24.0) * 0.3 + pow(s, 400.0) * 0.9 + smoothstep(0.9990, 0.9996, s) * 2.2) * step(-0.03, uSunVec.y);
+  float m = max(dot(r, uMoonVec), 0.0);
+  c += vec3(0.85, 0.88, 1.0) * (smoothstep(0.9993, 0.9997, m) * 1.5 + pow(m, 160.0) * 0.22) * uMoonLit;
+  return c;
+}
+
+// slope of the surface at a point (metres): the swell, and chop that blurs out with depth
+vec2 surfaceSlope(vec2 p) {
+  vec2 g = vec2(0.0);
+  vec4 W0 = vec4(0.06, 1.0, 60.0, 0.035);
+  vec4 W1 = vec4(-0.3, 1.0, 37.0, 0.035);
+  vec4 W2 = vec4(0.5, 0.8, 9.0, 0.07);
+  vec4 W3 = vec4(-0.8, 0.6, 3.7, 0.085);
+  vec4 W4 = vec4(0.3, -1.0, 1.7, 0.07);
+  for (int i = 0; i < 5; i++) {
+    vec4 w = i == 0 ? W0 : i == 1 ? W1 : i == 2 ? W2 : i == 3 ? W3 : W4;
+    vec2 d = normalize(w.xy);
+    float k = 6.2832 / w.z;
+    float keep = clamp(w.z * 9.0 / (uMetres + 1.0), 0.0, 1.0);
+    g += d * w.w * keep * cos(dot(d, p) * k + sqrt(9.81 * k) * 0.8 * uTime + float(i) * 2.39);
+  }
+  return g;
+}
 
 void main() {
   vec4 a = uInvViewProj * vec4(vNdc, -1.0, 1.0);
@@ -117,13 +161,31 @@ void main() {
   vec3 dir = normalize(b.xyz / b.w - a.xyz / a.w);
   float up = dir.y;
   // looking down or level the water is exactly the fog the seabed fades into; looking up
-  // it brightens toward the lit underside of the surface
+  // it lightens toward the surface
   vec3 col = mix(uFog, uWater, smoothstep(0.12, 0.6, up) * (1.0 - uDepth * 0.85));
-  col = mix(col, uSurface, smoothstep(0.25, 0.95, up) * (1.0 - uDepth));
+  col = mix(col, uSurface, smoothstep(0.1, 0.95, up) * uWindow * 0.35);
+
+  // the surface from below. Inside 48.6 degrees of straight up the rays get out, and the
+  // whole sky is folded into that circle (Snell's window); outside it the surface is a
+  // mirror of the water underneath. Every metre of water in between takes some of it away.
+  if (up > 0.004 && uWindow > 0.002) {
+    float path = uMetres / up;
+    vec2 sp = dir.xz / up * uMetres + uCam.xz * 0.004;
+    vec2 g = surfaceSlope(sp);
+    vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+    vec3 r = refract(dir, -n, 1.333);
+    vec3 look;
+    vec3 mirror = mix(uFog, uWater, 0.35) * (0.92 + 0.5 * (g.x + g.y));
+    if (dot(r, r) < 0.5) look = mirror;
+    else {
+      float F = 0.02 + 0.98 * pow(1.0 - max(dot(r, n), 0.0), 5.0);
+      look = mix(above(r), mirror, F);
+    }
+    float T = exp(-path / 46.0);
+    col = mix(col, look, T * uWindow);
+  }
   // light shafts in the water column
   col += uSunCol * shafts(dir, uSunDir, uTime) * uShafts * 0.3;
-  // nearer the surface the top of the view is the brighter water
-  col = mix(col, uSurface, (vNdc.y * 0.5 + 0.5) * (1.0 - uDepth) * 0.35 * (1.0 - uFlat));
   col = mix(col, uPage, uFlat);
   // a hair of dither against banding in the deep gradients
   col += (hash(gl_FragCoord.xy + fract(uTime)) - 0.5) / 255.0;

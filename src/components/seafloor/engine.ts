@@ -3,6 +3,7 @@
  *
  * Two numbers drive every frame:
  *   descent  d ∈ [0,1]  scroll from the bottom of home down to the seabed (scrubbed)
+ *                       the lens goes under at DIVE.wet; before that nothing here draws
  *   mode     m ∈ [0,1]  0 = the open seafloor (ocean mode), 1 = the chart (graph mode)
  * In graph mode the camera looks straight down from the height where one world unit is
  * one CSS pixel, so the flattened seabed, the summits and the straightened cables land
@@ -10,7 +11,8 @@
  */
 import * as THREE from 'three';
 import { EDGES, PROJECTS } from '@/data/projects';
-import type { Palette, RGB } from '@/lib/daylight';
+import { deepPalette, lchToRgb, skyLch, type Palette, type RGB } from '@/lib/daylight';
+import { DIVE, darknessAt, metresAt, sunlightAt } from '@/lib/descent';
 import {
   CABLE_FRAG,
   CABLE_VERT,
@@ -31,6 +33,10 @@ import {
 import { NOISE_N, ROUTE_KEYS, STATUS_KEYS, cablePaths, makeNoise, seabedCpu, smoothstep, type Mount, type Pt } from './terrain';
 
 const FOV = 38;
+/** the descent at which this canvas starts drawing: just before the lens touches the water */
+const WAKE = DIVE.wet - 0.03;
+/** world height of the sea surface over the seabed */
+const SURF = 2900;
 const PROJECT_INDEX: Record<string, number> = Object.fromEntries(PROJECTS.map((p, i) => [p.id, i]));
 
 export interface Projected {
@@ -174,6 +180,13 @@ export class SeafloorEngine {
       uShadow: { value: 0 },
       uWarm: { value: new THREE.Vector3(1, 0.7, 0.4) },
       uWarmAmt: { value: 0 },
+      uSky: { value: vec3s(5) },
+      uElTop: { value: 0.4 },
+      uSunDisc: { value: new THREE.Vector3(1, 1, 1) },
+      uMoonVec: { value: new THREE.Vector3(0, -1, 0) },
+      uMoonLit: { value: 0 },
+      uMetres: { value: 0 },
+      uWindow: { value: 0 },
       uWidth: { value: 1.6 },
       uAlpha: { value: 1 },
       uSize: { value: 6 },
@@ -202,7 +215,7 @@ export class SeafloorEngine {
     tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     const water = new THREE.Mesh(
       tri,
-      this.mat(WATER_VERT, WATER_FRAG, ['uInvViewProj', 'uCam', 'uSurface', 'uWater', 'uFog', 'uSunCol', 'uSunDir', 'uDepth', 'uShafts', 'uTime', 'uFlat', 'uPage'], {
+      this.mat(WATER_VERT, WATER_FRAG, ['uInvViewProj', 'uCam', 'uSurface', 'uWater', 'uFog', 'uSunCol', 'uSunDir', 'uDepth', 'uShafts', 'uTime', 'uFlat', 'uPage', 'uSky', 'uElTop', 'uSunVec', 'uSunDisc', 'uMoonVec', 'uMoonLit', 'uMetres', 'uWindow'], {
         depthTest: false,
         depthWrite: false,
       }),
@@ -483,18 +496,16 @@ export class SeafloorEngine {
     this.dirty = true;
   }
 
+  /**
+   * The hour's palette lights the top of the water; everything on the floor (the chart,
+   * the cables, their colours) is drawn in the palette of the deep, which no hour changes.
+   */
   setPalette(p: Palette) {
     this.palette = p;
-    ROUTE_KEYS.forEach((r, i) => (this.u.uRoute.value[i] as THREE.Vector3).copy(v3(p.rgb[`route-${r}`])));
-    STATUS_KEYS.forEach((s, i) => (this.u.uStatus.value[i] as THREE.Vector3).copy(v3(p.rgb[`status-${s}`])));
-    const add = p.day < 0.5;
-    if (add !== this.additive) {
-      this.additive = add;
-      for (const m of this.glowMaterials) {
-        m.blending = add ? THREE.AdditiveBlending : THREE.NormalBlending;
-        m.needsUpdate = true;
-      }
-    }
+    const deep = deepPalette();
+    ROUTE_KEYS.forEach((r, i) => (this.u.uRoute.value[i] as THREE.Vector3).copy(v3(deep.rgb[`route-${r}`])));
+    STATUS_KEYS.forEach((s, i) => (this.u.uStatus.value[i] as THREE.Vector3).copy(v3(deep.rgb[`status-${s}`])));
+    for (let i = 0; i < 5; i++) (this.u.uSky.value[i] as THREE.Vector3).copy(v3(lchToRgb(skyLch(p, (0.58 * i) / 4))));
     this.dirty = true;
   }
 
@@ -580,7 +591,7 @@ export class SeafloorEngine {
     this.raf = 0;
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
-    const visible = this.descent > 0.28 && !document.hidden;
+    const visible = this.descent > WAKE && !document.hidden;
     const animating = this.m !== this.mTarget || (this.sweep.start > 0 && now - this.sweep.start < this.sweep.dur + 400);
     const ambient = !this.opts.reducedMotion && visible && this.m < 0.999;
     if (visible && (ambient || animating || this.dirty)) {
@@ -604,7 +615,7 @@ export class SeafloorEngine {
 
   /** render one frame now (reduced motion, resize) */
   renderOnce() {
-    if (this.descent <= 0.28) return;
+    if (this.descent <= WAKE) return;
     this.update(performance.now(), 0);
     this.renderer.render(this.scene, this.camera);
   }
@@ -659,16 +670,22 @@ export class SeafloorEngine {
     u.uCam.value.copy(this.camera.position);
     u.uCamPos.value.copy(this.camera.position);
 
-    // ── light and water, from the real sun ──
-    const depth = smoothstep(0.32, 0.95, d);
-    const page = v3(p.rgb.background);
-    const ink = v3(p.rgb.foreground);
-    const water = v3(p.rgb.water);
-    const deep = v3(p.rgb.deep);
-    const horizon = v3(p.rgb.horizon);
-    const day = p.day;
+    // ── light and water: the real sun at the top, and less of it every metre down ──
+    const metres = metresAt(d);
+    const sunLeft = sunlightAt(metres);
+    const gone = darknessAt(metres);
+    const dp = deepPalette();
+    const depth = smoothstep(DIVE.wet, 0.95, d);
+    const at = (k: string) => mixV(v3(p.rgb[k]), v3(dp.rgb[k]), gone);
+    const page = at('background');
+    const ink = at('foreground');
+    const water = at('water');
+    const deep = at('deep');
+    const horizon = at('horizon');
+    const day = p.day * (1 - gone);
+    const night = lerp(p.dark, 1, gone);
     const floorFog = mixV(deep, mixV(page, water, 0.3), day);
-    const fogNow = mixV(mixV(water, deep, 0.4), floorFog, depth);
+    const fogNow = mixV(mixV(water, deep, 0.4 + 0.3 * smoothstep(20, 200, metres)), floorFog, smoothstep(0.5, 1, depth));
     u.uFog.value.copy(fogNow);
     u.uWater.value.copy(mixV(water, mixV(deep, water, 0.5), depth));
     u.uSurface.value.copy(mixV(mixV(water, horizon, 0.55), mixV(water, page, 0.35), day * 0.5));
@@ -677,23 +694,30 @@ export class SeafloorEngine {
     const sunLight = smoothstep(-7, 3, p.alt);
     const moonLight = (1 - sunLight) * smoothstep(0, 12, p.moon.alt) * p.moon.fraction;
     const byMoon = moonLight > sunLight * 0.5;
-    const sunCol = byMoon ? new THREE.Vector3(0.72, 0.8, 0.95) : mixV(v3(p.rgb.ember), new THREE.Vector3(1, 0.97, 0.9), day);
+    const sunCol = byMoon ? new THREE.Vector3(0.72, 0.8, 0.95) : mixV(v3(p.rgb.ember), new THREE.Vector3(1, 0.97, 0.9), p.day);
     u.uSunCol.value.copy(sunCol);
     const az = ((byMoon ? p.moon.az : p.az) * Math.PI) / 180;
     u.uSunDir.value.set(Math.sin(az), -Math.cos(az));
-    const light = Math.max(sunLight * (0.45 + 0.55 * Math.max(day, p.glow)), moonLight * 0.55);
-    u.uShafts.value = (1 - depth * 0.8) * light * (1 - m);
+    const light = Math.max(sunLight * (0.45 + 0.55 * Math.max(p.day, p.glow)), moonLight * 0.55);
+    u.uShafts.value = (0.25 + 0.75 * sunLeft) * (1 - smoothstep(150, 700, metres)) * light * (1 - m);
     u.uDepth.value = depth;
     u.uPage.value.copy(page);
     u.uLightDir.value.set(Math.sin(az) * 0.8, -Math.cos(az) * 0.8);
-    // the low sun over the chart: warm light on the slopes facing it, long shadows behind
-    const sAz = (p.az * Math.PI) / 180;
-    const sAlt = (Math.max(p.alt, 2) * Math.PI) / 180;
-    u.uSunVec.value.set(Math.sin(sAz) * Math.cos(sAlt), Math.sin(sAlt), -Math.cos(sAz) * Math.cos(sAlt)).normalize();
-    const lowSun = smoothstep(-1.5, 1.5, p.alt) * (1 - smoothstep(14, 32, p.alt));
-    u.uShadow.value = lowSun * (1 - m) * (this.opts.reducedMotion ? 0.8 : 1);
-    u.uWarm.value.copy(mixV(v3(p.rgb.ember), v3(p.rgb.horizon), 0.35));
-    u.uWarmAmt.value = lowSun * (0.55 + 0.45 * p.glow) * (1 - m);
+    // the surface overhead: the real sky through Snell's window
+    const vec = (altDeg: number, azDeg: number) => {
+      const A = (azDeg * Math.PI) / 180, E = (altDeg * Math.PI) / 180;
+      return new THREE.Vector3(Math.sin(A) * Math.cos(E), Math.sin(E), -Math.cos(A) * Math.cos(E));
+    };
+    u.uSunVec.value.copy(vec(p.alt, p.az));
+    u.uSunDisc.value.copy(mixV(v3(p.rgb.ember), new THREE.Vector3(1, 0.96, 0.86), p.day)).multiplyScalar(smoothstep(-1.5, 2, p.alt));
+    u.uMoonVec.value.copy(vec(p.moon.alt, p.moon.az));
+    u.uMoonLit.value = p.moon.alt > 0 ? p.moon.fraction * (0.25 + 0.75 * p.dark) : 0;
+    u.uMetres.value = Math.max(0.6, metres);
+    u.uWindow.value = (1 - smoothstep(120, 420, metres)) * (1 - m);
+    u.uElTop.value = 0.5;
+    // no sun reaches the chart: nothing down here is warmed or shadowed by it
+    u.uShadow.value = 0;
+    u.uWarmAmt.value = 0;
 
     // the ground: luminous chart at night, a printed chart by day (shallows blue, deeps white)
     const lowO = mixV(mixV(deep, page, 0.12), page, day);
@@ -706,7 +730,7 @@ export class SeafloorEngine {
     u.uFogDensity.value = fogD * (1 - g);
     u.uInkAlpha.value = lerp(lerp(0.5, 0.62, day), 0.2, g);
     u.uScan.value = lerp(0.42, 0.3, day);
-    u.uCaustic.value = (1 - depth * 0.6) * (1 - g) * (0.4 + 0.6 * day);
+    u.uCaustic.value = sunLeft * (1 - g) * (0.4 + 0.6 * day);
 
     // sonar: the first sweep reveals the chart; then a faint ping crosses every 26s
     const span = this.W * 0.9 + 900;
@@ -723,13 +747,13 @@ export class SeafloorEngine {
       u.uSweep.value = -99999;
       u.uSweepOn.value = 0;
     }
-    if (!this.arrived && d >= 0.97) {
+    if (!this.arrived && d >= DIVE.arrived - 0.015) {
       this.arrived = true;
       this.onArrive?.();
     }
 
     // sonar pings from the camera while it sinks, until the floor is close enough to see
-    const pingOn = this.opts.reducedMotion ? 0 : smoothstep(0.4, 0.52, d) * (1 - smoothstep(0.9, 0.985, d)) * (1 - m);
+    const pingOn = this.opts.reducedMotion ? 0 : smoothstep(0.6, 0.7, d) * (1 - smoothstep(0.92, DIVE.arrived, d)) * (1 - m);
     if (pingOn > 0) {
       const ph = (this.time % 2.6) / 2.6;
       u.uPing.value.set(this.camera.position.x, this.camera.position.z, ph * 3200, pingOn * (1 - ph) * 0.9);
@@ -743,22 +767,22 @@ export class SeafloorEngine {
     // cables and glows
     // phones: the network is a list of lines, so the cables let go as the summits gather onto it
     const phoneFade = this.opts.mobile ? 1 - smoothstep(0.18, 0.48, m) : 1;
-    const cableA = this.cablesVisible * smoothstep(0.62, 0.86, d) * phoneFade;
+    const cableA = this.cablesVisible * smoothstep(0.8, 0.93, d) * phoneFade;
     this.cableMat.uniforms.uAlpha.value = cableA;
     this.cableMat.uniforms.uWidth.value = lerp(1.6, 1.25, em) * (this.opts.mobile ? 1.2 : 1);
     this.cableGlow.uniforms.uAlpha.value = cableA * lerp(0.22, 0.1, day) * (1 - em * 0.6);
     this.cableGlow.uniforms.uWidth.value = lerp(7, 3, em) * (this.opts.mobile ? 1.2 : 1);
     this.packetMat.uniforms.uAlpha.value = cableA * (this.opts.reducedMotion ? 0.5 : 1);
     this.packetMat.uniforms.uSize.value = 7 * this.dpr;
-    this.packetMat.uniforms.uWhite.value = day > 0.5 ? 0 : 0.6;
-    this.summitMat.uniforms.uAlpha.value = smoothstep(0.7, 0.95, d) * (1 - smoothstep(0.5, 0.85, m));
+    this.packetMat.uniforms.uWhite.value = 0.6;
+    this.summitMat.uniforms.uAlpha.value = smoothstep(0.82, 0.96, d) * (1 - smoothstep(0.5, 0.85, m));
     this.summitMat.uniforms.uSize.value = 9 * this.dpr;
-    const sinking = smoothstep(0.3, 0.45, d) * (1 - smoothstep(0.85, 1, d));
+    const sinking = smoothstep(DIVE.under, DIVE.lookUp, d) * (1 - smoothstep(0.88, 1, d));
     this.snowMat.uniforms.uAlpha.value = (1 - smoothstep(0.2, 0.7, m)) * (lerp(0.45, 0.35, day) + 0.35 * sinking);
     this.snowMat.uniforms.uSize.value = (2.2 + 0.8 * sinking) * this.dpr;
     // after dark the drift is bioluminescent: some of it flares when it's disturbed
-    this.snowMat.uniforms.uGlow.value = p.dark * (1 - m);
-    this.snowMat.blending = p.dark > 0.3 ? THREE.AdditiveBlending : THREE.NormalBlending;
+    this.snowMat.uniforms.uGlow.value = night * (1 - m);
+    this.snowMat.blending = night > 0.3 ? THREE.AdditiveBlending : THREE.NormalBlending;
     (this.snowMat.uniforms.uColor.value as THREE.Vector3).copy(mixV(ink, mixV(water, page, 0.5), day * 0.6));
 
     // packets ride their cables from dependency to dependent
@@ -835,12 +859,16 @@ export class SeafloorEngine {
     }
     const O = aim(o.tx, o.ty, o.tz, o.pitch, o.yaw, o.dist);
 
-    // descent: just under the surface looking ahead into the haze, sinking and tipping
-    // down until the floor comes up out of the dark, then levelling out over it
+    // the dive: through the surface, a long look back up at the sky through the water,
+    // then rolling over and sinking until the floor comes up out of the dark
     const K: { d: number; p: CamParams }[] = [
-      { d: 0.3, p: { x: 520, y: 2700, z: 2500, pitch: -0.2, yaw: 0.26 } },
-      { d: 0.55, p: { x: 320, y: 2150, z: 1750, pitch: -0.72, yaw: 0.17 } },
-      { d: 0.82, p: { x: 90, y: 1500, z: 980, pitch: -1.18, yaw: 0.06 } },
+      { d: DIVE.wet, p: { x: 520, y: SURF - 20, z: 2500, pitch: 0.2, yaw: 0.26 } },
+      { d: DIVE.under, p: { x: 500, y: SURF - 60, z: 2440, pitch: 0.62, yaw: 0.25 } },
+      { d: 0.36, p: { x: 470, y: SURF - 150, z: 2360, pitch: 0.98, yaw: 0.23 } },
+      { d: DIVE.lookUp, p: { x: 440, y: SURF - 290, z: 2260, pitch: 0.7, yaw: 0.21 } },
+      { d: 0.56, p: { x: 340, y: 2250, z: 1900, pitch: -0.3, yaw: 0.17 } },
+      { d: 0.7, p: { x: 220, y: 1850, z: 1450, pitch: -0.85, yaw: 0.12 } },
+      { d: 0.84, p: { x: 90, y: 1450, z: 980, pitch: -1.18, yaw: 0.06 } },
       { d: 1, p: O },
     ];
     let A: CamParams;
@@ -849,7 +877,7 @@ export class SeafloorEngine {
     else {
       let i = 0;
       while (d > K[i + 1].d) i++;
-      A = blend(K[i].p, K[i + 1].p, ease((d - K[i].d) / (K[i + 1].d - K[i].d)));
+      A = blend(K[i].p, K[i + 1].p, i === K.length - 2 ? ease((d - K[i].d) / (K[i + 1].d - K[i].d)) : hermite((d - K[i].d) / (K[i + 1].d - K[i].d)));
     }
     return blend(A, G, em);
   }
@@ -859,6 +887,9 @@ export class SeafloorEngine {
     this.renderer.dispose();
   }
 }
+
+/** gentle ease between way-points, so the camera never stops dead at one */
+const hermite = (t: number) => t * t * (3 - 2 * t) * 0.5 + t * 0.5;
 
 function blend(a: CamParams, b: CamParams, t: number): CamParams {
   return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), pitch: lerp(a.pitch, b.pitch, t), yaw: lerp(a.yaw, b.yaw, t) };

@@ -11,6 +11,6 @@ const view = Astro.url.searchParams.get('view');
 const start = view === 'network' ? 'network' : 'seafloor';
 ---
 
-<AppLayout title="Projects" description="Everything Christopher Keesey builds: seamounts on a live seafloor, and the network that joins them." bleed>
+<AppLayout title="Projects" description="Everything Christopher Keesey builds: seamounts on a live seafloor, and the network that joins them." bleed deep>
   <SeafloorPage start={start} />
 </AppLayout>

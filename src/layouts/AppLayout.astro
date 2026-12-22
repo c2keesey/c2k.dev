@@ -8,7 +8,7 @@
  */
 import '@/styles/app.css';
 import { HourControl } from '@/components/system/HourControl';
-import { paletteAt, offsetForHour } from '@/lib/daylight';
+import { deepPalette, paletteAt, offsetForHour } from '@/lib/daylight';
 
 interface Props {
   title?: string;
@@ -17,14 +17,16 @@ interface Props {
   bleed?: boolean;
   /** pages that place the hour control themselves */
   hideCorner?: boolean;
+  /** the page opens on the seafloor: first paint in the palette of the deep */
+  deep?: boolean;
 }
 
-const { title, description = 'Christopher Keesey — the systems I build, live.', bleed = false, hideCorner = false } = Astro.props;
+const { title, description = 'Christopher Keesey — the systems I build, live.', bleed = false, hideCorner = false, deep = false } = Astro.props;
 const pageTitle = title ? `${title} · c2k` : 'c2k';
 
 const hourParam = Astro.url.searchParams.get('hour');
 const offset = hourParam != null && hourParam !== '' && !Number.isNaN(Number(hourParam)) ? offsetForHour(Number(hourParam)) : 0;
-const palette = paletteAt(Date.now() + offset);
+const palette = deep ? deepPalette() : paletteAt(Date.now() + offset);
 const rootStyle = Object.entries(palette.css).map(([k, v]) => `${k}:${v}`).join(';') + `;color-scheme:${palette.light ? 'light' : 'dark'}`;
 ---
 

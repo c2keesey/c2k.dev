@@ -4,8 +4,8 @@ import { ROUTES, type Route } from '@/components/system';
 import { cn } from '@/lib/utils';
 import { useLive } from '@/hooks/use-live';
 import { prefersReducedMotion } from '@/lib/scramble';
-import { getPalette, onPalette, startDaylight } from '@/lib/daylight';
-import { glideTo, onDescent, restY } from '@/lib/descent';
+import { getPalette, onPalette, setDeep, startDaylight } from '@/lib/daylight';
+import { DIVE, darknessAt, glideTo, metresAt, onDescent, restY, zoneAt } from '@/lib/descent';
 import type { TideData } from '@/lib/ocean';
 import { EDGES, EDGES_BY_NODE, PROJECTS, PROJECT_BY_ID } from '@/data/projects';
 import { useNetworkLive } from '@/components/network/shared';
@@ -206,7 +206,9 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
   React.useEffect(() => {
     return onDescent((d) => {
       engineRef.current?.setDescent(d);
-      const here = d >= 0.985;
+      // past the light, the page's own colours are the deep's
+      setDeep(darknessAt(metresAt(d)) > 0.5);
+      const here = d >= DIVE.arrived;
       setArrived((a) => (a === here ? a : here));
     });
   }, [engineReady]);
@@ -439,6 +441,7 @@ export default function Seafloor({ start: requested = 'home' }: { start?: Start 
 
       </div>
       {!arrived && <DiveCue />}
+      <SoundingLine />
     </>
   );
 }
@@ -477,7 +480,7 @@ function ModeSwitch({ mode, onOcean, onNetwork, mobile, disabled }: { mode: Mode
 /** A quiet way down, for anyone who doesn't think to scroll. */
 function DiveCue() {
   const [show, setShow] = React.useState(true);
-  React.useEffect(() => onDescent((d) => setShow(d < 0.02)), []);
+  React.useEffect(() => onDescent((d) => setShow(d < 0.01)), []);
   return (
     <button
       type="button"
@@ -490,6 +493,60 @@ function DiveCue() {
     >
       dive to the projects
     </button>
+  );
+}
+
+/**
+ * The sounding line: how deep the lens is, on the way down. Home ends with a line going
+ * over the side; this is the same line paying out, read in metres, with the sea's own
+ * zones marked on it.
+ */
+function SoundingLine() {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const num = el.querySelector<HTMLElement>('[data-m]')!;
+    const zone = el.querySelector<HTMLElement>('[data-zone]')!;
+    const lead = el.querySelector<HTMLElement>('[data-lead]')!;
+    const fmt = new Intl.NumberFormat('en-US');
+    let lastText = '';
+    return onDescent((d) => {
+      const on = d > DIVE.wet + 0.01 && d < DIVE.arrived;
+      el.style.opacity = on ? '1' : '0';
+      if (!on) return;
+      const m = metresAt(d);
+      const text = m < 10 ? m.toFixed(1) : fmt.format(Math.round(m < 100 ? m : m < 1000 ? m / 5 : m / 10) * (m < 100 ? 1 : m < 1000 ? 5 : 10));
+      if (text !== lastText) {
+        lastText = text;
+        num.textContent = text;
+        zone.textContent = zoneAt(m);
+      }
+      // the lead runs down the line on a square-root scale, so the first metres show
+      lead.style.transform = `translateY(${(Math.sqrt(m / 4000) * 100).toFixed(2)}%)`;
+    });
+  }, []);
+  const marks = [200, 1000, 4000];
+  return (
+    <div ref={ref} aria-hidden="true" className="sounding pointer-events-none fixed top-1/2 right-4 z-30 flex h-[52dvh] -translate-y-1/2 items-stretch gap-3 opacity-0 transition-opacity duration-500 max-sm:right-3 max-sm:h-[40dvh]">
+      <div className="relative flex flex-col items-end text-right">
+        <div data-lead className="absolute inset-0 will-change-transform">
+          <div className="absolute top-0 right-0 -translate-y-1/2 rounded-sm bg-background/70 px-2 py-1 backdrop-blur-sm">
+            <p className="font-mono text-lg leading-none text-foreground tabular">
+              <span data-m>0</span>
+              <span className="ml-1 text-xs text-muted-foreground">m</span>
+            </p>
+            <p data-zone className="chrome mt-1 whitespace-nowrap">surface</p>
+          </div>
+        </div>
+      </div>
+      <div className="relative w-px">
+        <span className="sounding-rope absolute inset-0" />
+        {marks.map((m) => (
+          <span key={m} className="absolute right-0 h-px w-2 bg-faint-foreground" style={{ top: `${Math.sqrt(m / 4000) * 100}%` }} />
+        ))}
+      </div>
+    </div>
   );
 }
 

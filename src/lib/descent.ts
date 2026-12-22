@@ -6,6 +6,58 @@
  * ocean canvas and the seafloor both read this one number, so the waterline, the camera
  * and the light can never disagree about where you are.
  */
+/**
+ * The dive's beats, as fractions of the descent. Everything that draws the dive reads
+ * these, so the surface, the waterline and the water column hand over at the same moment.
+ */
+export const DIVE = {
+  /** the lens touches the water */
+  wet: 0.15,
+  /** the waterline has crossed the lens: fully under */
+  under: 0.27,
+  /** looking back up at the surface from below, until here */
+  lookUp: 0.44,
+  /** the seabed starts to come out of the dark */
+  floorInSight: 0.8,
+  /** on the seafloor */
+  arrived: 0.985,
+} as const;
+
+/**
+ * How deep the lens is, in metres, at a point in the descent. The page's scroll is not
+ * to scale (the first metres get as much of it as the last thousand), but the zones are
+ * the sea's own: light enough to see by down to 200 m, twilight to 1,000 m, nothing
+ * below that, and the abyssal plain at about 4,000 m off this coast.
+ */
+const SOUNDINGS: [number, number][] = [
+  [DIVE.wet, 0],
+  [DIVE.under, 2],
+  [DIVE.lookUp, 24],
+  [0.56, 200],
+  [0.7, 1000],
+  [DIVE.floorInSight, 2900],
+  [0.96, 4000],
+];
+export const FLOOR_METRES = 4000;
+export function metresAt(d: number): number {
+  if (d <= SOUNDINGS[0][0]) return 0;
+  for (let i = 0; i < SOUNDINGS.length - 1; i++) {
+    const [d0, m0] = SOUNDINGS[i], [d1, m1] = SOUNDINGS[i + 1];
+    if (d <= d1) return m0 + ((d - d0) / (d1 - d0)) * (m1 - m0);
+  }
+  return FLOOR_METRES;
+}
+export function zoneAt(m: number): string {
+  return m <= 0 ? 'surface' : m < 200 ? 'sunlit zone' : m < 1000 ? 'twilight zone' : m < 3900 ? 'midnight zone' : 'abyssal plain';
+}
+/** how much of the surface's light is left at a depth (0..1) */
+export const sunlightAt = (m: number) => Math.exp(-m / 70);
+/** how far the water has gone over to the dark that no hour changes (0..1) */
+export function darknessAt(m: number) {
+  const t = Math.min(1, Math.max(0, (m - 60) / 840));
+  return t * t * (3 - 2 * t);
+}
+
 let start = 0;
 let end = 1;
 let measured = false;
@@ -19,7 +71,7 @@ export function measure() {
   if (!a || !b) return;
   const vh = window.innerHeight;
   const top = (el: HTMLElement) => el.getBoundingClientRect().top + window.scrollY;
-  start = top(a) - vh * 0.55;
+  start = top(a) - vh * 0.5;
   end = top(b);
   measured = true;
 }
