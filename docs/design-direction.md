@@ -42,6 +42,15 @@ Status: idea, proposed for the home page's ocean background.
 ### Swells: 7 days, sized by commits (2026-11-28)
 > "make the waves 7d till crash and make each wave a commit or if thats too much like 1-10 commits and that varies by thickness"
 
+### Rejected versions (2026-12-25)
+> "clean up the r3 on mi casa. i dont like that version. close it"
+
+(r3 = "One sea", branch wt/r3-onesea.)
+
+> "i dont like seafloor. kill it"
+
+(Seafloor + cables, branch wt/r2-seafloor.)
+
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
 
