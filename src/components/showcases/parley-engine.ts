@@ -47,6 +47,10 @@ export interface Snapshot {
   screen: SessionId;
   /** Seconds the microphone has been open */
   elapsed: number;
+  /** Your message, while it sits in the prompt */
+  typed: string;
+  /** The session on screen is working on your message */
+  busy: boolean;
   canWake: boolean;
   canStop: boolean;
   canSend: boolean;
@@ -169,6 +173,7 @@ export class ParleyLoop {
   private elapsed = 0;
   /** The dictated message is complete */
   private ready = false;
+  private typed = '';
   /** A closing phrase is being said */
   private closing = false;
   private voice = new Voice();
@@ -211,13 +216,17 @@ export class ParleyLoop {
   /** "send it" */
   send() {
     if (!this.snapshot.canSend) return;
-    const { screen } = this;
+    const { screen, caption } = this;
     this.close('send', () => {
       this.mode = 'sending';
-      this.wait(0.8, () => {
-        this.voice.cue('send');
-        this.working.set(screen, 2.4);
-        this.resume();
+      // Parley transcribes, types the message into the prompt, then submits it
+      this.wait(0.5, () => {
+        this.typed = caption!.words.map((w) => w.text).join(' ');
+        this.wait(0.9, () => {
+          this.voice.cue('send');
+          this.working.set(screen, 2.4);
+          this.resume();
+        });
       });
     });
   }
@@ -396,6 +405,7 @@ export class ParleyLoop {
     this.halt();
     this.ready = false;
     this.closing = false;
+    this.typed = '';
     if (this.queue.length) this.drain(0.6);
     else this.mode = 'idle';
   }
@@ -428,6 +438,8 @@ export class ParleyLoop {
       },
       screen: this.screen,
       elapsed: Math.floor(this.elapsed),
+      typed: this.typed,
+      busy: this.working.has(this.screen),
       canWake: mode === 'idle' || mode === 'speaking',
       canStop: mode === 'speaking' && live !== null,
       canSend: mode === 'listening' && ready,
