@@ -48,14 +48,19 @@ export function ShowcaseHeader({
   nameClassName,
   badge,
   badgeClassName,
+  className,
 }: {
   name: ReactNode;
   nameClassName?: string;
   badge: string;
   badgeClassName?: string;
+  className?: string;
 }) {
   return (
-    <div className="mb-3 flex items-center justify-between">
+    <div
+      data-slot="showcase-header"
+      className={cn('mb-3 flex items-center justify-between', className)}
+    >
       {typeof name === 'string' ? (
         <span
           className={cn(
@@ -91,7 +96,7 @@ export function ShowcaseText({ className, ...props }: React.ComponentProps<'p'>)
   );
 }
 
-/** Project photo. The frame disappears if the file is not there. */
+/** Project photo. The frame shows once the file has loaded, so a missing one leaves no trace. */
 export function ShowcasePhoto({
   src,
   alt,
@@ -101,17 +106,17 @@ export function ShowcasePhoto({
   alt: string;
   className?: string;
 }) {
-  const [missing, setMissing] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   return (
     <div
       className={cn('mb-3 overflow-hidden rounded-lg border', className)}
-      style={missing ? { display: 'none' } : undefined}
+      style={loaded ? undefined : { display: 'none' }}
     >
       <img
         src={src}
         alt={alt}
         className="block h-auto max-h-[200px] w-full object-cover"
-        onError={() => setMissing(true)}
+        onLoad={() => setLoaded(true)}
       />
     </div>
   );

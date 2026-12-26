@@ -155,6 +155,18 @@ Use operational language, not generic labels:
 - Route highlight: 150ms opacity transition
 - All motion should feel like data resolving, consistent with site-wide animation philosophy
 
+## Code layout
+
+Astro serves one page, and the page is one React app (`src/components/site/site-app.tsx`), styled with Tailwind v4 and shadcn/ui.
+
+- `src/components/ui/`: shadcn primitives. They carry the site's own look, so restyle a primitive here rather than at each use.
+- `src/components/site/`: page shell, home, about. `network/`: the desktop map and the mobile card stack. `showcases/`: one file per project, built from `kit.tsx`. `lab/`: Feature Lab.
+- `src/data/projects.ts`: every project and connection, for both the desktop map and the mobile stack. Edit project text only here.
+- `src/styles/app.css`: colors, fonts and radii. The theme is dark by default, and `data-theme="warm"` on `<html>` is the light one (`warm:` variant).
+- `scripts/parity/`: compares a build with the pre-shadcn site, element by element. Useful until the swap, then it can go.
+
+Check types with `bun run typecheck`.
+
 ## Hosting
 
 - **Domain**: c2k.page

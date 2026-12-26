@@ -161,8 +161,10 @@ function compare(ref, neu, ignoreText) {
     if (!live && a.box.some((v, k) => Math.abs(v - b.box[k]) > 1)) diffs.push(`box: ${a.box} → ${b.box}`);
     for (const part of ['css', '::before', '::after']) {
       if (!a[part] !== !b[part]) { diffs.push(`${part}: ${!!a[part]} → ${!!b[part]}`); continue; }
-      for (const k in a[part] ?? {}) {
+      for (const k in { ...a[part], ...b[part] }) {
         if (a[part][k] === b[part][k]) continue;
+        // Live text may be empty on one side, and then has no type settings
+        if (live && (a[part][k] ?? b[part][k]) !== undefined && !(k in a[part] && k in b[part])) continue;
         // Sizes show up in `box`; a sub-pixel difference is not a difference
         if (/^(width|height|top|left|right|bottom|grid-template-(rows|columns))$/.test(k) && part === 'css') continue;
         diffs.push(`${part === 'css' ? '' : part + ' '}${k}: ${a[part][k]} → ${b[part][k]}`);

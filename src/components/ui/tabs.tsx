@@ -12,7 +12,15 @@ function TabsList(props: React.ComponentProps<typeof TabsPrimitive.List>) {
 }
 
 function TabsTrigger(props: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
-  return <TabsPrimitive.Trigger data-slot="tabs-trigger" {...props} />;
+  return (
+    <TabsPrimitive.Trigger
+      data-slot="tabs-trigger"
+      // Radix focuses the tab from script, which browsers ring as if it were a
+      // keyboard move. Focus it first, quietly, so a click draws no ring.
+      onMouseDown={(e) => e.currentTarget.focus({ focusVisible: false } as FocusOptions)}
+      {...props}
+    />
+  );
 }
 
 function TabsContent(props: React.ComponentProps<typeof TabsPrimitive.Content>) {

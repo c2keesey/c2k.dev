@@ -278,11 +278,11 @@
   background-clip: text;
 }
 
-/* Frosted card depth */
-@utility shadow-glass {
+/* Frosted card depth. Not named after a color token: `shadow-glass` would also tint. */
+@utility shadow-frost {
   box-shadow: var(--glass-shadow);
 }
-@utility shadow-node {
+@utility shadow-rest {
   box-shadow: var(--node-shadow);
 }
 
