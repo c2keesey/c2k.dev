@@ -13,7 +13,7 @@ const DOT: Record<Mood, string> = {
   offline: 'bg-[#6b7280] opacity-50',
 };
 
-const MOOD: Record<OnlineStatus['overall'], { mood: Mood; label: string }> = {
+export const MOOD: Record<OnlineStatus['overall'], { mood: Mood; label: string }> = {
   green: { mood: 'nominal', label: 'OPERATIONAL' },
   yellow: { mood: 'warning', label: 'STANDBY' },
   red: { mood: 'advisory', label: 'ADVISORY' },

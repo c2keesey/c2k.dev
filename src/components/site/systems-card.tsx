@@ -12,7 +12,7 @@ function noiseFor(char: string) {
 }
 
 /** Decode a reading out of noise: dim while it settles, a green flash as it lands. */
-function decodeStat(el: HTMLElement, target: string, delay: number, duration = 550) {
+export function decodeStat(el: HTMLElement | SVGElement, target: string, delay: number, duration = 550) {
   let frame = 0;
   const timers: ReturnType<typeof setTimeout>[] = [];
 

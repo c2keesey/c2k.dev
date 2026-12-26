@@ -70,7 +70,7 @@ export const PROJECTS: Project[] = [
     id: 'dashboard', name: 'Optiplex Dashboard', tagline: 'Server monitoring PWA',
     description: 'Mobile-first dashboard for the OptiPlex. CPU, memory, disk, network sparklines, cron status and running Claude sessions, all polled live. Installable PWA, reachable over Tailscale.',
     badge: 'infra', status: 'ONLINE', pulseRate: 3,
-    tech: ['Next.js', 'TypeScript', 'shadcn/ui', 'SQLite', 'systeminformation'],
+    tech: ['Astro', 'TypeScript', 'SQLite', 'systeminformation', 'Tailscale'],
     color: '224, 122, 95', x: 56, y: 32,
   },
   {

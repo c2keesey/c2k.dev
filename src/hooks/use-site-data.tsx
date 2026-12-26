@@ -7,6 +7,7 @@ export interface OnlineStatus {
   memory: number | null;
   uptime: string | null;
   services: { running: number; total: number };
+  system: { running: number; total: number };
   crons: { ok: number; error: number; total: number };
 }
 
@@ -27,6 +28,14 @@ interface SiteData {
   readings: number;
   /** When /api/status last answered */
   lastSync: number | null;
+  /** A question to /api/status is out */
+  asking: boolean;
+  /** How long the last answer took, in milliseconds */
+  roundTrip: number | null;
+  /** When the next one goes out on its own */
+  nextPoll: number | null;
+  /** Ask now instead, and restart the wait */
+  refresh: () => void;
   /** undefined while loading, null if it failed */
   activity: Activity | null | undefined;
 }
@@ -36,6 +45,10 @@ const INITIAL: SiteData = {
   status: null,
   readings: 0,
   lastSync: null,
+  asking: false,
+  roundTrip: null,
+  nextPoll: null,
+  refresh: () => {},
   activity: undefined,
 };
 
@@ -44,6 +57,7 @@ const SiteDataContext = createContext<SiteData>(INITIAL);
 export const useSiteData = () => useContext(SiteDataContext);
 
 const STATUS_INTERVAL = 30_000;
+const STATUS_TIMEOUT = 10_000;
 
 export function SiteDataProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState(INITIAL);
@@ -54,23 +68,36 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
       if (live) setData((d) => ({ ...d, ...patch(d) }));
     };
 
+    let timer: ReturnType<typeof setTimeout>;
+    let asking = false;
+
     async function pollStatus() {
+      if (asking || !live) return;
+      asking = true;
+      clearTimeout(timer);
+      update(() => ({ asking }));
+      const sent = performance.now();
       try {
-        const res = await fetch('/api/status');
+        const res = await fetch('/api/status', { signal: AbortSignal.timeout(STATUS_TIMEOUT) });
         if (!res.ok) throw new Error(`status ${res.status}`);
         const body = (await res.json()) as OnlineStatus | { status: 'offline' };
+        const roundTrip = Math.round(performance.now() - sent);
         update((d) =>
           body.status === 'online'
-            ? { link: 'online', status: body, readings: d.readings + 1, lastSync: Date.now() }
-            : { link: 'offline', status: null, lastSync: Date.now() },
+            ? { link: 'online', status: body, readings: d.readings + 1, lastSync: Date.now(), roundTrip }
+            : { link: 'offline', status: null, lastSync: Date.now(), roundTrip },
         );
       } catch {
         update(() => ({ link: 'lost', status: null }));
       }
+      asking = false;
+      if (!live) return;
+      timer = setTimeout(pollStatus, STATUS_INTERVAL);
+      update(() => ({ asking, nextPoll: Date.now() + STATUS_INTERVAL }));
     }
 
+    update(() => ({ refresh: pollStatus }));
     pollStatus();
-    const timer = setInterval(pollStatus, STATUS_INTERVAL);
 
     fetch('/api/activity')
       .then((r) => r.json())
@@ -79,7 +106,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
 
     return () => {
       live = false;
-      clearInterval(timer);
+      clearTimeout(timer);
     };
   }, []);
 
