@@ -138,9 +138,9 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'djtrainer', name: 'DJ Trainer', tagline: 'Learn the DDJ-FLX4',
-    description: 'Click any knob, fader or pad on a Pioneer DDJ-FLX4 and it tells you what that one does. The hotspots come from an on-device SAM and CoreML pipeline that finds the controls in a photo, because placing them all by hand was not happening.',
+    description: 'Click any knob, fader or pad on a Pioneer DDJ-FLX4 and it tells you what that one does. On-device SAM and CoreML found 13 of the 49 controls in a photo. The other 36 are estimated points.',
     badge: 'learning', status: 'ONLINE', pulseRate: 4,
-    tech: ['JavaScript', 'Vite', 'Python', 'CoreML', 'SAM'],
+    tech: ['JavaScript', 'Python', 'CoreML', 'SAM'],
     color: '236, 72, 153', x: 42, y: 70,
   },
   {

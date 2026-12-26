@@ -7,11 +7,11 @@ const rest = (name) => (page, root) =>
 export default showcase('c2k', '.c2k-showcase', {
   live: ['c2k-dots', 'c2k-dim.c2k-dots'],
   extra: {
-    about: { steps: rest('About') },
-    'about-warm': { theme: 'warm', steps: rest('About') },
+    projects: { steps: rest('Projects') },
+    'projects-warm': { theme: 'warm', steps: rest('Projects') },
   },
 }).filter((s) => s.name !== 'showcase-c2k' && s.name !== 'showcase-c2k-warm')
   .map((s) => (s.name.startsWith('phone') ? { ...s, steps: async (page, side) => {
     await s.steps(page, side);
-    await rest('About')(page, page.locator(s.root[side]));
+    await rest('Projects')(page, page.locator(s.root[side]));
   } } : s));
