@@ -1,0 +1,295 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import './keyframes.css';
+
+/* Every hover rule applies everywhere, as on the site this was ported from. */
+@custom-variant hover (&:hover);
+/* The site is dark by default; `data-theme="warm"` is the light theme. */
+@custom-variant warm (&:where([data-theme='warm'], [data-theme='warm'] *));
+@custom-variant dark (&:not(:where([data-theme='warm'], [data-theme='warm'] *)));
+
+/* ── Palette ── */
+:root {
+  /* Backgrounds */
+  --bg: #0a0a0b;
+  --bg-surface: #141416;
+  --bg-hover: #1c1c1f;
+  --bg-glass: rgba(14, 14, 16, 0.65);
+  --bg-glass-heavy: rgba(14, 14, 16, 0.72);
+  --bg-nav: rgba(10, 10, 11, 0.8);
+  --bg-overlay: rgba(0, 0, 0, 0.3);
+  --bg-overlay-heavy: rgba(0, 0, 0, 0.75);
+  --bg-code: rgba(255, 255, 255, 0.06);
+
+  /* Text */
+  --text: #e4e4e7;
+  --text-muted: #71717a;
+  --text-secondary: rgba(255, 255, 255, 0.9);
+  --text-tertiary: rgba(255, 255, 255, 0.45);
+  --text-quaternary: rgba(255, 255, 255, 0.3);
+  --text-faint: rgba(255, 255, 255, 0.2);
+  --text-ghost: rgba(255, 255, 255, 0.12);
+
+  /* Borders and surfaces */
+  --glass-border: rgba(168, 85, 247, 0.12);
+  --glass-highlight: rgba(255, 255, 255, 0.03);
+  --glass-highlight-strong: rgba(255, 255, 255, 0.06);
+
+  /* Accents */
+  --purple: #a855f7;
+  --purple-dim: rgba(168, 85, 247, 0.5);
+  --purple-bg: rgba(168, 85, 247, 0.15);
+  --purple-bg-subtle: rgba(168, 85, 247, 0.06);
+  --purple-glow: rgba(168, 85, 247, 0.3);
+  --orange: #f97316;
+  --green: #22c55e;
+  --green-dim: rgba(34, 197, 94, 0.45);
+  --green-border: rgba(34, 197, 94, 0.12);
+  --green-glow: rgba(34, 197, 94, 0.4);
+  --yellow-dim: rgba(234, 179, 8, 0.45);
+  --yellow-bg: rgba(234, 179, 8, 0.12);
+  --yellow-glow: rgba(234, 179, 8, 0.4);
+  --cyan: rgba(6, 182, 212, 0.7);
+  --cyan-hover: rgba(6, 182, 212, 1);
+  --red: #ef4444;
+  --gradient-text: linear-gradient(90deg, var(--purple), #d946ef, var(--orange));
+
+  /* Project network */
+  --dash-vignette-mid: rgba(5, 5, 7, 0.15);
+  --dash-vignette-edge: rgba(5, 5, 7, 0.45);
+  --dash-dot-grid: rgba(255, 255, 255, 0.02);
+  --dash-node-bg: rgba(14, 14, 16, 0.72);
+  --dash-node-expanded: rgba(12, 12, 14, 0.9);
+  --dash-tooltip-bg: rgba(10, 10, 12, 0.85);
+  --dash-tooltip-border: rgba(255, 255, 255, 0.06);
+  --dash-sparkline-fill: rgba(249, 115, 22, 0.08);
+  --dash-sparkline-stroke: rgba(249, 115, 22, 0.4);
+
+  /* Depth comes from contrast on dark, from shadow on warm. */
+  --glass-shadow: none;
+  --node-shadow: none;
+
+  /* ── shadcn/ui tokens, pointed at the palette ── */
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--bg-glass);
+  --card-foreground: var(--text);
+  --popover: #1c1c1f;
+  --popover-foreground: var(--text-tertiary);
+  --popover-border: #27272a;
+  --primary: var(--purple);
+  --primary-foreground: #ffffff;
+  --secondary: var(--bg-surface);
+  --secondary-foreground: var(--text);
+  --muted: var(--bg-surface);
+  --muted-foreground: var(--text-muted);
+  --accent: var(--bg-hover);
+  --accent-foreground: var(--text);
+  --destructive: var(--red);
+  --border: #27272a;
+  --input: #27272a;
+  --ring: var(--purple);
+}
+
+/* ── Warm light theme: golden hour ── */
+[data-theme='warm'] {
+  --bg: #faf7f4;
+  --bg-surface: #f2ede7;
+  --bg-hover: #e9e2d9;
+  --bg-glass: rgba(242, 237, 231, 0.8);
+  --bg-glass-heavy: rgba(242, 237, 231, 0.88);
+  --bg-nav: rgba(250, 247, 244, 0.85);
+  --bg-overlay: rgba(180, 165, 145, 0.12);
+  --bg-overlay-heavy: rgba(180, 165, 145, 0.25);
+  --bg-code: rgba(0, 0, 0, 0.04);
+
+  --text: #2c2520;
+  --text-muted: #6b6058;
+  --text-secondary: rgba(44, 37, 32, 0.9);
+  --text-tertiary: rgba(44, 37, 32, 0.7);
+  --text-quaternary: rgba(44, 37, 32, 0.5);
+  --text-faint: rgba(44, 37, 32, 0.35);
+  --text-ghost: rgba(44, 37, 32, 0.18);
+
+  --border: #ddd5c9;
+  --input: #ddd5c9;
+  --glass-border: rgba(147, 51, 234, 0.14);
+  --glass-highlight: rgba(255, 255, 255, 0.5);
+  --glass-highlight-strong: rgba(255, 255, 255, 0.7);
+
+  --purple: #9333ea;
+  --purple-dim: rgba(147, 51, 234, 0.55);
+  --purple-bg: rgba(147, 51, 234, 0.12);
+  --purple-bg-subtle: rgba(147, 51, 234, 0.05);
+  --purple-glow: rgba(147, 51, 234, 0.2);
+  --orange: #ea580c;
+  --green: #16a34a;
+  --green-dim: rgba(22, 163, 74, 0.55);
+  --green-border: rgba(22, 163, 74, 0.15);
+  --green-glow: rgba(22, 163, 74, 0.25);
+  --yellow-dim: rgba(202, 138, 4, 0.6);
+  --yellow-bg: rgba(202, 138, 4, 0.1);
+  --yellow-glow: rgba(202, 138, 4, 0.25);
+  --cyan: rgba(8, 145, 178, 0.8);
+  --cyan-hover: rgba(8, 145, 178, 1);
+  --red: #dc2626;
+  --gradient-text: linear-gradient(90deg, var(--purple), #c026d3, var(--orange));
+
+  --dash-vignette-mid: rgba(210, 200, 185, 0.08);
+  --dash-vignette-edge: rgba(190, 178, 160, 0.18);
+  --dash-dot-grid: rgba(0, 0, 0, 0.03);
+  --dash-node-bg: rgba(245, 240, 233, 0.75);
+  --dash-node-expanded: rgba(250, 247, 244, 0.9);
+  --dash-tooltip-bg: rgba(250, 247, 244, 0.92);
+  --dash-tooltip-border: rgba(0, 0, 0, 0.08);
+  --dash-sparkline-fill: rgba(234, 88, 12, 0.06);
+  --dash-sparkline-stroke: rgba(234, 88, 12, 0.45);
+
+  --popover: #f5f0ea;
+  --popover-border: #ddd5c9;
+
+  --glass-shadow:
+    inset 0 1px 0 0 var(--glass-highlight), 0 1px 3px rgba(120, 100, 80, 0.08),
+    0 4px 12px rgba(120, 100, 80, 0.06);
+  --node-shadow:
+    inset 0 1px 0 var(--dash-dot-grid), 0 1px 3px rgba(120, 100, 80, 0.08),
+    0 4px 12px rgba(120, 100, 80, 0.06);
+}
+
+/* ── Tailwind theme ── */
+@theme {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-heading: 'Satoshi', 'Outfit', -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
+
+  /* The corner sizes the site uses. */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+
+  /* `transition-*` with nothing else means 200ms ease */
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: ease;
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: ease-out;
+  --ease-snap: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover-border: var(--popover-border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Text steps below `foreground`, brightest first */
+  --color-fg-secondary: var(--text-secondary);
+  --color-fg-tertiary: var(--text-tertiary);
+  --color-fg-quaternary: var(--text-quaternary);
+  --color-fg-faint: var(--text-faint);
+  --color-fg-ghost: var(--text-ghost);
+
+  --color-surface: var(--bg-surface);
+  --color-glass: var(--bg-glass);
+  --color-glass-heavy: var(--bg-glass-heavy);
+  --color-glass-border: var(--glass-border);
+  --color-glass-highlight: var(--glass-highlight);
+  --color-glass-highlight-strong: var(--glass-highlight-strong);
+  --color-nav: var(--bg-nav);
+  --color-overlay: var(--bg-overlay);
+  --color-overlay-heavy: var(--bg-overlay-heavy);
+  --color-code: var(--bg-code);
+
+  --color-purple: var(--purple);
+  --color-purple-dim: var(--purple-dim);
+  --color-purple-bg: var(--purple-bg);
+  --color-purple-bg-subtle: var(--purple-bg-subtle);
+  --color-purple-glow: var(--purple-glow);
+  --color-orange: var(--orange);
+  --color-green: var(--green);
+  --color-green-dim: var(--green-dim);
+  --color-green-border: var(--green-border);
+  --color-yellow-dim: var(--yellow-dim);
+  --color-yellow-bg: var(--yellow-bg);
+  --color-cyan: var(--cyan);
+  --color-cyan-hover: var(--cyan-hover);
+  --color-red: var(--red);
+
+  --color-node: var(--dash-node-bg);
+  --color-node-expanded: var(--dash-node-expanded);
+  --color-hud-tooltip: var(--dash-tooltip-bg);
+  --color-hud-tooltip-border: var(--dash-tooltip-border);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    @apply bg-background text-foreground font-sans;
+    /* The site sets line-height per element and leaves the rest to the font. */
+    line-height: normal;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition:
+      background-color 0.3s ease,
+      color 0.3s ease;
+  }
+
+  body {
+    min-height: 100dvh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: var(--purple);
+    color: white;
+  }
+}
+
+/* The purple-to-orange sunset, clipped to text */
+@utility text-sunset {
+  background: var(--gradient-text);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Frosted card depth */
+@utility shadow-glass {
+  box-shadow: var(--glass-shadow);
+}
+@utility shadow-node {
+  box-shadow: var(--node-shadow);
+}
+
+/* ── Text scramble glyphs (written by src/lib/scramble.ts) ── */
+.scramble-glyph {
+  @apply text-sunset;
+}
+.scramble-idle {
+  opacity: 0.15;
+}

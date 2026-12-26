@@ -1,0 +1,38 @@
+/* Named animations, used through `animate-[name_…]` utilities. */
+
+@keyframes beacon-pulse {
+  0%, 100% { opacity: 0.2; }
+  50% { opacity: 0.8; }
+}
+@keyframes node-ping {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+@keyframes cursor-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+@keyframes building-glow {
+  0%, 100% { opacity: 1; box-shadow: 0 0 6px var(--purple), 0 0 12px var(--purple-glow); }
+  50% { opacity: 0.5; box-shadow: 0 0 3px var(--purple), 0 0 6px var(--purple-bg); }
+}
+@keyframes building-fade-in {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes pulse-connecting {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
+@keyframes pulse-nominal {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+@keyframes pulse-advisory {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+@keyframes pulse-warning {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
