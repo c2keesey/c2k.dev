@@ -33,7 +33,7 @@ const ACTIVITY = {
 };
 
 // Runs in the page: flatten the subtree at `root` into comparable records.
-function capture({ root, skip, states }) {
+function capture({ root, skip, states, dropHidden }) {
   const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const cache = new Map();
   const rgba = (c) => {
@@ -95,7 +95,10 @@ function capture({ root, skip, states }) {
   const nodes = [];
   const walk = (el, depth) => {
     if (skip.some((s) => el.matches(s)) || ['SCRIPT', 'STYLE', 'TEMPLATE', 'LINK'].includes(el.tagName)) return;
-    if (el.tagName === 'ASTRO-ISLAND') return [...el.children].forEach((c) => walk(c, depth));
+    // Something not displayed and something not rendered are the same to a visitor
+    if (dropHidden && getComputedStyle(el).display === 'none') return;
+    // Boxless wrappers do not count as structure
+    if (el.tagName === 'ASTRO-ISLAND' || getComputedStyle(el).display === 'contents') return [...el.children].forEach((c) => walk(c, depth));
     const r = el.getBoundingClientRect();
     const text = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data.trim()).filter(Boolean).join(' ');
     const rec = {
@@ -183,6 +186,7 @@ async function open(browser, url, s, side) {
   await page.route('**/api/activity', (r) => r.fulfill({ json: ACTIVITY }));
   await page.route('**/api/feature/current', (r) => r.fulfill({ json: s.feature ?? { status: 'idle', history: [] } }));
   if (s.theme) await page.addInitScript((t) => localStorage.setItem('c2k-theme', t), s.theme);
+  if (s.storage) await page.addInitScript((kv) => Object.entries(kv).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v))), s.storage);
   await page.goto(url + ((side === 'new' && s.newPath) || s.path || '/'), { waitUntil: 'load' });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(s.settle ?? 3800);
@@ -191,7 +195,7 @@ async function open(browser, url, s, side) {
   return { page, errors };
 }
 
-const picked = scenarios.filter((s) => process.argv.length < 3 || process.argv.slice(2).some((f) => s.name.includes(f)));
+const picked = scenarios.filter((s) => process.argv.length < 3 ? !s.private : process.argv.slice(2).some((f) => s.name.includes(f)));
 const browser = await chromium.launch();
 let bad = 0;
 
@@ -199,7 +203,7 @@ async function sideOf(s, side, root) {
   const { page, errors } = await open(browser, side === 'ref' ? REF : NEW, s, side);
   await page.screenshot({ path: `${OUT}/${s.name}.${side}.png` });
   await page.evaluate(freeze);
-  const arg = { root: root[side], skip: ['.showcases-source', '[data-radix-focus-guard]', ...(s.skip ?? [])], states: true };
+  const arg = { root: root[side], skip: ['.showcases-source', '[data-radix-focus-guard]', ...(s.skip ?? [])], states: true, dropHidden: !!s.private };
   const rest = await page.evaluate(capture, arg);
   // Force :hover on everything at once, so every hover rule is compared
   const cdp = await page.context().newCDPSession(page);

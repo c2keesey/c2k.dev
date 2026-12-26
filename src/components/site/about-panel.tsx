@@ -60,16 +60,21 @@ function Swatch({ hex, name }: { hex: string; name: string }) {
       <TooltipTrigger
         aria-label={`${name[0].toUpperCase()}${name.slice(1)} ${hex}`}
         style={{ background: hex }}
-        className="relative size-4 rounded-xs transition-[transform,box-shadow] duration-150 ease-out hover:transform-[scale(1.3)] hover:shadow-[0_0_8px_currentColor] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-fg-quaternary"
+        className="relative size-4 rounded-xs text-black transition-[transform,box-shadow] duration-150 ease-out hover:transform-[scale(1.3)] hover:shadow-[0_0_8px_currentColor] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-fg-quaternary"
         // Touch has no hover, so a tap toggles the label
         onClick={(e) => {
           e.preventDefault();
           setOpen((o) => !o);
         }}
       />
-      <TooltipContent className="flex flex-col items-center gap-px">
+      {/* Sized to match the swatch, which grows 1.3x on hover */}
+      <TooltipContent
+        sideOffset={5.6}
+        arrowSize={5.2}
+        className="flex flex-col items-center gap-[1.3px] rounded-[7.8px] border-[1.3px] px-[0.65rem] py-[0.39rem] text-[0.78rem]"
+      >
         <span className="font-medium text-fg-secondary">{hex}</span>
-        <span className="text-[0.55rem] tracking-[0.04em] text-fg-quaternary uppercase">{name}</span>
+        <span className="text-[0.715rem] tracking-[0.04em] text-fg-quaternary uppercase">{name}</span>
       </TooltipContent>
     </Tooltip>
   );

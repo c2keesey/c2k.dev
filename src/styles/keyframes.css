@@ -36,3 +36,60 @@
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
 }
+@keyframes lab-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+@keyframes lab-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Desktop project network */
+@keyframes node-enter {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.92); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes edge-flow {
+  to { stroke-dashoffset: -20; }
+}
+@keyframes status-pulse {
+  0%, 100% { opacity: 0.9; }
+  50% { opacity: 0.25; }
+}
+@keyframes hint-nudge {
+  0%, 100% { transform: translateX(0); opacity: 0.5; }
+  50% { transform: translateX(3px); opacity: 1; }
+}
+
+/* Mobile project network */
+@keyframes mn-edge-flow {
+  to { stroke-dashoffset: -14; }
+}
+@keyframes mn-card-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes mn-pulse {
+  0%, 100% { opacity: 0.9; }
+  50% { opacity: 0.25; }
+}
+@keyframes mn-hint-nudge {
+  0%, 100% { transform: translateX(0); opacity: 0.5; }
+  50% { transform: translateX(3px); opacity: 1; }
+}
+@keyframes blink {
+  50% { opacity: 0; }
+}
+@keyframes c2k-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+/* Flux Gauntlet card glow, and the All Look Different passport stamp */
+@keyframes fg-glow-shift {
+  0% { transform: translate(0, 0); }
+  100% { transform: translate(5%, -5%); }
+}
+@keyframes ald-thump {
+  from { transform: rotate(var(--rot, 0deg)) scale(1.7); opacity: 0; }
+  to { transform: rotate(var(--rot, 0deg)) scale(1); opacity: 1; }
+}

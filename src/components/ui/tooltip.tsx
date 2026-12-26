@@ -20,10 +20,11 @@ function TooltipTrigger(props: React.ComponentProps<typeof TooltipPrimitive.Trig
 
 function TooltipContent({
   className,
-  sideOffset = 8,
+  sideOffset = 4,
+  arrowSize = 4,
   children,
   ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Content>) {
+}: React.ComponentProps<typeof TooltipPrimitive.Content> & { arrowSize?: number }) {
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content
@@ -36,7 +37,7 @@ function TooltipContent({
         {...props}
       >
         {children}
-        <TooltipPrimitive.Arrow width={8} height={4} className="fill-popover-border" />
+        <TooltipPrimitive.Arrow width={arrowSize * 2} height={arrowSize} className="fill-popover-border" />
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   );
