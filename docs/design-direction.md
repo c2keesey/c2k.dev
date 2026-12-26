@@ -59,6 +59,10 @@ Status: idea, proposed for the home page's ocean background.
 
 (5312 = Swell trains, branch wt/r2-swells. 5315 = Night sea, branch wt/r2-night.)
 
+> "these all suck. kill them all."
+
+(The last four: Tide almanac, wt/r2-almanac; and round 1's Shore to sea, Ride a swell in and One page, ck/bi-nav-v1, v2 and v5. Every rebuild version so far is rejected.)
+
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
 
