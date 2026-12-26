@@ -7,11 +7,21 @@ import type { Project } from '@/data/projects';
 
 const ZOOM = 1.1;
 
-/** Start centered, then hold that top edge so the card grows downward, never re-centers. */
+/**
+ * Start centered, then hold that top edge so the card grows downward, never
+ * re-centers. `--top` also caps the height, so a card that grows stops short of
+ * the window's bottom edge and scrolls from there.
+ */
 function pinTop(el: HTMLDivElement | null) {
   if (!el) return;
-  const room = window.innerHeight - el.offsetHeight * ZOOM;
-  el.style.marginTop = `${Math.max(0, room / 2 / ZOOM)}px`;
+  const pin = () => {
+    el.style.removeProperty('--top');
+    const room = window.innerHeight - el.offsetHeight * ZOOM;
+    el.style.setProperty('--top', `${Math.max(0, room / 2 / ZOOM)}px`);
+  };
+  pin();
+  window.addEventListener('resize', pin);
+  return () => window.removeEventListener('resize', pin);
 }
 
 /** Full showcase for one project, over the blurred map. */
@@ -46,7 +56,7 @@ export function FocusDialog({
             e.preventDefault();
             onClosed();
           }}
-          className="z-1 flex max-h-[85vh] w-[92%] max-w-[640px] flex-col [zoom:1.1]"
+          className="z-1 mt-(--top) flex max-h-[min(85vh,calc(100vh/1.1-var(--top,0px)-2.95vh))] w-[92%] max-w-[640px] flex-col [zoom:1.1]"
         >
           <DialogTitle className="sr-only">{shown.name}</DialogTitle>
           {/* Beside the card and outside its scroll area, so it is never clipped or scrolled away */}
