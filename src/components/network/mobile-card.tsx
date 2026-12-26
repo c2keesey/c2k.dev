@@ -166,7 +166,7 @@ export function ProjectCard({
         <div
           data-slot="card-showcase"
           className={cn(
-            'max-h-0 overflow-hidden opacity-0 transition-[max-height,opacity] duration-[350ms,300ms] ease-[cubic-bezier(.2,.8,.2,1),ease-out] group-data-[focused=true]/card:max-h-[600px] group-data-[focused=true]/card:opacity-100',
+            'max-h-0 overflow-hidden opacity-0 transition-[max-height,opacity] duration-[350ms,300ms] ease-[cubic-bezier(.2,.8,.2,1),ease-out] group-data-[focused=true]/card:max-h-[760px] group-data-[focused=true]/card:opacity-100',
             !KEEPS_FRAME.has(p.id) && FRAMELESS,
           )}
         >
