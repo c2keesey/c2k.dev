@@ -17,7 +17,7 @@ const READOUT: { key: string; value: string; delay?: number; href?: string }[][]
     { key: 'editor', value: 'Claude Code' },
     { key: 'terminal', value: 'Ghostty + Tmux' },
     { key: 'keyboard', value: 'Corne 42-key split' },
-    { key: 'host', value: 'OptiPlex micro · Ubuntu' },
+    { key: 'host', value: 'Linux container · Ubuntu' },
     { key: 'network', value: 'Tailscale + Cloudflare Tunnel' },
     { key: 'whip', value: 'Maroon Honda Odyssey' },
   ],
@@ -44,7 +44,7 @@ const SWATCHES = [
 const BLURB = [
   'CTO at MAIA Analytics. The pitch is that you ask a question about a property and get a map back. The reality is a lot of LLM orchestration and a lot of data pipelines that have to be right, because a map that is confidently wrong is worse than no map.',
   "Outside of that I solder things that don't need to exist. A 300-LED gauntlet. A cloud that generates its own lightning. A keyboard with 42 keys, which is fewer than you think you need and turns out to be enough. Most of my week is Claude Code in a terminal. The rest is Ocean Beach, backcountry when there's snow, and more time mixing drum and bass than I'd defend in public.",
-  'All of this runs on a used OptiPlex micro under my desk, this site included. The status bar at the bottom of the page is real. If it goes red, something in my apartment is actually broken.',
+  'This site runs in a Linux container I look after myself. The status bar at the bottom of the page reports on a different box, the used OptiPlex micro under my desk, and it is real. If it goes red, something in my apartment is actually broken.',
 ];
 
 const PROFILES = [

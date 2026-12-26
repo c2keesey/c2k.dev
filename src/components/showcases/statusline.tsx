@@ -27,8 +27,8 @@ const LINES: Segment[][] = [
     },
     {
       label: 'changes',
-      desc: 'Staged + unstaged + untracked file count',
-      text: '±3',
+      desc: 'Lines added and removed on this branch since it left the default one',
+      text: '+12 -3',
       className: 'ml-1 text-[#c084fc]',
     },
     {
@@ -79,9 +79,10 @@ const DETAILS: { title: string; text?: string; rows?: [key: string, value: strin
   {
     title: 'Native footer — Codex-owned state',
     rows: [
-      ['Branch', 'Current branch and working-tree change count, rendered by Codex itself.'],
+      ['Branch', 'Current git branch, rendered by Codex itself.'],
       ['Thread', 'The live Codex thread title stays visible across tmux, SSH, and resizes.'],
-      ['±N', "The model and reasoning effort come from Codex's native status fields."],
+      ['+N -N', 'Committed lines added and removed on this branch, against the default branch.'],
+      ['Model', "The model and reasoning effort come from Codex's native status fields."],
       [
         'Path',
         'Codex owns the current directory display, so it follows pane state without polling.',

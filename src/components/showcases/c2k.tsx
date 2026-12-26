@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { useSiteData } from '@/hooks/use-site-data';
+import { timeAgo } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import {
   ShowcaseFooter,
@@ -16,7 +18,7 @@ const DOT = { fill: 'currentColor', stroke: 'none' } as const;
 const PAGES: { name: string; desc: string; icon: ReactNode }[] = [
   {
     name: 'Home',
-    desc: 'My name decodes in on load, then whatever I pushed most recently and how the box is holding up.',
+    desc: 'My name decodes in on load, then a quote, whatever I pushed most recently, how the OptiPlex is holding up, and a piece of MAIA.',
     icon: (
       <>
         <circle cx="8" cy="8" r="2" {...DOT} />
@@ -27,7 +29,7 @@ const PAGES: { name: string; desc: string; icon: ReactNode }[] = [
   },
   {
     name: 'Projects',
-    desc: 'Every project as a node on a map. Click one to open it, click again for the full thing. The lines between them are real dependencies.',
+    desc: 'Every project as a node on a map. Click one to open it, click again for the full thing. The lines between them are real connections.',
     icon: (
       <>
         <line x1="8" y1="4" x2="4" y2="10" />
@@ -39,43 +41,38 @@ const PAGES: { name: string; desc: string; icon: ReactNode }[] = [
       </>
     ),
   },
-  {
-    name: 'About',
-    desc: 'Who is running all this. The stack, the hardware, and why it lives on a mini PC instead of somewhere sensible.',
-    icon: (
-      <>
-        <path d="M3 5l4 3-4 3" strokeLinecap="round" strokeLinejoin="round" />
-        <line x1="9" y1="12" x2="13" y2="12" strokeLinecap="round" />
-      </>
-    ),
-  },
-  {
-    name: 'Lab',
-    desc: 'Where a feature gets tried before it is allowed onto a real page. Accept or deny it; the survivors get merged.',
-    icon: (
-      <>
-        <path
-          d="M6 2v4L3 12a1 1 0 001 1h8a1 1 0 001-1l-3-6V2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <line x1="5" y1="2" x2="11" y2="2" strokeLinecap="round" />
-        <circle cx="7" cy="10" r="1" {...DOT} />
-      </>
-    ),
-  },
 ];
 
 const FEATURES = [
   'Text scramble/decode animations — characters resolve through random glyphs',
   'Glassmorphic design — frosted glass cards, radial vignette, SVG glow filters',
-  'Statusline showcase — interactive Claude Code statusline configurator',
-  'Feature Lab — experimental components with expand/scramble/stagger animations',
+  'Statusline showcase — my Codex status line, each segment explained on hover',
   'Mobile swipe nav — pill-shaped bottom bar with animated icon states',
-  '3-environment deploy — production, staging, feature branches on separate ports',
 ];
 
-const CONNECTIONS: { name: string; route: string; desc: string; standby?: boolean }[] = [
+/** The way a page load travels, visitor first. */
+const HOSTING: { name: string; desc: string }[] = [
+  {
+    name: 'Cloudflare',
+    desc: 'Your request lands on their edge first. It is the only address c2k.page has.',
+  },
+  {
+    name: 'Tunnel',
+    desc: 'cloudflared dials out from my side and requests come back down that connection. No open ports, nothing forwarded.',
+  },
+  {
+    name: 'Container',
+    desc: 'Astro on Bun in a Linux container I run, listening on loopback only. systemd brings it back if it falls over.',
+  },
+  {
+    name: 'OptiPlex',
+    desc: 'A separate box at home. The site asks its dashboard for readings over Tailscale. If the box is off, the page still loads and says so.',
+  },
+];
+
+const OPTIPLEX = 'OptiPlex Dashboard';
+
+const CONNECTIONS: { name: string; route: string; desc: string }[] = [
   {
     name: 'Conductor',
     route: 'CORE STACK',
@@ -92,15 +89,9 @@ const CONNECTIONS: { name: string; route: string; desc: string; standby?: boolea
     desc: 'Git-backed issue tracker. Tasks, bugs, and features for this site are tracked as beads with dependency chains.',
   },
   {
-    name: 'OptiPlex Dashboard',
+    name: OPTIPLEX,
     route: 'HARDWARE',
-    desc: 'The host machine. CPU, memory, service health. This page reads its status API for the footer telemetry.',
-    standby: true,
-  },
-  {
-    name: 'Feature Lab',
-    route: 'CORE STACK',
-    desc: 'Where new components live until they earn a spot on a real page.',
+    desc: 'Watches a different box from the one serving this page. CPU, memory and service counts in the status bar come from its API.',
   },
   {
     name: 'Dotfiles',
@@ -175,8 +166,59 @@ function Dots() {
   return <span className="text-fg-quaternary">{'.'.repeat(count || 1)}</span>;
 }
 
+const BOX_DOT = { green: 'bg-[#22c55e]', yellow: 'bg-[#eab308]', red: 'bg-[#ef4444]' };
+
+/** The newest public push, or how much private work there was. */
+function BuildingRow() {
+  const { activity } = useSiteData();
+  const latest = activity?.repos[0];
+  const hidden = activity?.private?.repos ?? 0;
+  if (activity !== undefined && !latest && !hidden) return null;
+
+  return (
+    <div>
+      <span className="size-[5px] shrink-0 animate-[c2k-pulse_2s_ease-in-out_infinite] rounded-full bg-purple" />
+      <span className="min-w-0 truncate text-fg-quaternary">
+        currently building
+        {latest && <span className="text-fg-tertiary"> {latest.name}</span>}
+        {latest && ` · ${timeAgo(latest.pushedAt)}`}
+        {!latest && hidden > 0 && ` · ${hidden} private ${hidden === 1 ? 'repo' : 'repos'}`}
+      </span>
+      {activity === undefined && <Dots />}
+    </div>
+  );
+}
+
+/** The OptiPlex as /api/status last reported it. */
+function BoxRow() {
+  const { link, status } = useSiteData();
+  const parts = ['optiplex'];
+  if (link === 'offline') parts.push('offline');
+  else if (link === 'lost') parts.push('no answer');
+  else if (status) {
+    const { running, total } = status.services;
+    parts.push(`${running === total ? total : `${running}/${total}`} services`);
+    if (status.cpu !== null) parts.push(`cpu ${status.cpu}%`);
+    if (status.memory !== null) parts.push(`mem ${status.memory}%`);
+  }
+
+  return (
+    <div>
+      <span
+        className={cn(
+          'size-[5px] shrink-0 rounded-full',
+          status ? BOX_DOT[status.overall] : 'bg-fg-ghost',
+        )}
+      />
+      <span className="min-w-0 truncate text-fg-quaternary">{parts.join(' · ')}</span>
+      {link === 'connecting' && <Dots />}
+    </div>
+  );
+}
+
 export function C2kShowcase() {
   const [page, setPage] = useState(0);
+  const { link } = useSiteData();
 
   return (
     <ShowcaseShell tint="168, 85, 247" className="mb-0" cardClassName="border-glass-border">
@@ -188,8 +230,8 @@ export function C2kShowcase() {
       />
       <ShowcaseTagline>System monitor for my life</ShowcaseTagline>
       <ShowcaseText className="mb-4">
-        The public readout of everything I run. Astro SSR on an OptiPlex micro, out through a
-        Cloudflare Tunnel. No templates and no generic project cards: every showcase on this page is
+        The public readout of everything I run. Astro SSR in a Linux container I run myself, out
+        through a Cloudflare Tunnel. No templates and no generic project cards: every showcase on this page is
         its own component.
       </ShowcaseText>
 
@@ -235,15 +277,31 @@ export function C2kShowcase() {
         ))}
       </div>
 
+      <SectionLabel>HOW IT REACHES YOU</SectionLabel>
+      <ol className="mb-5 flex flex-col">
+        {HOSTING.map(({ name, desc }) => (
+          <li
+            key={name}
+            className="relative pb-3 pl-[0.9rem] before:absolute before:top-[0.6rem] before:bottom-[-0.35rem] before:left-[2px] before:w-px before:bg-[rgba(168,85,247,0.25)] last:pb-0 last:before:hidden"
+          >
+            <span className="absolute top-[0.35rem] left-0 size-[5px] rounded-full bg-purple" />
+            <span className="block font-mono text-[0.7rem] leading-[1rem] font-semibold text-fg-secondary">
+              {name}
+            </span>
+            <p className="text-[0.65rem] leading-[1.4] text-fg-quaternary">{desc}</p>
+          </li>
+        ))}
+      </ol>
+
       <SectionLabel>SYSTEM CONNECTIONS</SectionLabel>
       <div className="mb-5 flex flex-col gap-2">
-        {CONNECTIONS.map(({ name, route, desc, standby }) => (
+        {CONNECTIONS.map(({ name, route, desc }) => (
           <div key={name} className="rounded-md border bg-overlay px-[0.65rem] py-2">
             <div className="mb-[0.2rem] flex items-center gap-[0.4rem]">
               <span
                 className={cn(
                   'size-[5px] shrink-0 rounded-full',
-                  standby
+                  name === OPTIPLEX && link !== 'online'
                     ? 'bg-orange shadow-[0_0_4px_rgba(249,115,22,0.4)]'
                     : 'bg-green shadow-[0_0_4px_var(--green-glow)]',
                 )}
@@ -264,21 +322,14 @@ export function C2kShowcase() {
           <span className="font-bold text-sunset">C2K</span>
           <span className="text-fg-quaternary">CTO, context engineer</span>
         </div>
-        <div>
-          <span className="size-[5px] shrink-0 animate-[c2k-pulse_2s_ease-in-out_infinite] rounded-full bg-purple" />
-          <span className="text-fg-quaternary">currently building</span>
-          <Dots />
-        </div>
-        <div>
-          <span className="size-[5px] shrink-0 rounded-full bg-green" />
-          <span className="text-fg-quaternary">optiplex · 8 services · cpu 12%</span>
-        </div>
+        <BuildingRow />
+        <BoxRow />
       </div>
 
       <TechStack items={['Astro', 'TypeScript', 'Bun', 'Cloudflare', 'Tailscale', 'Canvas']} />
 
       <ShowcaseFooter className="flex-nowrap gap-0">
-        <span className="font-mono text-[0.6rem] text-fg-quaternary">v3.2 · self-hosted SSR</span>
+        <span className="font-mono text-[0.6rem] text-fg-quaternary">self-hosted SSR</span>
         <ShowcaseLink
           href="https://c2k.page"
           className="text-purple-dim hover:text-purple"
