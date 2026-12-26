@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import { AllLookDifferentShowcase } from './all-look-different';
 import { C2kShowcase } from './c2k';
 import { CorneShowcase } from './corne';
+import { DjTrainerShowcase } from './dj-trainer';
 import { DotfilesShowcase } from './dotfiles';
 import { FluxGauntletShowcase } from './flux-gauntlet';
 import { LightningCloudShowcase } from './lightning-cloud';
@@ -20,5 +21,6 @@ export const SHOWCASES: Partial<Record<string, ComponentType>> = {
   flux: FluxGauntletShowcase,
   corne: CorneShowcase,
   lightning: LightningCloudShowcase,
+  djtrainer: DjTrainerShowcase,
   alldifferent: AllLookDifferentShowcase,
 };
