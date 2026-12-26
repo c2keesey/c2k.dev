@@ -189,7 +189,7 @@ async function open(browser, url, s, side) {
   await page.route('**/api/feature/current', (r) => r.fulfill({ json: s.feature ?? { status: 'idle', history: [] } }));
   if (s.theme) await page.addInitScript((t) => localStorage.setItem('c2k-theme', t), s.theme);
   if (s.storage) await page.addInitScript((kv) => Object.entries(kv).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v))), s.storage);
-  await page.goto(url + ((side === 'new' && s.newPath) || s.path || '/'), { waitUntil: 'load' });
+  await page.goto(url + (s.path ?? '/'), { waitUntil: 'load' });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(s.settle ?? 3800);
   if (s.steps) await s.steps(page, side);

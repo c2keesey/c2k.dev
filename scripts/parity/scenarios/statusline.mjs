@@ -29,5 +29,9 @@ export default showcase('statusline', '#sl-showcase', {
       },
     },
   },
-  phone: { live: ['sl-ctx'] },
-}).slice(2); // At rest, the gauge has to be held
+})
+  .slice(2) // At rest, the gauge has to be held
+  .map((s) => (s.name.startsWith('phone') ? { ...s, steps: async (page, side) => {
+    await s.steps(page, side);
+    await hold(page);
+  } } : s));
