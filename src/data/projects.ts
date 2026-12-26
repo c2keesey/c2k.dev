@@ -60,19 +60,19 @@ export const PROJECTS: Project[] = [
     color: '6, 182, 212', x: 50, y: 72,
   },
   {
-    id: 'spotify', name: 'Spotify Macro', tagline: 'Library auto-sorter',
-    description: 'Every morning it takes the songs I liked and files them into folders. A model reads each one’s record label, artist tags and 30 seconds of its sound, and files it wherever it is at least 75% sure. The rest wait for me in a triage panel, and whatever I file by hand teaches the next sort.',
-    badge: 'automation', status: 'ONLINE', pulseRate: 4,
-    tech: ['Python', 'Spotify API', 'EfficientNet', 'scikit-learn', 'React', 'cron'],
-    color: '34, 197, 94', x: 10, y: 86.5,
-  },
-  {
     id: 'spotifydl', name: 'Spotify DL', tagline: 'Offline playlist sync',
     description: 'My fork of spotify-dl, grown into a DJ library. It keeps local folders in step with my Spotify playlists, and checks title, artist, length and version before it downloads, so a live take or a sped-up copy gets turned away. It also builds sets and exports them to rekordbox.',
     badge: 'open source', status: 'ONLINE', pulseRate: 4,
     tech: ['Python', 'yt-dlp', 'FastAPI', 'React', 'rekordbox'],
     link: 'https://github.com/c2keesey/spotify-dl', linkText: 'github/spotify-dl',
     color: '74, 222, 128', x: 30.5, y: 69.5,
+  },
+  {
+    id: 'spotify', name: 'Spotify Macro', tagline: 'Library auto-sorter',
+    description: 'Every morning it takes the songs I liked and files them into folders. A model reads each one’s record label, artist tags and 30 seconds of its sound, and files it wherever it is at least 75% sure. The rest wait for me in a triage panel, and whatever I file by hand teaches the next sort.',
+    badge: 'automation', status: 'ONLINE', pulseRate: 4,
+    tech: ['Python', 'Spotify API', 'EfficientNet', 'scikit-learn', 'React', 'cron'],
+    color: '34, 197, 94', x: 10, y: 86.5,
   },
   {
     id: 'dashboard', name: 'Optiplex Dashboard', tagline: 'Server monitoring PWA',

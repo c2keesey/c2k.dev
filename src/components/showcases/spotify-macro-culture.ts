@@ -159,7 +159,7 @@ export function culture(view: CanvasView, loop: SorterLoop, still: boolean) {
   const build = () => {
     const wide = view.w / view.h > 1.5;
     layout = wide ? WIDE : NARROW;
-    u = wide ? Math.min(view.w / 584, view.h / 300) * 0.93 : Math.min(view.w / 330, view.h / 290) * 0.76;
+    u = wide ? Math.min(view.w / 584, view.h / 300) * 0.93 : Math.min(view.w / 330, view.h / 290) * 0.72;
     colonies = FOLDER_IDS.map((id, c) => {
       const middle = at(layout.folders[id]);
       const colony: Colony = {
