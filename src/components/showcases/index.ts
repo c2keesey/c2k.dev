@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 
+import { AgentConsoleShowcase } from './agent-console';
 import { AllLookDifferentShowcase } from './all-look-different';
 import { C2kShowcase } from './c2k';
 import { CorneShowcase } from './corne';
@@ -21,6 +22,7 @@ export const SHOWCASES: Partial<Record<string, ComponentType>> = {
   flux: FluxGauntletShowcase,
   corne: CorneShowcase,
   lightning: LightningCloudShowcase,
+  console: AgentConsoleShowcase,
   alldifferent: AllLookDifferentShowcase,
   parley: ParleyShowcase,
 };
