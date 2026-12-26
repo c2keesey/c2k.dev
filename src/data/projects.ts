@@ -224,7 +224,6 @@ export const EDGES: EdgeSpec[] = [
   { from: 'techdigest', to: 'dotfiles', label: 'cron, same container' },
   { from: 'console', to: 'c2k', label: 'same container' },
   { from: 'console', to: 'dotfiles', label: 'ci runners' },
-  { from: 'console', to: 'parley', label: 'voice in the chat' },
   { from: 'panecmd', to: 'dotfiles', label: 'claude code skill' },
   { from: 'panecmd', to: 'secretgate', label: 'claude tools' },
   { from: 'playlistai', to: 'spotify', label: 'spotify api' },
