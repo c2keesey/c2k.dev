@@ -6,7 +6,7 @@
 export function showcase(id, selector, { live = [], known = [], extra = {}, phone = {} } = {}) {
   const base = {
     path: '/projects',
-    root: { ref: `.dashboard-focus-content > ${selector}`, new: '[data-slot=dialog-content] > :last-child' },
+    root: { ref: `.dashboard-focus-content > ${selector}`, new: '[data-slot=dialog-scroll] > :last-child' },
     live,
     known,
   };

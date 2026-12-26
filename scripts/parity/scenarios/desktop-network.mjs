@@ -53,12 +53,13 @@ export default [
   {
     ...base,
     name: 'desktop-focus-dialog',
-    root: { ref: '.dashboard-focus-content', new: '[data-slot=dialog-content]' },
-    skip: ['[data-slot=dialog-title]'],
+    root: { ref: '.dashboard-focus-content', new: '[data-slot=dialog-scroll]' },
+    // The old ✕ was inside the scroll box, clipped out of sight
+    skip: ['.focus-close'],
+    // Its size and place now sit on the box around the scroll area
+    known: ['div.dashboard-focus-content'],
     // The old showcase's map never ran here, so it was a line shorter
     live: ['maia-', 'dashboard-focus-content'],
-    // On the ✕, which sits outside the scroll box and never shows
-    known: ['font-family: Arial → Inter'],
     steps: async (page, side) => {
       await node(page, side, 'maia').click();
       await page.waitForTimeout(500);
