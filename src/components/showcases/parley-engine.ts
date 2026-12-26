@@ -2,7 +2,8 @@ import { CLIPS, CUES, type Clip, type ClipId, type CueId, type Span } from './pa
 
 // Parley's rules, run on recorded lines: replies wait in one queue, one voice
 // is audible at a time, and an open microphone holds everything else back.
-// Nothing here listens. The visitor's side of the conversation is recorded too.
+// It plays one full round by itself and then starts the next. Nothing here
+// listens: your side of the conversation is recorded too.
 
 export const SESSION_IDS = ['checkout', 'search', 'docs'] as const;
 export type SessionId = (typeof SESSION_IDS)[number];
@@ -33,7 +34,7 @@ export interface Said {
 }
 
 export type Mode = 'idle' | 'speaking' | 'waking' | 'listening' | 'sending' | 'stopping';
-export type SessionState = 'idle' | 'working' | 'speaking' | 'paused' | number;
+export type SessionState = 'done' | 'working' | 'speaking' | 'paused' | number;
 export type Sound = 'off' | 'loading' | 'on' | 'failed';
 
 export interface Snapshot {
@@ -49,12 +50,9 @@ export interface Snapshot {
   elapsed: number;
   /** Your message, while it sits in the prompt */
   typed: string;
-  /** The session on screen is working on your message */
+  /** The session on screen is working */
   busy: boolean;
-  canWake: boolean;
-  canStop: boolean;
-  canSend: boolean;
-  canScratch: boolean;
+  paused: boolean;
   sound: Sound;
 }
 
@@ -62,8 +60,8 @@ export interface Snapshot {
 export const GAP = 0.45;
 /** How far the line is pushed back while the microphone is open */
 const HOLD = 1.4;
-/** Parley drops a capture nobody sends */
-const EXPIRES = 120;
+/** Quiet between two rounds */
+const REST = 4;
 /** Tape kept behind the playhead */
 const MEMORY = 20;
 
@@ -166,21 +164,24 @@ export class ParleyLoop {
   snapshot: Snapshot;
 
   private timer: { left: number; then: () => void } | null = null;
-  private working = new Map<SessionId, number>();
+  /** Sessions still busy, with the reply each will finish on */
+  private working = new Map<SessionId, { left: number; reply: ClipId }>();
+  /** What is left of this round's script, in order */
+  private script: { when: () => boolean; then: () => void }[] = [];
+  private round = 0;
+  private paused: boolean;
   private screen: SessionId = 'checkout';
   private caption: Block | null = null;
   private lastAgent: SessionId | null = null;
   private elapsed = 0;
-  /** The dictated message is complete */
-  private ready = false;
   private typed = '';
-  /** A closing phrase is being said */
-  private closing = false;
   private voice = new Voice();
   private listeners = new Set<() => void>();
   private key = '';
 
-  constructor() {
+  constructor(paused = false) {
+    this.paused = paused;
+    this.begin();
     this.snapshot = this.read();
   }
 
@@ -192,65 +193,10 @@ export class ParleyLoop {
 
   // ── What the visitor can do ──
 
-  /** Put a session on screen. If it has nothing in progress, its task finishes. */
-  land(session: SessionId) {
-    if (!this.micOpen) this.screen = session;
-    if (this.stateOf(session) === 'idle') this.enqueue(session, `${session}-report`);
-    this.publish();
-  }
-
-  /** "okay computer" */
-  wake() {
-    if (!this.snapshot.canWake) return;
-    this.interrupt('waking');
-    const ask = block('you', `${this.screen}-ask`);
-    this.say(block('you', 'wake'), 0, () => {
-      this.voice.cue('wake');
-      this.mode = 'listening';
-      this.elapsed = 0;
-      this.wait(0.45, () => this.say(ask, 0, () => (this.ready = true)));
-    });
-    this.publish();
-  }
-
-  /** "send it" */
-  send() {
-    if (!this.snapshot.canSend) return;
-    const { screen, caption } = this;
-    this.close('send', () => {
-      this.mode = 'sending';
-      // Parley transcribes, types the message into the prompt, then submits it
-      this.wait(0.5, () => {
-        this.typed = caption!.words.map((w) => w.text).join(' ');
-        this.wait(0.9, () => {
-          this.voice.cue('send');
-          this.working.set(screen, 2.4);
-          this.resume();
-        });
-      });
-    });
-  }
-
-  /** "scratch that" */
-  scratch() {
-    if (!this.snapshot.canScratch) return;
-    this.close('scratch', () => {
-      this.voice.cue('cancel');
-      this.resume();
-    });
-  }
-
-  /** "okay computer, stop talking": drops this reply and keeps the rest of the line. */
-  stop() {
-    if (!this.snapshot.canStop) return;
-    this.interrupt('stopping');
-    this.say(block('you', 'stop'), 0, () => {
-      this.voice.cue('stop');
-      const dropped = this.queue.shift()!;
-      // The line closes up from where it stood
-      this.slack += dropped.block.length - dropped.from + GAP;
-      this.resume();
-    });
+  togglePause() {
+    this.paused = !this.paused;
+    if (this.paused) this.voice.stop();
+    else this.replay();
     this.publish();
   }
 
@@ -261,6 +207,7 @@ export class ParleyLoop {
       this.publish();
       return;
     }
+    this.paused = false;
     const loading = voice.load();
     this.publish();
     await loading;
@@ -277,26 +224,95 @@ export class ParleyLoop {
     this.voice.close();
   }
 
+  // ── One round ──
+
+  /**
+   * Three replies land close together. You answer the first one while it is
+   * still talking, skip the second, and the round ends on the answer to you.
+   * Each round puts the next session on screen.
+   */
+  private begin() {
+    const [first, second, third] = SESSION_IDS.map(
+      (_, i) => SESSION_IDS[(this.round + i) % SESSION_IDS.length],
+    );
+    this.round++;
+    this.screen = first;
+    this.caption = null;
+    this.lastAgent = null;
+    this.working = new Map([
+      [first, { left: 1.4, reply: `${first}-report` }],
+      [second, { left: 3.6, reply: `${second}-report` }],
+      [third, { left: 4.6, reply: `${third}-report` }],
+    ]);
+    const heard = (session: SessionId, share: number) => () =>
+      this.live?.block.speaker === session && this.live.offset > this.live.block.length * share;
+    this.script = [
+      { when: heard(first, 0.56), then: () => this.answer() },
+      { when: heard(second, 0.45), then: () => this.skip() },
+      {
+        when: () => this.mode === 'idle' && !this.working.size,
+        then: () => this.wait(REST, () => this.begin()),
+      },
+    ];
+  }
+
+  /** "okay computer", your message, "send it" */
+  private answer() {
+    const { screen } = this;
+    const ask = block('you', `${screen}-ask`);
+    this.interrupt('waking');
+    this.say(block('you', 'wake'), 0, () => {
+      this.voice.cue('wake');
+      this.mode = 'listening';
+      this.elapsed = 0;
+      this.wait(0.45, () => this.say(ask, 0, () => this.wait(0.6, () => this.send(ask))));
+    });
+  }
+
+  private send(ask: Block) {
+    this.say(block('you', 'send'), 0, () => {
+      this.mode = 'sending';
+      // Parley transcribes, types the message into the prompt, then submits it
+      this.wait(0.5, () => {
+        this.typed = ask.words.map((w) => w.text).join(' ');
+        this.wait(1.2, () => {
+          this.typed = '';
+          this.voice.cue('send');
+          this.working.set(this.screen, { left: 5, reply: `${this.screen}-answer` });
+          this.resume();
+        });
+      });
+    });
+    this.caption = ask;
+  }
+
+  /** "okay computer, stop talking": drops this reply and keeps the rest of the line. */
+  private skip() {
+    this.interrupt('stopping');
+    this.say(block('you', 'stop'), 0, () => {
+      this.voice.cue('stop');
+      const dropped = this.queue.shift()!;
+      // The line closes up from where it stood
+      this.slack += dropped.block.length - dropped.from + GAP;
+      this.resume();
+    });
+  }
+
   // ── The clock ──
 
   tick(dt: number) {
+    if (this.paused) return;
     this.clock += dt;
-    for (const [session, left] of this.working) {
-      if (left > dt) this.working.set(session, left - dt);
-      else {
+    for (const [session, job] of this.working) {
+      job.left -= dt;
+      if (job.left <= 0) {
         this.working.delete(session);
-        this.enqueue(session, `${session}-answer`);
+        this.enqueue(session, job.reply);
       }
     }
 
     if (this.mode !== 'idle') this.tape += dt;
-    if (this.mode === 'listening') {
-      this.elapsed += dt;
-      if (this.elapsed > EXPIRES && !this.closing) {
-        this.voice.cue('cancel');
-        this.resume();
-      }
-    }
+    if (this.mode === 'listening') this.elapsed += dt;
     const hold = this.micOpen || this.mode === 'stopping' ? HOLD : 0;
     this.slack += (hold - this.slack) * (1 - Math.exp(-dt * 9));
 
@@ -316,6 +332,8 @@ export class ParleyLoop {
         timer.then();
       }
     }
+
+    if (this.script[0]?.when()) this.script.shift()!.then();
 
     while (this.said[0] && this.said[0].at + this.said[0].to - this.said[0].from < this.tape - MEMORY) {
       this.said.shift();
@@ -389,29 +407,15 @@ export class ParleyLoop {
     this.voice.stop();
   }
 
-  /** Say the phrase that ends a dictation, leaving the message on screen. */
-  private close(phrase: 'send' | 'scratch', then: () => void) {
-    this.halt();
-    this.ready = false;
-    this.closing = true;
-    const message = this.caption;
-    this.say(block('you', phrase), 0, then);
-    if (phrase === 'send') this.caption = message;
-    this.publish();
-  }
-
   /** The microphone closes and the line moves up to where it left off. */
   private resume() {
     this.halt();
-    this.ready = false;
-    this.closing = false;
-    this.typed = '';
     if (this.queue.length) this.drain(0.6);
     else this.mode = 'idle';
   }
 
   private replay() {
-    if (this.live) this.voice.play(this.live.block, this.live.offset);
+    if (this.live && !this.paused) this.voice.play(this.live.block, this.live.offset);
   }
 
   // ── For React ──
@@ -420,11 +424,11 @@ export class ParleyLoop {
     if (this.live?.block.speaker === session) return 'speaking';
     const place = this.queue.findIndex((w) => w.block.speaker === session);
     if (place >= 0) return this.queue[place].from > 0 ? 'paused' : place + 1;
-    return this.working.has(session) ? 'working' : 'idle';
+    return this.working.has(session) ? 'working' : 'done';
   }
 
   private read(): Snapshot {
-    const { mode, caption, live, ready, closing } = this;
+    const { mode, caption, live, paused } = this;
     // Between replies the finished one stays up. A new one starts empty.
     const offset = live && live.block === caption ? live.offset : Infinity;
     return {
@@ -440,10 +444,7 @@ export class ParleyLoop {
       elapsed: Math.floor(this.elapsed),
       typed: this.typed,
       busy: this.working.has(this.screen),
-      canWake: mode === 'idle' || mode === 'speaking',
-      canStop: mode === 'speaking' && live !== null,
-      canSend: mode === 'listening' && ready,
-      canScratch: mode === 'listening' && !closing,
+      paused,
       sound: this.voice.sound,
     };
   }

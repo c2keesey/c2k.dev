@@ -43,10 +43,9 @@ LINES = {
     "docs-answer": (AGENT, "Checked. Two links were dead, and one went to a page that only said hello."),
     "wake": (YOU, "Okay computer."),
     "send": (YOU, "Send it."),
-    "scratch": (YOU, "Scratch that."),
     "stop": (YOU, "Okay computer, stop talking."),
 }
-CUES = {name: f"cue-{name}" for name in ("wake", "send", "stop", "cancel", "done")}
+CUES = {name: f"cue-{name}" for name in ("wake", "send", "stop", "done")}
 
 
 def decode(source):

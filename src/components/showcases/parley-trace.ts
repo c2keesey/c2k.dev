@@ -10,7 +10,7 @@ const BAR = 3;
 /** Where "now" sits, as a share of the width */
 const NOW = 0.4;
 /** Where the line sits, as a share of the height */
-const AXIS = 0.66;
+const AXIS = 0.6;
 const LABEL = 14;
 
 export type Inks = Record<Speaker, string> & { line: string };
@@ -46,7 +46,7 @@ export function drawTrace(
   /** The part of a block between two offsets, its `from` standing at `at`. */
   const bars = (block: Block, from: number, to: number, at: number, alpha: number, grow = 1) => {
     const up = block.speaker !== 'you';
-    const reach = (up ? axis - LABEL - 4 : h - axis - 4) * grow;
+    const reach = (up ? axis - LABEL - 4 : h - axis - LABEL - 2) * grow;
     ctx.fillStyle = `rgba(${inks[block.speaker]}, ${alpha})`;
     for (const { clip, at: start } of block.parts) {
       for (let i = 0; i < clip.peaks.length; i++) {
@@ -60,9 +60,8 @@ export function drawTrace(
     }
   };
   const label = (block: Block, at: number, alpha: number) => {
-    if (block.speaker === 'you') return;
     ctx.fillStyle = `rgba(${inks[block.speaker]}, ${alpha})`;
-    ctx.fillText(block.speaker, x(at), LABEL - 4);
+    ctx.fillText(block.speaker, x(at), block.speaker === 'you' ? h - 3 : LABEL - 4);
   };
 
   ctx.font = '600 10px "JetBrains Mono", monospace';

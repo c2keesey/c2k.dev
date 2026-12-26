@@ -30,7 +30,6 @@ export const CLIPS = {
   "docs-answer": {"at": 38.821, "length": 4.45, "peaks": "afyqc2554000000000bdznlpmia9agpebqmjga62000amnournmolea9me77inonec5o9irpme8ai8adefkkib940", "words": [["Checked.", 0], ["Two", 0.89], ["links", 1.17], ["were", 1.46], ["dead,", 1.64], ["and", 2.13], ["one", 2.38], ["went", 2.57], ["to", 2.76], ["a", 2.9], ["page", 2.98], ["that", 3.34], ["only", 3.51], ["said", 3.75], ["hello.", 3.98]]},
   "wake": {"at": 43.47, "length": 0.811, "peaks": "tzfctn4fd5lksp700", "words": [["Okay", 0], ["computer.", 0.34]]},
   "send": {"at": 44.481, "length": 0.457, "peaks": "bgzyklnb10", "words": [["Send", 0], ["it.", 0.32]]},
-  "scratch": {"at": 45.138, "length": 0.585, "peaks": "8bmzje9dgb20", "words": [["Scratch", 0], ["that.", 0.35]]},
   "stop": {"at": 45.923, "length": 1.53, "peaks": "mymarq9hf7fmkicapzp2duyp2cb7810", "words": [["Okay", 0], ["computer,", 0.35], ["stop", 0.75], ["talking.", 1.04]]},
 } satisfies Record<string, Clip>;
 
@@ -38,7 +37,6 @@ export const CUES = {
   "wake": {"at": 47.653, "length": 0.12},
   "send": {"at": 47.973, "length": 0.15},
   "stop": {"at": 48.323, "length": 0.12},
-  "cancel": {"at": 48.643, "length": 0.22},
   "done": {"at": 49.063, "length": 0.132},
 } satisfies Record<string, Span>;
 
