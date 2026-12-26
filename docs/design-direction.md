@@ -8,6 +8,37 @@ How it relates to the rest:
 
 ---
 
+## Where it stands (2026-12-25)
+> "we are back to square 1."
+
+Every rebuild version is rejected: "these all suck. kill them all." What Chris said along the way, collected in his words. Dated entries below hold the rest.
+
+**Liked**
+- The old home page: "i liked the old home page better", "i liked old scramble, name, i want maia showcase (can embellish more though) and quote at top"
+- "i like the wave sunset background"
+- "i like the fullscreen feel and header removal in 305"
+- "i think the scroll down is cleanest flow"
+- "keep the spirit of it and especially the network/project page", "make project network better spaced out"
+- "i do kinda like the circuit board feel" (saved for some other thing)
+
+**Disliked**
+- "its kinda stale and too ai-y" (the home page in November)
+- "i dont like any of the 3d graphics stuff"
+- The navbar: "remove the whole navbar system". The about page: "remove about page completely"
+- Sideways panning (303) and quiet text links (304): "i dont like 303 or 304"
+- The project network inside the scroll: "it doesn't really mesh well with the project network"
+
+**Wanted**
+- "this is also an art project and actually primarily one"
+- Ocean cycles: "everything is cyclical or periodic. think tides, waves, seasons, rotations"
+- Work as swells: "7d till crash", thickness by commits
+- Colors that "track the day and the sun", not just light and dark
+- Two modes: the network graph, and another view that "integrates better with the ocean and waves"
+- "Pay a lot of attention to the transitions as well as cohesion and theming"
+- Built on shadcn, shown locally for approval before it replaces the live site
+
+---
+
 ## Ideas
 
 ### Ocean cycles (2026-11-26)
