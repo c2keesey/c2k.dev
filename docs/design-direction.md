@@ -55,6 +55,10 @@ Status: idea, proposed for the home page's ocean background.
 
 (5311 = Abyss, branch wt/r2-abyss.)
 
+> "i dont like any of the 3d graphics stuff. remove those ones. 5312 kill. 5315 kill"
+
+(5312 = Swell trains, branch wt/r2-swells. 5315 = Night sea, branch wt/r2-night.)
+
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
 
