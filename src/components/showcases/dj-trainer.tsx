@@ -185,7 +185,7 @@ function Face({ c }: { c: Control }) {
       'data-[lit=true]:fill-[color-mix(in_srgb,var(--green)_25%,transparent)] data-[lit=true]:stroke-green',
   );
   const lamp = kind === 'pad' || c.part === 'shift' || c.part === 'load' ? undefined : c.id;
-  const size = c.r ? (c.r > 40 ? 22 : 15) : 14;
+  const size = c.r ? (c.r > 40 ? 22 : c.part === 'smartFader' ? 12 : 15) : 14;
   return (
     <>
       {box ? (
@@ -635,7 +635,8 @@ export function DjTrainerShowcase() {
     <ShowcaseShell tint={TINT}>
       <ShowcaseHeader name="DJ Trainer" badge="learning" />
       <ShowcaseTagline>What does this knob do?</ShowcaseTagline>
-      <ShowcaseText>
+      {/* A phone's card has just said this, and has little room */}
+      <ShowcaseText className="max-[500px]:hidden">
         Click any control on a Pioneer DDJ-FLX4 and it tells you what that one does.
       </ShowcaseText>
       <Trainer />

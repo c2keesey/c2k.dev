@@ -215,7 +215,7 @@ export function createMixer(view: CanvasView, board: SVGElement, still: boolean)
       const delay = clamp(Math.round(fxBeats / rate(n) / STEP), 1, TAPE - 1);
       if (FX[fxName] === 'ECHO') {
         const past = deck.tape[TAPE - delay];
-        out = out.map((v, i) => Math.max(v, past[i] * clamp(depth * 1.2, 0, 0.95))) as Bands;
+        out = out.map((v, i) => Math.max(v, past[i] * clamp(depth * 1.5, 0, 0.95))) as Bands;
       } else if (FX[fxName] === 'REVERB') {
         const past = deck.tape[TAPE - 1];
         out = out.map((v, i) => Math.max(v, past[i] * (0.6 + depth * 0.36))) as Bands;

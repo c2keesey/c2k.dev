@@ -290,7 +290,7 @@ export const PARTS = {
   fxOn: {
     name: 'Beat FX on / off',
     kind: 'button',
-    does: 'Turns the selected Beat FX on. It flashes while they are.',
+    does: 'Turns the selected effect on. The button flashes until you turn it off.',
     shift: 'Release FX: turns the effect off with one last flourish.',
   },
 } satisfies Record<string, PartInfo>;
