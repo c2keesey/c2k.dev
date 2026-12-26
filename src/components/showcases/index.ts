@@ -7,6 +7,7 @@ import { DotfilesShowcase } from './dotfiles';
 import { FluxGauntletShowcase } from './flux-gauntlet';
 import { LightningCloudShowcase } from './lightning-cloud';
 import { MaiaShowcase } from './maia';
+import { ParleyShowcase } from './parley';
 import { SpotifyMacroShowcase } from './spotify-macro';
 import { StatuslineShowcase } from './statusline';
 
@@ -21,4 +22,5 @@ export const SHOWCASES: Partial<Record<string, ComponentType>> = {
   corne: CorneShowcase,
   lightning: LightningCloudShowcase,
   alldifferent: AllLookDifferentShowcase,
+  parley: ParleyShowcase,
 };
