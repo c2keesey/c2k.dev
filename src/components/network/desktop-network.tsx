@@ -76,7 +76,7 @@ function SyncAge() {
   }, [link, lastSync]);
 
   return (
-    <span className="font-mono text-[0.45rem] tracking-[0.08em] text-fg-ghost">{text}</span>
+    <span className="font-mono text-[0.625rem] tracking-[0.08em] text-fg-tertiary">{text}</span>
   );
 }
 
@@ -210,13 +210,13 @@ export function DesktopNetwork() {
           <span className="font-mono text-[0.85rem] font-medium tracking-[0.14em] text-fg-tertiary [text-shadow:0_0_12px_var(--purple-glow)]">
             PROJECT NETWORK
           </span>
-          <span className="rounded-xs border border-green-border px-[0.45rem] py-[0.1rem] font-mono text-[0.55rem] tracking-[0.08em] text-green-dim">
+          <span className="rounded-xs border border-green-border px-[0.45rem] py-[0.1rem] font-mono text-[0.625rem] tracking-[0.08em] text-status-online">
             {nominalSummary(PROJECTS)}
           </span>
           <SyncAge />
           <span
             className={cn(
-              'font-mono text-[0.5rem] tracking-[0.08em] text-[rgba(168,85,247,0.35)] transition-opacity duration-300 ease-out',
+              'font-mono text-[0.625rem] tracking-[0.08em] text-optimizer transition-opacity duration-300 ease-out',
               active ? 'opacity-100' : 'opacity-0',
             )}
           >
@@ -226,7 +226,7 @@ export function DesktopNetwork() {
 
         <div
           aria-label="Node types"
-          className="pointer-events-none absolute bottom-4 left-8 z-5 flex gap-[1.4rem] font-mono text-[0.55rem] tracking-[0.08em] text-fg-tertiary *:flex *:items-center *:gap-2 [&_b]:font-normal [&_b]:text-fg-faint"
+          className="pointer-events-none absolute bottom-4 left-8 z-5 flex gap-[1.4rem] font-mono text-[0.625rem] tracking-[0.08em] text-fg-tertiary *:flex *:items-center *:gap-2 [&_b]:font-normal [&_b]:text-fg-tertiary"
         >
           <span>
             <i className="h-2 w-[11px] rounded-[2px] border border-fg-faint" />
@@ -276,7 +276,7 @@ export function DesktopNetwork() {
             style={{ left: `${(line.ax + line.bx) / 2}%`, top: `${(line.ay + line.by) / 2}%` }}
             onContextMenu={(e) => openUpgrade({ type: 'edge', index: i }, e)}
             className={cn(
-              'pointer-events-auto absolute z-4 rounded-xs border border-hud-tooltip-border bg-hud-tooltip px-[0.4rem] py-[0.15rem] font-mono text-[0.5rem] whitespace-nowrap text-fg-tertiary [transition:opacity_0.2s_ease-out,transform_0.2s_cubic-bezier(.2,.8,.2,1)]',
+              'pointer-events-auto absolute z-4 rounded-xs border border-hud-tooltip-border bg-hud-tooltip px-[0.4rem] py-[0.15rem] font-mono text-[0.625rem] whitespace-nowrap text-fg-tertiary [transition:opacity_0.2s_ease-out,transform_0.2s_cubic-bezier(.2,.8,.2,1)]',
               near?.edges.has(i)
                 ? 'transform-[translate(-50%,-50%)_scale(1)] opacity-100'
                 : 'transform-[translate(-50%,-50%)_scale(0.9)] opacity-0',

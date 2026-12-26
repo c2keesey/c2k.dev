@@ -22,14 +22,14 @@ function Meter({
 }) {
   return (
     <div className="flex items-center gap-[0.4rem]">
-      <span className="min-w-10 text-right font-mono text-[0.5rem] tracking-[0.1em] text-fg-faint">
+      <span className="min-w-10 text-right font-mono text-[0.625rem] tracking-[0.1em] text-fg-tertiary">
         {label}
       </span>
       <Progress className="flex-1" value={percent} tint={tint} aria-label={label} />
       <span
         className={cn(
-          'min-w-[2.2rem] text-right font-mono text-[0.45rem]',
-          fault ? 'text-[rgba(239,68,68,0.6)]' : offline ? 'text-fg-ghost' : 'text-fg-faint',
+          'min-w-[3.4rem] text-right font-mono text-[0.625rem]',
+          fault ? 'text-status-fault' : offline ? 'text-fg-quaternary' : 'text-fg-tertiary',
         )}
       >
         {value}
@@ -55,7 +55,7 @@ function PushRate() {
 
   return (
     <div className="group/rate relative flex items-center gap-2">
-      <span className="min-w-10 text-right font-mono text-[0.5rem] tracking-[0.1em] text-fg-faint">
+      <span className="min-w-10 text-right font-mono text-[0.625rem] tracking-[0.1em] text-fg-tertiary">
         PPD
       </span>
       <span className="font-mono text-[0.75rem] font-semibold text-[rgba(249,115,22,0.6)]">
@@ -75,8 +75,8 @@ function PushRate() {
           </>
         )}
       </svg>
-      <div className="pointer-events-none absolute top-[calc(100%+0.5rem)] right-0 z-20 min-w-[180px] transform-[translateY(-4px)] rounded-md border border-hud-tooltip-border bg-node-expanded px-[0.6rem] py-2 opacity-0 backdrop-blur-[12px] transition-[opacity,transform] ease-out group-hover/rate:pointer-events-auto group-hover/rate:transform-[translateY(0)] group-hover/rate:opacity-100">
-        <div className="mb-2 font-mono text-[9px] tracking-[0.15em] text-fg-faint">PUSHES / 7D</div>
+      <div className="pointer-events-none absolute top-[calc(100%+0.5rem)] right-0 z-20 min-w-[200px] transform-[translateY(-4px)] rounded-md border border-hud-tooltip-border bg-node-expanded px-[0.6rem] py-2 opacity-0 backdrop-blur-[12px] transition-[opacity,transform] ease-out group-hover/rate:pointer-events-auto group-hover/rate:transform-[translateY(0)] group-hover/rate:opacity-100">
+        <div className="mb-2 font-mono text-[0.625rem] tracking-[0.15em] text-fg-tertiary">PUSHES / 7D</div>
         <div className="flex items-end gap-1">
           {daily &&
             lastWeek().map((day, i) => {
@@ -96,13 +96,13 @@ function PushRate() {
                   </div>
                   <span
                     className={cn(
-                      'font-mono text-[8px] tracking-[0.05em] uppercase',
-                      today ? 'text-[rgba(249,115,22,0.5)]' : 'text-fg-faint',
+                      'font-mono text-[0.625rem] uppercase',
+                      today ? 'text-[rgba(249,115,22,0.8)]' : 'text-fg-tertiary',
                     )}
                   >
                     {day}
                   </span>
-                  <span className="order-[-1] font-mono text-[8px] text-fg-quaternary">
+                  <span className="order-[-1] font-mono text-[0.625rem] text-fg-tertiary">
                     {daily[i]}
                   </span>
                 </div>
@@ -124,7 +124,7 @@ export function ResourceHud() {
   const fault = (crons?.error ?? 0) > 0;
 
   return (
-    <div className="absolute top-4 right-8 z-12 flex min-w-40 flex-col gap-[0.3rem]">
+    <div className="absolute top-4 right-8 z-12 flex min-w-48 flex-col gap-[0.3rem]">
       <Meter
         label="CPU"
         tint="168, 85, 247"

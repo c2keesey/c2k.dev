@@ -25,18 +25,18 @@ export function OptimizerHud({
           : 'pointer-events-none transform-[translateY(8px)] opacity-0',
       )}
     >
-      <div className="mb-[0.3rem] text-[0.45rem] tracking-[0.15em] text-[rgba(168,85,247,0.35)]">
+      <div className="mb-[0.3rem] text-[0.625rem] tracking-[0.15em] text-optimizer">
         NETWORK OPTIMIZER
       </div>
       <div className="flex items-baseline gap-1">
         <span ref={tp} className="text-[1.1rem] font-semibold text-[rgba(168,85,247,0.7)]">
           0.0
         </span>
-        <span className="text-[0.5rem] tracking-[0.1em] text-[rgba(168,85,247,0.35)]">TP</span>
+        <span className="text-[0.625rem] tracking-[0.1em] text-optimizer">TP</span>
       </div>
-      <div className="mt-[0.1rem] text-[0.55rem] text-[rgba(168,85,247,0.4)]">
+      <div className="mt-[0.1rem] text-[0.625rem] text-optimizer">
         <span ref={rate}>0.0</span>{' '}
-        <span className="text-[rgba(168,85,247,0.25)]">/s</span>
+        <span>/s</span>
       </div>
     </Card>
   );
@@ -100,7 +100,7 @@ export function UpgradePopup({
       <div className="mb-1 text-[0.65rem] font-semibold text-[rgba(168,85,247,0.7)]">
         {offer?.title}
       </div>
-      <div className="mb-[0.4rem] text-[0.55rem] text-fg-quaternary">{offer?.info}</div>
+      <div className="mb-[0.4rem] text-[0.625rem] text-fg-tertiary">{offer?.info}</div>
       <Button
         variant="ghost"
         size="none"
@@ -108,7 +108,7 @@ export function UpgradePopup({
         disabled={offer ? !offer.affordable : false}
         style={offer?.cost === null ? { display: 'none' } : undefined}
         className={cn(
-          'block w-full rounded-sm border px-2 py-[0.3rem] font-mono text-[0.55rem] tracking-[0.1em] transition-all duration-150 ease-out',
+          'block w-full rounded-sm border px-2 py-[0.3rem] font-mono text-[0.625rem] tracking-[0.1em] transition-all duration-150 ease-out',
           offer?.affordable
             ? 'cursor-pointer border-purple-glow bg-glass-border text-[rgba(168,85,247,0.7)] hover:border-[rgba(168,85,247,0.4)] hover:bg-[rgba(168,85,247,0.2)]'
             : 'cursor-not-allowed border-purple-bg bg-purple-bg-subtle text-[rgba(168,85,247,0.4)]',
@@ -116,7 +116,7 @@ export function UpgradePopup({
       >
         UPGRADE
       </Button>
-      <div className="mt-[0.2rem] text-center text-[0.45rem] text-fg-faint">
+      <div className="mt-[0.2rem] text-center text-[0.625rem] text-fg-tertiary">
         {offer && offer.cost !== null ? `${offer.cost} TP` : ''}
       </div>
     </Card>

@@ -18,9 +18,9 @@ const DOT: Record<ProjectStatus, string> = {
 };
 
 const STATUS_TEXT: Record<ProjectStatus, string> = {
-  ONLINE: 'text-green-dim',
-  DEPLOYING: 'text-yellow-dim',
-  STANDBY: 'text-fg-ghost',
+  ONLINE: 'text-status-online',
+  DEPLOYING: 'text-status-deploying',
+  STANDBY: 'text-fg-tertiary',
 };
 
 /** Upgraded nodes glow harder. Index is the game level. */
@@ -65,7 +65,7 @@ function StatusLabel({ status, delay }: { status: ProjectStatus; delay: number }
   return (
     <span
       className={cn(
-        'absolute -top-[1.1rem] right-0 font-mono text-[0.45rem] tracking-[0.1em] whitespace-nowrap group-data-[view=point]/node:hidden',
+        'absolute -top-[1.1rem] right-0 font-mono text-[0.625rem] tracking-[0.1em] whitespace-nowrap group-data-[view=point]/node:hidden',
         STATUS_TEXT[status],
       )}
     >
@@ -256,12 +256,12 @@ export function ProjectNode({
             )}
           />
         </div>
-        <span className="truncate font-mono text-[0.65rem] text-fg-faint group-data-[view=point]/node:max-w-[190px] group-data-[view=point]/node:bg-node group-data-[view=point]/node:px-[5px] group-data-[view=point]/node:py-0.5 group-data-[view=point]/node:text-[0.55rem] group-data-[view=point]/node:opacity-0 group-data-[view=point]/node:transition-opacity group-data-[view=point]/node:group-hover/node:opacity-100 group-data-[view=point]/node:group-focus-visible/node:opacity-100">
+        <span className="truncate font-mono text-[0.65rem] text-fg-tertiary group-data-[view=point]/node:max-w-[190px] group-data-[view=point]/node:bg-node group-data-[view=point]/node:px-[5px] group-data-[view=point]/node:py-0.5 group-data-[view=point]/node:text-[0.625rem] group-data-[view=point]/node:opacity-0 group-data-[view=point]/node:transition-opacity group-data-[view=point]/node:group-hover/node:opacity-100 group-data-[view=point]/node:group-focus-visible/node:opacity-100">
           {p.tagline}
         </span>
         <span
           className={cn(
-            'mt-[0.1rem] font-mono text-[0.45rem] tracking-[0.05em] text-[rgba(var(--node-color),0.3)] transition-opacity duration-300 ease-out',
+            'mt-[0.1rem] font-mono text-[0.625rem] leading-none tracking-[0.05em] text-[rgba(var(--node-color),0.7)] transition-opacity duration-300 ease-out',
             game ? 'opacity-100' : 'opacity-0',
           )}
         >
@@ -271,21 +271,21 @@ export function ProjectNode({
 
       <div className="max-h-0 overflow-hidden px-[0.8rem] opacity-0 [transition:max-height_0.3s_cubic-bezier(.2,.8,.2,1),opacity_0.25s_ease-out,padding_0.3s_ease-out] group-data-[view=expanded]/node:max-h-[300px] group-data-[view=expanded]/node:pb-[0.7rem] group-data-[view=expanded]/node:opacity-100 group-data-[view=point]/node:hidden">
         <div className="mb-[0.4rem] flex gap-1 border-t border-[rgba(var(--node-color),0.08)] pt-[0.3rem]">
-          <Badge className="rounded-xs bg-[rgba(var(--node-color),0.1)] px-[0.35rem] py-[0.08rem] text-[0.52rem] tracking-[0.06em] text-[rgba(var(--node-color),0.7)]">
+          <Badge className="rounded-xs bg-[rgba(var(--node-color),0.1)] px-[0.35rem] py-[0.08rem] text-[0.625rem] tracking-[0.06em] text-[rgba(var(--node-color),0.7)]">
             {p.badge}
           </Badge>
           {p.wip && (
-            <Badge className="rounded-xs bg-yellow-bg px-[0.35rem] py-[0.08rem] text-[0.52rem] tracking-[0.06em] text-yellow-dim">
+            <Badge className="rounded-xs bg-yellow-bg px-[0.35rem] py-[0.08rem] text-[0.625rem] tracking-[0.06em] text-status-deploying">
               WIP
             </Badge>
           )}
         </div>
-        <p className="mb-2 font-mono text-[0.68rem] leading-[1.7] text-fg-quaternary">
+        <p className="mb-2 font-mono text-[0.68rem] leading-[1.7] text-fg-tertiary">
           {p.description}
         </p>
         <div className="mb-2 flex flex-wrap gap-[0.2rem]">
           {p.tech.map((t) => (
-            <Badge key={t} variant="tech" className="px-[0.35rem] py-[0.08rem] text-[0.55rem]">
+            <Badge key={t} variant="tech" className="px-[0.35rem] py-[0.08rem] text-[0.625rem] text-fg-tertiary">
               {t}
             </Badge>
           ))}
@@ -295,15 +295,15 @@ export function ProjectNode({
             href={p.link}
             target="_blank"
             rel="noopener"
-            className="block font-mono text-[0.62rem] text-[rgba(var(--node-color),0.5)] transition-opacity duration-150 hover:opacity-80"
+            className="block font-mono text-[0.625rem] text-[rgba(var(--node-color),0.75)] transition-opacity duration-150 hover:opacity-80"
           >
             {p.linkText || p.link.replace('https://', '')} ↗
           </a>
         )}
         {hasShowcase && (
-          <div className="mt-2 flex transform-[translateY(4px)] items-center justify-center gap-[0.35rem] border-t border-[rgba(var(--node-color),0.06)] pt-[0.45rem] opacity-0 *:font-mono *:text-[rgba(var(--node-color),0.35)] transition-[opacity,transform] delay-150 duration-250 ease-out group-data-[view=expanded]/node:transform-[translateY(0)] group-data-[view=expanded]/node:opacity-100">
-            <span className="text-[0.55rem] tracking-[0.08em] uppercase">click to explore</span>
-            <span className="animate-[hint-nudge_1.5s_ease-in-out_infinite] text-[0.6rem]">→</span>
+          <div className="mt-2 flex transform-[translateY(4px)] items-center justify-center gap-[0.35rem] border-t border-[rgba(var(--node-color),0.06)] pt-[0.45rem] opacity-0 *:font-mono *:text-[rgba(var(--node-color),0.7)] transition-[opacity,transform] delay-150 duration-250 ease-out group-data-[view=expanded]/node:transform-[translateY(0)] group-data-[view=expanded]/node:opacity-100">
+            <span className="text-[0.625rem] tracking-[0.08em] uppercase">click to explore</span>
+            <span className="animate-[hint-nudge_1.5s_ease-in-out_infinite] text-[0.625rem]">→</span>
           </div>
         )}
       </div>

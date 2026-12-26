@@ -64,6 +64,11 @@
   --dash-tooltip-border: rgba(255, 255, 255, 0.06);
   --dash-sparkline-fill: rgba(249, 115, 22, 0.08);
   --dash-sparkline-stroke: rgba(249, 115, 22, 0.4);
+  /* Small colored text on the map. Nothing there goes under 10px. */
+  --status-online: rgba(34, 197, 94, 0.72);
+  --status-deploying: rgba(234, 179, 8, 0.72);
+  --status-fault: rgba(248, 113, 113, 0.85);
+  --optimizer: rgba(192, 132, 252, 0.72);
 
   /* Depth comes from contrast on dark, from shadow on warm. */
   --glass-shadow: none;
@@ -144,6 +149,10 @@
   --dash-tooltip-border: rgba(0, 0, 0, 0.08);
   --dash-sparkline-fill: rgba(234, 88, 12, 0.06);
   --dash-sparkline-stroke: rgba(234, 88, 12, 0.45);
+  --status-online: #15803d;
+  --status-deploying: #a16207;
+  --status-fault: #dc2626;
+  --optimizer: rgba(126, 34, 206, 0.8);
 
   --popover: #f5f0ea;
   --popover-border: #ddd5c9;
@@ -236,6 +245,10 @@
   --color-node-expanded: var(--dash-node-expanded);
   --color-hud-tooltip: var(--dash-tooltip-bg);
   --color-hud-tooltip-border: var(--dash-tooltip-border);
+  --color-status-online: var(--status-online);
+  --color-status-deploying: var(--status-deploying);
+  --color-status-fault: var(--status-fault);
+  --color-optimizer: var(--optimizer);
 }
 
 @layer base {
