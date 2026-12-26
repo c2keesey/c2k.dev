@@ -51,6 +51,10 @@ Status: idea, proposed for the home page's ocean background.
 
 (Seafloor + cables, branch wt/r2-seafloor.)
 
+> "kill 5311 i dont like"
+
+(5311 = Abyss, branch wt/r2-abyss.)
+
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
 
