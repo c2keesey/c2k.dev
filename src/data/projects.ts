@@ -61,7 +61,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'spotify', name: 'Spotify Macro', tagline: 'Library auto-sorter',
-    description: 'Keeps my Spotify library sorted without me. The whole library is cached locally so classification runs offline; a stacked model reads metadata, record label, artist tags and a 30-second audio embedding to pick a folder. Songs it is unsure about show up in a local web panel to triage.',
+    description: 'Keeps my Spotify library sorted without me. It is cached locally so classification runs offline; a stacked model reads metadata, record label, artist tags and a 30-second audio embedding to pick a folder. Unsure songs go to a local web panel, where my picks train the next sort.',
     badge: 'automation', status: 'ONLINE', pulseRate: 4,
     tech: ['Python', 'Spotify API', 'EfficientNet', 'scikit-learn', 'React', 'launchd'],
     color: '34, 197, 94', x: 10, y: 86.5,
