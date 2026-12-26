@@ -61,10 +61,18 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'spotify', name: 'Spotify Macro', tagline: 'Library auto-sorter',
-    description: 'Keeps my Spotify library sorted without me. The whole library is cached locally so classification runs offline; a stacked model reads metadata, record label, artist tags and a 30-second audio embedding to pick a folder. Songs it is unsure about show up in a local web panel to triage.',
+    description: 'Every morning it takes the songs I liked and files them into folders. A model reads each one’s record label, artist tags and 30 seconds of its sound, and files it wherever it is at least 75% sure. The rest wait for me in a triage panel, and whatever I file by hand teaches the next sort.',
     badge: 'automation', status: 'ONLINE', pulseRate: 4,
-    tech: ['Python', 'Spotify API', 'EfficientNet', 'scikit-learn', 'React', 'launchd'],
+    tech: ['Python', 'Spotify API', 'EfficientNet', 'scikit-learn', 'React', 'cron'],
     color: '34, 197, 94', x: 10, y: 86.5,
+  },
+  {
+    id: 'spotifydl', name: 'Spotify DL', tagline: 'Offline playlist sync',
+    description: 'My fork of spotify-dl, grown into a DJ library. It keeps local folders in step with my Spotify playlists, and checks title, artist, length and version before it downloads, so a live take or a sped-up copy gets turned away. It also builds sets and exports them to rekordbox.',
+    badge: 'open source', status: 'ONLINE', pulseRate: 4,
+    tech: ['Python', 'yt-dlp', 'FastAPI', 'React', 'rekordbox'],
+    link: 'https://github.com/c2keesey/spotify-dl', linkText: 'github/spotify-dl',
+    color: '74, 222, 128', x: 30.5, y: 69.5,
   },
   {
     id: 'dashboard', name: 'Optiplex Dashboard', tagline: 'Server monitoring PWA',
@@ -137,11 +145,11 @@ export const PROJECTS: Project[] = [
     color: '34, 197, 94', x: 5.5, y: 53,
   },
   {
-    id: 'djtrainer', name: 'DJ Trainer', tagline: 'Learn the DDJ-FLX4',
+    id: 'djtrainer', kind: 'satellite', name: 'DJ Trainer', tagline: 'Learn the DDJ-FLX4',
     description: 'Click any knob, fader or pad on a Pioneer DDJ-FLX4 and it tells you what that one does. On-device SAM and CoreML found 13 of the 49 controls in a photo. The other 36 are estimated points.',
-    badge: 'learning', status: 'ONLINE', pulseRate: 4,
+    badge: 'learning', status: 'STANDBY', pulseRate: 7,
     tech: ['JavaScript', 'Python', 'CoreML', 'SAM'],
-    color: '236, 72, 153', x: 30.5, y: 69.5,
+    color: '236, 72, 153', x: 15, y: 52,
   },
   {
     id: 'songsorter', kind: 'satellite', name: 'Song Sorter', tagline: 'Pairwise library ranker',
@@ -230,7 +238,7 @@ export const EDGES: EdgeSpec[] = [
   { from: 'songsorter', to: 'spotify', label: 'spotify api' },
   { from: 'songsorter', to: 'playlistai', label: 'library sorting' },
   { from: 'djtrainer', to: 'playlistai', label: 'on-device ML' },
-  { from: 'djtrainer', to: 'songsorter', label: 'react web apps' },
+  { from: 'spotifydl', to: 'spotify', label: 'audio for the sorter' },
   { from: 'momentplayer', to: 'maia', label: 'LLM backend' },
   { from: 'momentplayer', to: 'c2k', label: 'hand-built UI' },
   { from: 'alldifferent', to: 'c2k', label: 'cloudflare' },
@@ -243,6 +251,7 @@ export const EDGES: EdgeSpec[] = [
   { from: 'calsync', to: 'spotify', label: 'launchd on the mac' },
   { from: 'parley', to: 'dotfiles', label: 'agent skills + hooks' },
   { from: 'parley', to: 'panecmd', label: 'terminal agent tools' },
+  { from: 'djtrainer', to: 'spotifydl', label: 'dj practice' },
 ];
 
 /** Connections only the mobile card stack draws. */
