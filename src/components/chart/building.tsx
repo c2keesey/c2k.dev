@@ -53,27 +53,51 @@ function aboard(activity: Activity | null | undefined, swells: Swell[]): Rider[]
 const RISE = 18;
 /** Between the lines that run down the edge of a narrow page */
 const WIRE = 6;
-
+/** The heading over the first name */
+const HEAD = 56;
+/** A name and its rule, where they stay in a column and there is room to spare */
+const COLUMN = 280;
 /** The newest swells are barely on the page. Their points wait this far in, px. */
 const EDGE = 9;
 
 const ramp = (a: number, b: number, x: number) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 
-/** Where one rider's point, line and name go. The name's corner is where its rule starts. */
-function berth({ frame, sea }: Layout, row: number, rows: number, point: [number, number], width: number) {
-  const [x, y] = point;
+/**
+ * Where a name goes. On a wide page its rule rises from the point and rides along with it.
+ * On a narrow one the names stay in a column, and a line runs down the edge of the page from
+ * each point to its name: on the right of a phone, where the text leaves room, and on the
+ * left of anything wider, where there is open water.
+ */
+function berth({ frame, sea }: Layout, row: number, rows: number) {
+  const top = sea.y + HEAD + (row * (sea.h - HEAD)) / Math.max(5, rows);
   if (frame.up === 'north') {
-    const left = x + RISE;
-    return { left, top: y - RISE, line: `M${x} ${y}L${left} ${y - RISE}H${left + width}` };
+    return {
+      across: top + RISE,
+      width: undefined,
+      left: (x: number) => x + RISE,
+      line: (x: number, y: number, width: number) => `M${x} ${y}l${RISE} ${-RISE}h${width}`,
+      top,
+    };
   }
-  const top = rowAt(sea, row, rows);
-  return { left: sea.x, top, line: `M${x} ${y}V${top}H${sea.x}` };
+  const phone = frame.w < 640;
+  const across = phone ? sea.x + sea.w - 10 + (row + 1) * WIRE : sea.x - 12 - row * WIRE;
+  const width = phone ? across - sea.x : COLUMN;
+  return {
+    across,
+    width,
+    left: () => sea.x,
+    line: (x: number, y: number) => `M${x} ${y}V${top}H${phone ? sea.x : sea.x + width}`,
+    top,
+  };
 }
 
-/** Below the heading */
-const HEAD = 56;
-const rowAt = (sea: Rect, row: number, rows: number) =>
-  sea.y + HEAD + (row * (sea.h - HEAD)) / Math.max(5, rows);
+/** Where the names will be, for the chart to print nothing under. Wide pages move theirs. */
+export function namesOn({ frame, sea }: Pick<Layout, 'frame' | 'sea'>): Rect[] {
+  const heading = { x: sea.x - 4, y: sea.y + 2, w: 250, h: 22 };
+  if (frame.up === 'north') return [heading];
+  const w = frame.w < 640 ? sea.w + 24 : COLUMN;
+  return [heading, { x: sea.x - 4, y: sea.y + HEAD - 22, w: w + 8, h: sea.h - HEAD + 10 }];
+}
 
 /**
  * What is being built this week, each flagged on its newest swell and riding in with it:
@@ -88,8 +112,7 @@ export function Building() {
 
   useEffect(() => {
     if (!layout || riders.length === 0) return;
-    const wide = layout.frame.up === 'north';
-    const { sea } = layout;
+    const along = layout.frame.up === 'north' ? 0 : 1;
     const names = [...list.current!.children] as HTMLElement[];
     const marks = [...lines.current!.children] as SVGGElement[];
     const place = () => {
@@ -103,16 +126,15 @@ export function Building() {
         el.style.opacity = mark.style.opacity = String(seen);
         el.style.visibility = mark.style.visibility = seen > 0 ? '' : 'hidden';
         if (seen === 0) return;
-        const across = wide
-          ? rowAt(sea, i, riders.length) + RISE
-          : sea.x + sea.w - 10 + (i + 1) * WIRE;
+        const { across, left, line, top } = berth(layout, i, riders.length);
         const point = meet(layout, time, across);
-        point[wide ? 0 : 1] = Math.max(EDGE, point[wide ? 0 : 1]);
-        const { left, top, line } = berth(layout, i, riders.length, point, el.offsetWidth);
-        el.style.transform = `translate(${left}px, ${top}px)`;
-        mark.firstElementChild!.setAttribute('d', line);
-        mark.lastElementChild!.setAttribute('transform', `translate(${point[0]} ${point[1]})`);
-        boxes.current.push({ x: left - 8, y: top - 20, w: el.offsetWidth + 16, h: 42 });
+        point[along] = Math.max(EDGE, point[along]);
+        const x = left(point[0]);
+        const width = el.offsetWidth;
+        el.style.transform = `translate(${x}px, ${top}px)`;
+        mark.firstElementChild!.setAttribute('d', line(...point, width));
+        mark.lastElementChild!.setAttribute('transform', `translate(${point.join()})`);
+        boxes.current.push({ x: x - 8, y: top - 20, w: width + 16, h: 42 });
       });
     };
     place();
@@ -126,8 +148,7 @@ export function Building() {
   }, [layout, riders, offset, boxes, subscribe]);
 
   if (!layout || riders.length === 0) return null;
-  const { sea, frame } = layout;
-  const wide = frame.up === 'north';
+  const { sea } = layout;
   return (
     <>
       <h2
@@ -152,7 +173,7 @@ export function Building() {
           return (
             <li
               key={r.name}
-              style={wide ? undefined : { width: sea.w - 10 + (i + 1) * WIRE }}
+              style={{ width: berth(layout, i, riders.length).width }}
               onPointerEnter={() => setFocus(r.repo)}
               onPointerLeave={() => setFocus(undefined)}
               onFocus={() => setFocus(r.repo)}

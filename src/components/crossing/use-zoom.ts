@@ -82,7 +82,7 @@ export function useZoom(refs: {
     (e: number, lens?: { x: number; y: number; zoom: number }) => {
       const layer = water.current!;
       for (const sheet of layer.querySelectorAll<HTMLElement>('[data-sheet]')) {
-        const opacity = 1 - (sheet.dataset.sheet === 'chart' ? smooth(0.08, 0.5, e) : smooth(0, 0.2, e));
+        const opacity = 1 - (sheet.dataset.sheet === 'chart' ? smooth(0.1, 0.62, e) : smooth(0, 0.2, e));
         const { style } = sheet;
         const seen = opacity > 0;
         style.willChange = lens ? 'transform, opacity' : '';

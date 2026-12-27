@@ -3,6 +3,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type PointerEvent } f
 import { PanelContext } from '@/components/site/scramble';
 import { DAY, TRAVEL, type Swell } from '@/lib/voyage';
 import { isWarmTheme } from '@/lib/theme';
+import { namesOn } from './building';
 import { reducedMotion, useChart } from './chart-state';
 import { readField, solveField, type Field } from './field';
 import {
@@ -59,19 +60,24 @@ function measure(root: HTMLElement): Omit<Layout, 'field'> {
   const y = wide ? Math.min(h, 860) * 0.42 : rects('[data-chart-part="city"]')[0].y;
   const frame: Frame = wide
     ? { w, h, scale: 6400 / w, x: w * 0.615, y, up: 'north' }
-    : // The Farallones are 43 km out: off the edge of a phone, but behind the name on a tablet
-      { w, h, scale: w < 640 ? Math.max(4600 / y, 1900 / w) : 4000 / y, x: w * 0.42, y, up: 'west' };
+    : // The Farallones are 43 km out: off the edge of a phone, but behind the name on a tablet.
+      // The depths stop 43 km to the north, which is off the edge of both.
+      { w, h, scale: w < 640 ? Math.max(4600 / y, 1900 / w) : Math.min(4000 / y, 7300 / w), x: w * 0.42, y, up: 'west' };
   const spot = (place: [number, number]): Point => {
     const [px, py] = toPage(frame, ...place);
     return { x: px, y: py };
   };
   const home = spot(HOME);
   const office = spot(OFFICE);
+  const [sea] = rects('[data-chart-part="sea"]');
   return {
-    frame, blocks, home, office,
-    sea: rects('[data-chart-part="sea"]')[0],
+    frame, blocks, sea, home, office,
     clear: rects('[data-chart-block="afloat"]'),
-    ...setType(frame, blocks, home, office),
+    ...setType(frame, blocks, [
+      ...namesOn({ frame, sea }),
+      { x: home.x - 26, y: home.y - 32, w: 150, h: 66 },
+      { x: office.x - 10, y: office.y - 48, w: 120, h: 58 },
+    ]),
   };
 }
 
@@ -79,16 +85,10 @@ function measure(root: HTMLElement): Omit<Layout, 'field'> {
 const isOpen = (f: Frame, blocks: Rect[], x: number, y: number) =>
   x > 8 && y > 14 && x < f.w - 8 && y < f.h - 8 && !blocks.some((b) => inside(b, x, y, 3));
 
-function setType(
-  frame: Frame, blocks: Rect[], home: Point, office: Point,
-): Pick<Layout, 'names' | 'print'> {
+function setType(frame: Frame, blocks: Rect[], taken: Rect[]): Pick<Layout, 'names' | 'print'> {
   const names: Layout['names'] = [];
   const [bx, by] = toPage(frame, ...BUOY);
-  const print: Rect[] = [
-    { x: bx - 8, y: by - 10, w: 84, h: 20 },
-    { x: home.x - 26, y: home.y - 32, w: 150, h: 66 },
-    { x: office.x - 10, y: office.y - 48, w: 120, h: 58 },
-  ];
+  const print: Rect[] = [{ x: bx - 8, y: by - 10, w: 84, h: 20 }, ...taken];
   for (const place of PLACES) {
     const [x, y] = toPage(frame, ...fromLatLon(place.lat, place.lon));
     const w = place.name.length * 6;

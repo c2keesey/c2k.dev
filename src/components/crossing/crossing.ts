@@ -54,8 +54,8 @@ export interface Plan {
 /** Seconds the camera takes each way */
 const IN = 1.7;
 const OUT = 1.45;
-/** How fast the ripple runs out from home, px a second */
-const RIPPLE = 1500;
+/** Seconds the ripple takes to run out from home to the farthest line */
+const RIPPLE = 0.42;
 /** How much of the way a hand can take it, before it goes the rest by itself */
 const GRIP = 0.3;
 
@@ -147,12 +147,13 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
     return least;
   });
   const farthest = away.reduce((a, b) => Math.max(a, b), 1);
+  const pace = Math.max(1500, farthest / RIPPLE);
   strands.forEach((_, n) => {
     const lag = 0.05 * ((n * 0.618) % 1);
     for (let i = n * POINTS; i < (n + 1) * POINTS; i++) {
       // The ripple reaches a line at its nearest point, which gives the rest of it a tug
       release[i] =
-        lag + (start ? 0.22 * (1 - away[i] / farthest) : (0.7 * nearest[n] + 0.3 * away[i]) / RIPPLE);
+        lag + (start ? 0.22 * (1 - away[i] / farthest) : (0.7 * nearest[n] + 0.3 * away[i]) / pace);
     }
   });
   const longest = release.reduce((a, b) => Math.max(a, b), 0.01);
@@ -293,7 +294,7 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
     const ironed = smooth(0, 0.35, e);
     const arced = smooth(lerp(0.75, 0.3, loose), lerp(1, 0.75, loose), e);
     // The ripple itself, seen as the bulge it makes in the lines
-    const front = slip * RIPPLE;
+    const front = slip * pace;
     const swell = goal && !start ? 13 * Math.max(0, 1 - slip / 0.7) : 0;
 
     strands.forEach((s, n) => {
