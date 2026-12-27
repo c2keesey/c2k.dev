@@ -70,6 +70,13 @@ export const PROJECTS: Project[] = [
     color: '74, 222, 128', x: 30.5, y: 69.5,
   },
   {
+    id: 'selecta', name: 'Selecta', tagline: 'DJ app for the Mac',
+    description: 'My own Mac app for DJing, in place of Rekordbox. It runs a DDJ-400 or FLX4 as two decks, ranks every other song by how well it would follow the one playing, and says why. Every mix saves itself, so I can go back, find the transitions that worked and set them up again.',
+    badge: 'mac app', status: 'ONLINE', pulseRate: 3,
+    tech: ['Swift', 'SwiftUI', 'Metal', 'C++', 'MIDI'],
+    color: '251, 176, 52', warmColor: '176, 100, 8', x: 37, y: 56.5,
+  },
+  {
     id: 'spotify', name: 'Spotify Macro', tagline: 'Library auto-sorter',
     description: 'Every morning it takes the songs I liked and files them into folders. A model reads each one’s record label, artist tags and 30 seconds of its sound, and files it wherever it is at least 75% sure. The rest wait for me in a triage panel, and whatever I file by hand teaches the next sort.',
     badge: 'automation', status: 'ONLINE', pulseRate: 4,
@@ -255,6 +262,8 @@ export const EDGES: EdgeSpec[] = [
   { from: 'parley', to: 'dotfiles', label: 'agent skills + hooks' },
   { from: 'parley', to: 'panecmd', label: 'terminal agent tools' },
   { from: 'djtrainer', to: 'spotifydl', label: 'dj practice' },
+  { from: 'selecta', to: 'spotifydl', label: 'plays its files' },
+  { from: 'selecta', to: 'djtrainer', label: 'same dj board' },
 ];
 
 /** Connections only the mobile card stack draws. */
