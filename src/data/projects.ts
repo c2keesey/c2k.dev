@@ -128,9 +128,9 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'techdigest', kind: 'satellite', name: 'Tech Digest', tagline: 'Release notes on Telegram',
-    description: 'Claude reads the release notes for the tools I use and sends me a daily summary on Telegram. I can talk to Claude through the same bot.',
+    description: 'Every Monday, Codex summarizes the release notes for the tools I use. I get the digest on Telegram, where I can ask Claude Code to add a tool.',
     badge: 'automation', status: 'ONLINE', pulseRate: 5,
-    tech: ['Python', 'Claude CLI', 'Telegram', 'GitHub API', 'cron'],
+    tech: ['Python', 'Codex', 'Claude Code', 'Telegram', 'GitHub API', 'cron'],
     link: 'https://github.com/c2keesey/tech-digest', linkText: 'Source on GitHub',
     color: '139, 92, 246', x: 94.5, y: 45,
   },
