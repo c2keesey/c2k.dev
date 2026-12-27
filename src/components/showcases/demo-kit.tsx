@@ -17,8 +17,8 @@ export function useStepLoop<S extends { seconds: number }>(loop: StepLoop<S>) {
 }
 
 /** Runs the loop's clock and draws each frame with the theme's current colors. */
-export function useDemoCanvas<S extends { seconds: number }, I extends string>(
-  loop: StepLoop<S>,
+export function useDemoCanvas<I extends string>(
+  loop: { tick: (seconds: number) => void },
   inkNames: readonly I[],
   setup: (view: CanvasView, still: boolean) => (seconds: number, inks: Record<I, string>) => void,
 ) {
