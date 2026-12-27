@@ -52,7 +52,8 @@
   --cyan: rgba(6, 182, 212, 0.7);
   --cyan-hover: rgba(6, 182, 212, 1);
   --red: #ef4444;
-  --gradient-text: linear-gradient(90deg, var(--purple), #d946ef, var(--orange));
+  --pink: #d946ef;
+  --gradient-text: linear-gradient(90deg, var(--purple), var(--pink), var(--orange));
 
   /* Project network */
   --dash-vignette-mid: rgba(5, 5, 7, 0.15);
@@ -138,7 +139,8 @@
   --cyan: rgba(8, 145, 178, 0.8);
   --cyan-hover: rgba(8, 145, 178, 1);
   --red: #dc2626;
-  --gradient-text: linear-gradient(90deg, var(--purple), #c026d3, var(--orange));
+  --pink: #c026d3;
+  --gradient-text: linear-gradient(90deg, var(--purple), var(--pink), var(--orange));
 
   --dash-vignette-mid: rgba(210, 200, 185, 0.08);
   --dash-vignette-edge: rgba(190, 178, 160, 0.18);

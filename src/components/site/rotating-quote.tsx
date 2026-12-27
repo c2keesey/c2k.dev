@@ -35,22 +35,26 @@ export function RotatingQuote() {
 
   return (
     <div className="mt-3 pt-2 opacity-80">
-      {/* Invisible copies overlap the live line, so the longest quote reserves its
-          wrapped height at every width and nothing shifts on rotation. */}
-      <div className="grid font-mono text-[0.75rem] leading-[1.6] wrap-anywhere text-fg-quaternary *:min-w-0 *:[grid-area:1/1]">
-        <span ref={text}>{textLine(0)}</span>
+      {/* Invisible copies overlap the live quote, so the longest one reserves its
+          wrapped height at every width and nothing shifts on rotation. The live one
+          marks where it ends, and the lines around the page close in on it. */}
+      <div className="grid items-start font-mono text-[0.75rem] leading-[1.6] wrap-anywhere text-fg-quaternary *:min-w-0 *:[grid-area:1/1]">
+        <div data-opening-end>
+          <span ref={text}>{textLine(0)}</span>
+          <div ref={author} className="mt-[0.35rem] text-[0.65rem] text-fg-faint">
+            {authorLine(0)}
+          </div>
+        </div>
         {QUOTES.map((quote, i) => (
-          <span
+          <div
             key={quote.author}
             aria-hidden="true"
             className="pointer-events-none invisible select-none"
           >
             {textLine(i)}
-          </span>
+            <div className="mt-[0.35rem] text-[0.65rem]">{authorLine(i)}</div>
+          </div>
         ))}
-      </div>
-      <div ref={author} className="mt-[0.35rem] font-mono text-[0.65rem] text-fg-faint">
-        {authorLine(0)}
       </div>
     </div>
   );

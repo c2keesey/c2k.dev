@@ -2,8 +2,12 @@ import { useEffect, useRef } from 'react';
 
 import { MaiaShowcase } from '@/components/showcases/maia';
 import { Button } from '@/components/ui/button';
+import { useCommits, type CommitsResponse } from '@/hooks/use-commits';
 import { idleText, scramble } from '@/lib/scramble';
+import { timeAgo } from '@/lib/time';
+import { cn } from '@/lib/utils';
 import { BuildingCard } from './building-card';
+import { Ridgelines } from './ridge-field';
 import { RotatingQuote } from './rotating-quote';
 import { Scramble } from './scramble';
 import { SystemsCard } from './systems-card';
@@ -24,21 +28,58 @@ function HeroTitle() {
   return (
     <h1
       ref={ref}
-      className="mb-3 font-heading text-[clamp(1.15rem,3.8vw,1.5rem)] font-semibold tracking-[0.03em] whitespace-nowrap text-sunset"
+      className="mb-3 font-heading text-[clamp(1.15rem,3.8vw,2.6rem)] font-semibold tracking-[0.03em] whitespace-nowrap text-sunset"
     >
       {idleText(NAME)}
     </h1>
   );
 }
 
-export function HomePanel() {
+const WEEK = 7 * 24 * 60;
+
+/** How to read the lines, and the week's count */
+function Legend({ commits }: { commits: CommitsResponse | null | undefined }) {
+  const now = Date.now() / 60_000;
+  const week = commits?.commits.filter(([minute]) => now - minute < WEEK).length;
+  const count =
+    commits === undefined ? 'counting commits' : commits ? `${week} commits this week` : 'no commit count right now';
+
   return (
-    <div className="mx-auto max-w-[720px] px-6 py-12 lg:max-w-[min(1100px,85%)]">
-      <section className="pt-8 pb-6">
-        <div className="relative inline-block cursor-default">
+    <div data-opening className="w-[248px] font-mono">
+      <Scramble as="p" key={count} text={count} className="text-[0.8rem] text-fg-secondary" />
+      <p className="mt-2 text-[0.7rem] leading-[1.65] text-fg-tertiary">
+        Every line is an hour, :00 to :59. It rises where I committed, sinks as it ages, and breaks
+        after seven days.
+      </p>
+      {commits && commits.commits.length > 0 && (
+        <p className="mt-2 text-[0.7rem] text-fg-quaternary">
+          last one {timeAgo(new Date(commits.commits[0][0] * 60_000).toISOString())}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Broken({ commits }: { commits: CommitsResponse }) {
+  const now = Date.now() / 60_000;
+  const broken = commits.commits.filter(
+    ([minute]) => now - minute >= WEEK && now - minute < WEEK + 24 * 60,
+  ).length;
+  return `${broken} ${broken === 1 ? 'commit' : 'commits'} broke in the past day`;
+}
+
+/** The cards give up their frames here: the lines around them are the frame. */
+const UNFRAMED =
+  '*:data-[slot=card]:mb-0 *:data-[slot=card]:rounded-none *:data-[slot=card]:border-0 *:data-[slot=card]:bg-transparent *:data-[slot=card]:shadow-none *:data-[slot=card]:backdrop-blur-none *:data-[slot=card]:before:hidden';
+
+export function HomePanel() {
+  const commits = useCommits();
+
+  return (
+    <Ridgelines commits={commits} className="min-h-full">
+      <div className="pointer-events-none relative flex flex-col gap-[150px] px-6 pt-[104px] pb-[230px] *:pointer-events-auto lg:gap-[110px] lg:pt-[132px] lg:pr-[190px] lg:pl-[7vw]">
+        <section data-opening className="w-fit max-w-full">
           <HeroTitle />
-        </div>
-        <div className="mt-1">
           <p className="font-mono text-[0.9rem] text-muted-foreground">
             <Scramble text="CTO, context engineer " delay={150} />{' '}
             <Scramble
@@ -64,19 +105,36 @@ export function HomePanel() {
               </Button>
             ))}
           </div>
-        </div>
-        <RotatingQuote />
-      </section>
+          <div className="max-w-[560px]">
+            <RotatingQuote />
+          </div>
+        </section>
 
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[repeat(2,minmax(0,1fr))] lg:items-start">
-        <div className="flex min-w-0 flex-col gap-6">
-          <BuildingCard />
-          <SystemsCard />
+        <div className="self-start lg:self-end">
+          <Legend commits={commits} />
         </div>
-        <div className="min-w-0">
+
+        <div data-opening className={cn('w-[calc(100%+2.5rem)] max-w-[520px] -mx-5', UNFRAMED)}>
+          <BuildingCard />
+        </div>
+
+        <div data-opening className="w-full max-w-[520px] lg:self-end *:mb-0">
           <MaiaShowcase />
         </div>
+
+        <div data-opening className={cn('w-[calc(100%+2.5rem)] max-w-[420px] -mx-5', UNFRAMED)}>
+          <SystemsCard />
+        </div>
       </div>
-    </div>
+
+      {commits && (
+        <p
+          data-opening
+          className="absolute bottom-[64px] left-6 font-mono text-[0.7rem] text-fg-tertiary lg:left-[7vw]"
+        >
+          <Broken commits={commits} />
+        </p>
+      )}
+    </Ridgelines>
   );
 }

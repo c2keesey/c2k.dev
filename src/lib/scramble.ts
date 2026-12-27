@@ -32,6 +32,11 @@ export function scramble(
   text: string,
   { duration = 900, delay = 0, glyphs = HEX_GLYPHS }: ScrambleOptions = {},
 ): () => void {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    el.textContent = text;
+    return () => {};
+  }
+
   // Each character is born, then resolves, at its own moment, with a
   // left-to-right bias so the line reads as directional but organic.
   const birthWindow = duration * 0.3;
