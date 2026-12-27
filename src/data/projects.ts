@@ -52,7 +52,7 @@ export const PROJECTS: Project[] = [
     description: '300 LEDs in 16 rings, addressed as a 3D cylinder so effects travel around the arm instead of along a strip. Seven of them: blast, lightning, fire, firework, casimir, twinkle, pew.',
     badge: 'hardware', status: 'STANDBY', pulseRate: 7,
     tech: ['C++', 'FastLED', 'ESP32'],
-    color: '249, 115, 22', hero: 'flux', x: 37.5, y: 91.5,
+    color: '249, 115, 22', hero: 'flux', x: 50, y: 91.5,
   },
   {
     id: 'corne', name: 'Corne', tagline: '42-key split keyboard',
@@ -71,10 +71,10 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'selecta', name: 'Selecta', tagline: 'DJ app for the Mac',
-    description: 'My own Mac app for DJing, in place of Rekordbox. It runs a DDJ-400 or FLX4 as two decks, ranks every other song by how well it would follow the one playing, and says why. Every mix saves itself, so I can go back, find the transitions that worked and set them up again.',
-    badge: 'mac app', status: 'ONLINE', pulseRate: 3,
-    tech: ['Swift', 'SwiftUI', 'Metal', 'C++', 'MIDI'],
-    color: '251, 176, 52', warmColor: '176, 100, 8', x: 37, y: 56.5,
+    description: 'My own DJ app, built to replace Rekordbox. It’s made for a DDJ-400 or FLX4 and plays two decks. While a song is on, it sorts all my other songs by how well they would mix with it and says why. It also saves every mix, so I can find a transition I liked and load it up again.',
+    badge: 'mac app', status: 'DEPLOYING', pulseRate: 2, wip: true,
+    tech: ['Swift', 'SwiftUI', 'C++', 'Metal', 'MIDI', 'SQLite'],
+    color: '255, 178, 36', warmColor: '166, 92, 0', x: 30, y: 91.5,
   },
   {
     id: 'spotify', name: 'Spotify Macro', tagline: 'Library auto-sorter',
@@ -263,7 +263,7 @@ export const EDGES: EdgeSpec[] = [
   { from: 'parley', to: 'panecmd', label: 'terminal agent tools' },
   { from: 'djtrainer', to: 'spotifydl', label: 'dj practice' },
   { from: 'selecta', to: 'spotifydl', label: 'plays its files' },
-  { from: 'selecta', to: 'djtrainer', label: 'same dj board' },
+  { from: 'selecta', to: 'spotify', label: 'my playlists' },
 ];
 
 /** Connections only the mobile card stack draws. */
