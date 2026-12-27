@@ -1,7 +1,6 @@
 import { TRAVEL, type Swell } from '@/lib/voyage';
-import { readField } from './field';
 import type { Rect } from './frame';
-import { overlaps, type Layout } from './swell-chart';
+import { overlaps, readChart, type Layout } from './swell-chart';
 
 /** Labels for any one name */
 const MOST = 3;
@@ -13,7 +12,9 @@ const REACH = 50;
  * Names the public repos' and MAIA's swells, each along its own line. A label keeps its
  * place on the line as the line comes in, and moves only when something gets in the way.
  */
-export function createLabels(g: SVGGElement, { frame, field, blocks, print }: Layout, swells: Swell[]) {
+export function createLabels(g: SVGGElement, layout: Layout, swells: Swell[]) {
+  const { frame, blocks, print } = layout;
+  const read = (x: number, y: number) => readChart(layout, x, y);
   const named = swells.filter((s) => s.repo !== null);
   const taken = [
     ...blocks.map((b) => ({ x: b.x - 14, y: b.y - 8, w: b.w + 28, h: b.h + 16 })),
@@ -41,7 +42,7 @@ export function createLabels(g: SVGGElement, { frame, field, blocks, print }: La
     let hi = length;
     for (let i = 0; i < 18; i++) {
       const mid = (lo + hi) / 2;
-      if (readField(field, ...point(mid, across))[0] < time) lo = mid;
+      if (read(...point(mid, across))[0] < time) lo = mid;
       else hi = mid;
     }
     return point(lo, across);
@@ -63,11 +64,11 @@ export function createLabels(g: SVGGElement, { frame, field, blocks, print }: La
       const known = lane.get(s);
       for (const across of known === undefined ? lanes : [known, ...lanes]) {
         const [x, y] = cross(time, across);
-        const [t, depth] = readField(field, x, y);
+        const [t, depth] = read(x, y);
         if (Math.abs(t - time) > 0.01 || depth < 2 || x < 14 || y < 14) continue;
         const e = 24;
-        const gx = readField(field, x + e, y)[0] - readField(field, x - e, y)[0];
-        const gy = readField(field, x, y + e)[0] - readField(field, x, y - e)[0];
+        const gx = read(x + e, y)[0] - read(x - e, y)[0];
+        const gy = read(x, y + e)[0] - read(x, y - e)[0];
         let turn = (Math.atan2(gx, -gy) * 180) / Math.PI;
         if (turn > 90) turn -= 180;
         if (turn < -90) turn += 180;

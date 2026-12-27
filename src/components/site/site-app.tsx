@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { FeatureLab } from '@/components/lab/feature-lab';
-import { DesktopNetwork } from '@/components/network/desktop-network';
-import { MobileNetwork } from '@/components/network/mobile-network';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { SiteDataProvider } from '@/hooks/use-site-data';
+import { PATHS, useView, ViewProvider } from '@/hooks/use-view';
+import { cn } from '@/lib/utils';
 import { AboutPanel } from './about-panel';
 import { HomePanel } from './home-panel';
 import { BottomNav, TopNav, type NavHandle } from './nav';
@@ -14,12 +14,6 @@ import { StatusFooter } from './status-footer';
 
 const CONTENT: Record<PanelId, ReactNode> = {
   '/': <HomePanel />,
-  '/projects': (
-    <>
-      <DesktopNetwork />
-      <MobileNetwork />
-    </>
-  ),
   '/about': <AboutPanel />,
   '/lab': (
     <div className="mx-auto max-w-[720px] px-6 py-12 lg:max-w-[min(1100px,85%)]">
@@ -28,9 +22,25 @@ const CONTENT: Record<PanelId, ReactNode> = {
   ),
 };
 
-/** Panels sit side by side. Phones swipe between them; wider screens cut. */
 export function SiteApp({ isPrivate }: { isPrivate: boolean }) {
+  return (
+    <SiteDataProvider>
+      <ViewProvider>
+        <TooltipProvider>
+          <Shell isPrivate={isPrivate} />
+        </TooltipProvider>
+      </ViewProvider>
+    </SiteDataProvider>
+  );
+}
+
+/**
+ * The home page is the whole public site. Private builds put more panels beside it, which
+ * phones swipe between and wider screens cut to.
+ */
+function Shell({ isPrivate }: { isPrivate: boolean }) {
   const [panels] = useState(() => visiblePanels(isPrivate));
+  const { view, go } = useView();
   const scroller = useRef<HTMLDivElement>(null);
   const nav = useRef<NavHandle>(null);
 
@@ -40,17 +50,18 @@ export function SiteApp({ isPrivate }: { isPrivate: boolean }) {
   const [active, setActive] = useState<number | null>(null);
   const [visits, setVisits] = useState(0);
 
+  const home = PATHS[view ?? 'water'];
   const arrive = useCallback(
     (index: number) => {
-      const path = panels[index].id;
-      if (location.pathname !== path) history.replaceState(null, '', path);
+      const path = index === 0 ? home : panels[index].id;
+      if (location.pathname !== path) history.replaceState(history.state, '', path);
       setTab(index);
       setActive((current) => {
         if (current !== index) setVisits((v) => v + 1);
         return index;
       });
     },
-    [panels],
+    [panels, home],
   );
 
   // Open on the panel in the URL
@@ -75,6 +86,8 @@ export function SiteApp({ isPrivate }: { isPrivate: boolean }) {
   };
 
   const goTo = (index: number) => {
+    // Home from inside the web is back out on the water
+    if (index === 0 && active === 0 && view === 'web') return go('water');
     const el = scroller.current!;
     const cut = window.matchMedia('(min-width: 768px)').matches;
     el.scrollTo({ left: index * el.clientWidth, behavior: cut ? 'instant' : 'smooth' });
@@ -85,32 +98,44 @@ export function SiteApp({ isPrivate }: { isPrivate: boolean }) {
     }
   };
 
+  const many = panels.length > 1;
   return (
-    <SiteDataProvider>
-      <TooltipProvider>
-        <TopNav ref={nav} panels={panels} active={active ?? 0} onSelect={goTo} />
-        <BottomNav panels={panels} active={tab} onSelect={goTo} />
+    <>
+      <TopNav
+        ref={nav}
+        panels={many ? panels : []}
+        onSelect={goTo}
+        onLogo={() => {
+          if (active === 0 && view === 'water') window.location.href = '/';
+          else goTo(0);
+        }}
+      />
+      {many && <BottomNav panels={panels} active={tab} onSelect={goTo} />}
 
-        <div
-          ref={scroller}
-          onScroll={onScroll}
-          className="flex h-[calc(100dvh-57px-37px)] snap-x snap-mandatory overflow-x-auto [-webkit-overflow-scrolling:touch] [scrollbar-width:none] max-md:h-[calc(100dvh-57px-56px-env(safe-area-inset-bottom,0px))] md:snap-none md:overflow-x-hidden [&::-webkit-scrollbar]:hidden"
-        >
-          {panels.map((panel, i) => (
-            <section
-              key={panel.id}
-              data-page={panel.id}
-              className="relative min-w-full snap-start overflow-x-hidden overflow-y-auto [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]"
-            >
-              <PanelContext.Provider value={{ active: i === active, visits }}>
-                {CONTENT[panel.id]}
-              </PanelContext.Provider>
-            </section>
-          ))}
-        </div>
+      <div
+        ref={scroller}
+        onScroll={onScroll}
+        className={cn(
+          'flex h-[calc(100dvh-57px-37px)] snap-x snap-mandatory overflow-x-auto [-webkit-overflow-scrolling:touch] [scrollbar-width:none] md:snap-none md:overflow-x-hidden [&::-webkit-scrollbar]:hidden',
+          many
+            ? 'max-md:h-[calc(100dvh-57px-56px-env(safe-area-inset-bottom,0px))]'
+            : 'max-md:h-[calc(100dvh-57px)]',
+        )}
+      >
+        {panels.map((panel, i) => (
+          <section
+            key={panel.id}
+            data-page={panel.id}
+            className="relative min-w-full snap-start overflow-x-hidden overflow-y-auto [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]"
+          >
+            <PanelContext.Provider value={{ active: i === active, visits }}>
+              {CONTENT[panel.id]}
+            </PanelContext.Provider>
+          </section>
+        ))}
+      </div>
 
-        <StatusFooter />
-      </TooltipProvider>
-    </SiteDataProvider>
+      <StatusFooter />
+    </>
   );
 }

@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 
+import { ChartMark } from '@/components/crossing/chart-mark';
+import { RISE, type WebState } from '@/components/crossing/stage';
 import { SHOWCASES } from '@/components/showcases';
 import { CARDS, CARD_EDGES, CONNECTIONS, GAPS } from '@/lib/mobile-network';
 import { cn } from '@/lib/utils';
@@ -92,7 +94,7 @@ function useSelection(container: React.RefObject<HTMLDivElement | null>) {
 }
 
 /** The project network as a stack of cards, for screens too narrow for the map. */
-export function MobileNetwork() {
+export function MobileNetwork({ arrivals }: WebState) {
   const container = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const svg = useRef<SVGSVGElement>(null);
@@ -134,10 +136,11 @@ export function MobileNetwork() {
     >
       <canvas
         ref={canvas}
-        className={cn('pointer-events-none absolute top-0 left-0 z-0', RECEDE)}
+        className={cn('pointer-events-none absolute top-0 left-0 z-0', RISE, RECEDE)}
       />
 
-      <div className={cn('relative z-2 flex items-center gap-[0.6rem] pt-6 pb-4', RECEDE)}>
+      <div className={cn('relative z-2 flex items-center gap-[0.6rem] pt-6 pb-4', RISE, RECEDE)}>
+        <ChartMark className="lg:hidden" />
         <span className="font-mono text-[0.8rem] font-medium tracking-[0.14em] text-fg-tertiary [text-shadow:0_0_12px_var(--purple-glow)]">
           PROJECT NETWORK
         </span>
@@ -148,6 +151,7 @@ export function MobileNetwork() {
 
       <svg
         ref={svg}
+        data-slot="web-lines"
         preserveAspectRatio="none"
         className={cn('pointer-events-none absolute top-0 left-0 z-1', RECEDE)}
       >
@@ -170,7 +174,7 @@ export function MobileNetwork() {
           <Fragment key={project.id}>
             <ProjectCard
               project={project}
-              index={i}
+              arrival={arrivals[project.id]}
               expanded={selection?.id === project.id}
               focused={selection?.id === project.id && selection.showcase}
               dimmed={connected !== null && !connected.has(project.id)}

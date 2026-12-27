@@ -9,26 +9,30 @@ export interface NavHandle {
   track: (progress: number) => void;
 }
 
-interface NavProps {
+/** The site's name and the theme. Private builds also link to their other panels. */
+export function TopNav({
+  panels,
+  onSelect,
+  onLogo,
+  ref,
+}: {
   panels: PanelSpec[];
-  /** Panel index, or null until the client has read the URL */
-  active: number;
   onSelect: (index: number) => void;
+  onLogo: () => void;
   ref?: Ref<NavHandle>;
-}
-
-export function TopNav({ panels, active, onSelect, ref }: NavProps) {
+}) {
   const links = useRef<HTMLDivElement>(null);
   const indicator = useRef<HTMLDivElement>(null);
 
   const track = useCallback((progress: number) => {
+    if (!links.current) return;
     const pill = indicator.current!;
-    const items = links.current!.querySelectorAll('a');
+    const items = links.current.querySelectorAll('a');
     const from = Math.max(0, Math.min(Math.floor(progress), items.length - 1));
     const to = Math.min(from + 1, items.length - 1);
     const t = progress - from;
 
-    const origin = links.current!.getBoundingClientRect().left;
+    const origin = links.current.getBoundingClientRect().left;
     const a = items[from].getBoundingClientRect();
     const b = items[to].getBoundingClientRect();
     pill.style.width = `${a.width + (b.width - a.width) * t}px`;
@@ -46,31 +50,32 @@ export function TopNav({ panels, active, onSelect, ref }: NavProps) {
           className="font-heading text-[1.1rem] font-extrabold text-sunset"
           onClick={(e) => {
             e.preventDefault();
-            if (active === 0) window.location.href = '/';
-            else onSelect(0);
+            onLogo();
           }}
         >
           C2K
         </a>
-        <div ref={links} className="relative flex max-md:hidden">
-          {panels.map((panel, i) => (
-            <a
-              key={panel.id}
-              href={panel.id}
-              className="relative z-1 cursor-pointer px-3 py-[0.4rem] text-[0.875rem] text-muted-foreground transition-colors hover:text-foreground"
-              onClick={(e) => {
-                e.preventDefault();
-                onSelect(i);
-              }}
-            >
-              {panel.label}
-            </a>
-          ))}
-          <div
-            ref={indicator}
-            className="pointer-events-none absolute bottom-0 left-0 z-0 h-full rounded-md bg-accent opacity-0"
-          />
-        </div>
+        {panels.length > 0 && (
+          <div ref={links} className="relative flex max-md:hidden">
+            {panels.map((panel, i) => (
+              <a
+                key={panel.id}
+                href={panel.id}
+                className="relative z-1 cursor-pointer px-3 py-[0.4rem] text-[0.875rem] text-muted-foreground transition-colors hover:text-foreground"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onSelect(i);
+                }}
+              >
+                {panel.label}
+              </a>
+            ))}
+            <div
+              ref={indicator}
+              className="pointer-events-none absolute bottom-0 left-0 z-0 h-full rounded-md bg-accent opacity-0"
+            />
+          </div>
+        )}
         <ThemeToggle />
       </div>
     </nav>
@@ -110,38 +115,6 @@ const ICONS: Record<PanelId, React.ReactNode> = {
       ))}
     </svg>
   ),
-  '/projects': (
-    <svg {...ICON}>
-      {[
-        [8, 4, 4, 10],
-        [8, 4, 12, 10],
-        [4, 10, 12, 10],
-      ].map(([x1, y1, x2, y2]) => (
-        <line
-          key={`${x1}-${x2}`}
-          {...{ x1, y1, x2, y2 }}
-          className="opacity-15 transition-opacity duration-300 ease-out group-data-[active=true]/tab:opacity-40"
-        />
-      ))}
-      {[
-        [8, 4, ''],
-        [4, 10, 'group-data-[active=true]/tab:[animation-delay:0.4s]'],
-        [12, 10, 'group-data-[active=true]/tab:[animation-delay:0.8s]'],
-      ].map(([cx, cy, delay]) => (
-        <circle
-          key={cx}
-          cx={cx}
-          cy={cy}
-          r="2"
-          {...DOT}
-          className={cn(
-            'group-data-[active=true]/tab:animate-[node-ping_1.8s_ease-in-out_infinite]',
-            delay,
-          )}
-        />
-      ))}
-    </svg>
-  ),
   '/about': (
     <svg {...ICON}>
       <path d="M3 5l4 3-4 3" strokeLinecap="round" strokeLinejoin="round" />
@@ -172,10 +145,18 @@ const ICONS: Record<PanelId, React.ReactNode> = {
 const PADDING = 4;
 const ACTIVE_FLEX = 2.2;
 
-export function BottomNav({ panels, active, onSelect }: NavProps) {
+export function BottomNav({
+  panels,
+  active,
+  onSelect,
+}: {
+  panels: PanelSpec[];
+  active: number;
+  onSelect: (index: number) => void;
+}) {
   // The highlight is pure math on the tab count, so nothing is measured. It
   // stays put until the client knows the URL, then lands without sliding.
-  const width = panels.length === 4 ? 272 : 218;
+  const width = 218;
   const unit = (width - PADDING * 2) / (panels.length - 1 + ACTIVE_FLEX);
 
   const settled = useRef(false);

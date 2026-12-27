@@ -42,7 +42,8 @@ const LABEL =
 
 export interface ProjectCardProps {
   project: Project;
-  index: number;
+  /** When it lands, ms after the web starts to open */
+  arrival: number;
   expanded: boolean;
   /** Its showcase is open */
   focused: boolean;
@@ -55,7 +56,7 @@ export interface ProjectCardProps {
 /** One project in the stack: a compact row, then its detail, then its showcase. */
 export function ProjectCard({
   project: p,
-  index,
+  arrival,
   expanded,
   focused,
   dimmed,
@@ -72,8 +73,10 @@ export function ProjectCard({
       data-dimmed={dimmed}
       className={cn(
         'warm:[--tint:var(--tint-warm)]!',
-        'group/card relative mt-3 animate-[mn-card-enter_0.35s_cubic-bezier(.2,.8,.2,1)_var(--card-delay)_both] cursor-pointer overflow-hidden border-[rgba(var(--tint),0.12)] bg-glass-heavy shadow-none backdrop-blur-[10px] first:mt-0 warm:shadow-[0_1px_3px_rgba(120,100,80,0.08),0_4px_12px_rgba(120,100,80,0.06)]',
+        'group/card relative mt-3 cursor-pointer overflow-hidden border-[rgba(var(--tint),0.12)] bg-glass-heavy shadow-none backdrop-blur-[10px] first:mt-0 warm:shadow-[0_1px_3px_rgba(120,100,80,0.08),0_4px_12px_rgba(120,100,80,0.06)]',
         'transition-[border-color,box-shadow,opacity] duration-[200ms,200ms,300ms] ease-out',
+        // Lands when its connections reach it
+        'group-data-[phase=water]/web:translate-y-2 group-data-[phase=water]/web:opacity-0 group-data-[phase=in]/web:[transition:opacity_0.35s_ease-out_var(--arrival),translate_0.35s_cubic-bezier(.2,.8,.2,1)_var(--arrival)] group-data-[phase=out]/web:translate-y-2 group-data-[phase=out]/web:opacity-0 group-data-[phase=out]/web:[transition:opacity_0.18s_ease-in,translate_0.22s_ease-in]',
         'data-[expanded=true]:border-[rgba(var(--tint),0.3)] data-[expanded=true]:shadow-[0_0_20px_rgba(var(--tint),0.06),0_0_40px_rgba(var(--tint),0.03)]',
         SURFACE[p.id],
         'data-[dimmed=true]:opacity-25',
@@ -84,7 +87,7 @@ export function ProjectCard({
         {
           '--tint': p.color,
           '--tint-warm': p.warmColor ?? p.color,
-          '--card-delay': `${index * 60}ms`,
+          '--arrival': `${arrival}ms`,
         } as CSSProperties
       }
     >
@@ -99,7 +102,8 @@ export function ProjectCard({
           />
           <Scramble
             text={p.name}
-            delay={150 + index * 50}
+            delay={arrival + 60}
+            always
             className={cn(
               'font-mono text-[0.85rem] font-semibold text-[rgba(var(--tint),0.85)]',
               p.hero === 'flux' && 'text-sunset',

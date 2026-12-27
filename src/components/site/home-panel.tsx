@@ -1,14 +1,19 @@
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 
 import { ChartProvider } from '@/components/chart/chart-state';
 import { Forecast } from '@/components/chart/forecast';
 import { SwellChart } from '@/components/chart/swell-chart';
+import { Stage } from '@/components/crossing/stage';
+import { WebMark } from '@/components/crossing/web-mark';
+import { DesktopNetwork } from '@/components/network/desktop-network';
+import { MobileNetwork } from '@/components/network/mobile-network';
 import { MaiaShowcase } from '@/components/showcases/maia';
 import { Button } from '@/components/ui/button';
+import { useView } from '@/hooks/use-view';
 import { idleText, scramble } from '@/lib/scramble';
 import { BuildingCard } from './building-card';
 import { RotatingQuote } from './rotating-quote';
-import { Scramble } from './scramble';
+import { PanelContext, Scramble } from './scramble';
 import { SystemsCard } from './systems-card';
 
 const NAME = 'CHRISTOPHER CARSON KEESEY';
@@ -19,10 +24,14 @@ const LINKS = [
   { text: 'linkedin', href: 'https://linkedin.com/in/c2keesey' },
 ];
 
-/** The name decodes on every load, whichever panel the page opens on. */
+/** The name decodes on every load and on every way back out of the web. */
 function HeroTitle() {
   const ref = useRef<HTMLHeadingElement>(null);
-  useEffect(() => scramble(ref.current!, NAME, { glyphs: '0123456789ABCDEF~!@#$%^&*()+=_' }), []);
+  const { visits } = useContext(PanelContext);
+  useEffect(
+    () => scramble(ref.current!, NAME, { glyphs: '0123456789ABCDEF~!@#$%^&*()+=_' }),
+    [visits],
+  );
 
   return (
     <h1
@@ -76,35 +85,58 @@ function Hero() {
  * The home page, laid out on a chart of the water off San Francisco. What is under way
  * floats offshore; MAIA, whose map is of the same city, stands on the land.
  */
-export function HomePanel() {
+function Water() {
   const root = useRef<HTMLDivElement>(null);
+  const mark = useRef<HTMLButtonElement>(null);
+  const { go } = useView();
   return (
-    <ChartProvider>
-      <div ref={root} className="relative min-h-full overflow-hidden">
-        <SwellChart root={root} />
-        <div className="pointer-events-none relative mx-auto flex min-h-[inherit] max-w-[720px] flex-col gap-6 px-6 pt-12 pb-10 *:pointer-events-none xl:grid xl:max-w-none xl:grid-cols-[400px_minmax(0,1fr)_400px] xl:gap-10 xl:px-10 xl:pt-10 xl:pb-6 **:data-chart-block:pointer-events-auto">
-          <div className="flex min-w-0 flex-col gap-6">
-            <section data-chart-block="afloat">
-              <Hero />
-            </section>
-            <div data-chart-block="afloat">
-              <BuildingCard />
-            </div>
-            <div data-chart-block="afloat">
-              <SystemsCard />
-            </div>
+    <div ref={root} className="relative min-h-full overflow-hidden">
+      <SwellChart root={root} />
+      <div
+        data-sheet="content"
+        className="pointer-events-none relative mx-auto flex min-h-[inherit] max-w-[720px] flex-col gap-6 px-6 pt-12 pb-10 *:pointer-events-none xl:grid xl:max-w-none xl:grid-cols-[400px_minmax(0,1fr)_400px] xl:gap-10 xl:px-10 xl:pt-10 xl:pb-6 **:data-chart-block:pointer-events-auto"
+      >
+        <div className="flex min-w-0 flex-col gap-6">
+          <section data-chart-block="afloat">
+            <Hero />
+          </section>
+          <div className="self-center xl:absolute xl:top-[54%] xl:left-[42.5%]">
+            <WebMark ref={mark} onOpen={() => go('web')} />
           </div>
-          <div
-            data-chart-block="afloat"
-            className="w-full xl:max-w-[330px] xl:self-end"
-          >
-            <Forecast />
+          <div data-chart-block="afloat">
+            <BuildingCard />
           </div>
-          <div data-chart-block="ashore" className="min-w-0 self-start rounded-xl bg-(--chart-land) *:mb-0 max-xl:mt-[420px] max-xl:w-full">
-            <MaiaShowcase />
+          <div data-chart-block="afloat">
+            <SystemsCard />
           </div>
         </div>
+        <div data-chart-block="afloat" className="w-full xl:max-w-[330px] xl:self-end">
+          <Forecast />
+        </div>
+        <div
+          data-chart-block="ashore"
+          className="min-w-0 self-start rounded-xl bg-(--chart-land) *:mb-0 max-xl:mt-[420px] max-xl:w-full"
+        >
+          <MaiaShowcase />
+        </div>
       </div>
+    </div>
+  );
+}
+
+/** The water, and the project web you can zoom into from it */
+export function HomePanel() {
+  return (
+    <ChartProvider>
+      <Stage
+        water={<Water />}
+        web={(state) => (
+          <>
+            <DesktopNetwork {...state} />
+            <MobileNetwork {...state} />
+          </>
+        )}
+      />
     </ChartProvider>
   );
 }

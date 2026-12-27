@@ -89,6 +89,7 @@ export function UpgradePopup({
     <Card
       ref={ref}
       data-slot="upgrade-popup"
+      data-open={open}
       style={position ? { left: position.x, top: position.y } : undefined}
       className={cn(
         'absolute z-50 min-w-40 rounded-lg border-[rgba(168,85,247,0.2)] bg-node-expanded px-[0.85rem] py-[0.6rem] font-mono shadow-none backdrop-blur-[16px] [transition:opacity_0.15s_ease-out,transform_0.15s_cubic-bezier(.2,.8,.2,1)]',

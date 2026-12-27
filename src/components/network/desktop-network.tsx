@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useContext, useEffect, useRef, useState, type MouseEvent } from 'react';
 
+import { ChartMark } from '@/components/crossing/chart-mark';
+import { RISE, type WebState } from '@/components/crossing/stage';
 import { SHOWCASES } from '@/components/showcases';
+import { PanelContext } from '@/components/site/scramble';
 import { EDGES, PROJECTS } from '@/data/projects';
 import { useSiteData } from '@/hooks/use-site-data';
 import { blendColors, edgesByProject, nominalSummary, parseRgb } from '@/lib/network';
@@ -80,7 +83,8 @@ function SyncAge() {
   );
 }
 
-export function DesktopNetwork() {
+export function DesktopNetwork({ phase, arrivals }: WebState) {
+  const { active: onScreen } = useContext(PanelContext);
   const map = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const popupEl = useRef<HTMLDivElement>(null);
@@ -99,22 +103,29 @@ export function DesktopNetwork() {
   const gameRef = useRef(game);
   gameRef.current = game;
 
-  useEffect(
-    () =>
-      startMesh({
-        canvas: canvas.current!,
-        container: map.current!,
-        edges: LINES,
-        colors: COLORS,
-        optimizer: () => gameRef.current,
-      }),
-    [],
-  );
+  useEffect(() => {
+    if (!onScreen) return;
+    return startMesh({
+      canvas: canvas.current!,
+      container: map.current!,
+      edges: LINES,
+      colors: COLORS,
+      optimizer: () => gameRef.current,
+    });
+  }, [onScreen]);
 
   const collapse = () => {
     setExpanded(null);
     setLit(null);
   };
+
+  // Nothing stays open behind the water
+  useEffect(() => {
+    if (phase !== 'out') return;
+    setFocused(null);
+    setPopupOpen(false);
+    collapse();
+  }, [phase]);
 
   // Nothing follows the cursor while a node is open. Focus coming back from the
   // showcase is not a visit either.
@@ -203,10 +214,11 @@ export function DesktopNetwork() {
         }}
       >
         {/* Vignette and dot grid */}
-        <div className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(ellipse_80%_70%_at_48%_45%,transparent_0%,var(--dash-vignette-mid)_60%,var(--dash-vignette-edge)_100%)]" />
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle,var(--dash-dot-grid)_1px,transparent_1px)] bg-size-[40px_40px]" />
+        <div className={cn('pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(ellipse_80%_70%_at_48%_45%,transparent_0%,var(--dash-vignette-mid)_60%,var(--dash-vignette-edge)_100%)]', RISE)} />
+        <div className={cn('pointer-events-none absolute inset-0 bg-[radial-gradient(circle,var(--dash-dot-grid)_1px,transparent_1px)] bg-size-[40px_40px]', RISE)} />
 
-        <div className="absolute top-4 left-8 z-12 flex items-center gap-3">
+        <ChartMark className="absolute top-3 left-8 z-12" />
+        <div className={cn('absolute top-4 left-[8.2rem] z-12 flex items-center gap-3', RISE)}>
           <span className="font-mono text-[0.85rem] font-medium tracking-[0.14em] text-fg-tertiary [text-shadow:0_0_12px_var(--purple-glow)]">
             PROJECT NETWORK
           </span>
@@ -226,7 +238,7 @@ export function DesktopNetwork() {
 
         <div
           aria-label="Node types"
-          className="pointer-events-none absolute bottom-4 left-8 z-5 flex gap-[1.4rem] font-mono text-[0.625rem] tracking-[0.08em] text-fg-tertiary *:flex *:items-center *:gap-2 [&_b]:font-normal [&_b]:text-fg-tertiary"
+          className={cn('pointer-events-none absolute bottom-4 left-8 z-5 flex gap-[1.4rem] font-mono text-[0.625rem] tracking-[0.08em] text-fg-tertiary *:flex *:items-center *:gap-2 [&_b]:font-normal [&_b]:text-fg-tertiary', RISE)}
         >
           <span>
             <i className="h-2 w-[11px] rounded-[2px] border border-fg-faint" />
@@ -238,9 +250,10 @@ export function DesktopNetwork() {
           </span>
         </div>
 
-        <ResourceHud />
+        <ResourceHud className={RISE} />
 
         <svg
+          data-slot="web-lines"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           className="pointer-events-none absolute inset-0 z-2 h-full w-full"
@@ -286,13 +299,13 @@ export function DesktopNetwork() {
           </div>
         ))}
 
-        <canvas ref={canvas} className="pointer-events-none absolute inset-0 z-0" />
+        <canvas ref={canvas} className={cn('pointer-events-none absolute inset-0 z-0', RISE)} />
 
         {PROJECTS.map((project, i) => (
           <ProjectNode
             key={project.id}
             project={project}
-            index={i}
+            arrival={arrivals[project.id]}
             expanded={expanded === project.id}
             dimmed={!!near && !near.projects.has(project.id)}
             behind={expanded !== null && expanded !== project.id}

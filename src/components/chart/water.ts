@@ -1,6 +1,7 @@
 import { DAY, type Swell } from '@/lib/voyage';
 import type { Field } from './field';
 import type { Rect } from './frame';
+import { KNOT_GLSL, type Knot, type Ripple } from './knot';
 
 const BINS = 1024;
 
@@ -33,16 +34,21 @@ uniform float ink, tint;
 uniform vec4 clear[4];     // what the lines keep out of: x, y, w, h
 uniform float period;      // seconds between waves
 uniform float swash;       // how much has just landed
+uniform float lines;       // 0 once something else is drawing them
 out vec4 color;
-
-vec4 sampleField(vec2 p) {
+${KNOT_GLSL}
+// \`way\` is the direction the swell runs here
+vec4 sampleField(vec2 p, out vec2 way) {
   vec2 g = (p - grid.x) / grid.y;
   ivec2 i = ivec2(floor(g));
   vec2 u = g - vec2(i);
-  return mix(
-    mix(texelFetch(field, i, 0), texelFetch(field, i + ivec2(1, 0), 0), u.x),
-    mix(texelFetch(field, i + ivec2(0, 1), 0), texelFetch(field, i + ivec2(1, 1), 0), u.x),
-    u.y);
+  vec4 a = texelFetch(field, i, 0);
+  vec4 b = texelFetch(field, i + ivec2(1, 0), 0);
+  vec4 c = texelFetch(field, i + ivec2(0, 1), 0);
+  vec4 d = texelFetch(field, i + ivec2(1, 1), 0);
+  way = vec2(mix(b.r - a.r, d.r - c.r, u.y), mix(c.r - a.r, d.r - b.r, u.x));
+  way /= max(length(way), 1e-9);
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
 vec3 ramp(float t) {
@@ -51,9 +57,12 @@ vec3 ramp(float t) {
 
 void main() {
   vec2 p = vec2(gl_FragCoord.x, size.y * dpr - gl_FragCoord.y) / dpr;
-  vec4 f = sampleField(p);
+  vec2 way, unused;
+  vec4 f = sampleField(part(p), way);
   float t = f.r;
-  float grad = max(f.b, 1e-5);
+  float grad = max(f.b, 1e-5) * squeeze(p, way);
+  // The lines move aside for the mark. The bottom stays where it is.
+  float depth = sampleField(p, unused).g;
 
   // The sea is never quite still
   float drift = sin(p.x * 0.013 + p.y * 0.021 + clock * 0.5) + sin(p.y * 0.034 - p.x * 0.008 - clock * 0.37);
@@ -66,6 +75,7 @@ void main() {
     vec2 d = max(max(c.xy - p, p - c.xy - c.zw), 0.0);
     quiet = min(quiet, mix(0.12, 1.0, smoothstep(0.0, 64.0, length(d))));
   }
+  quiet *= smoothstep(1.0, 1.06, length((p - knot.xy) / knot.zw));
 
   // Seven days, then a last run into the Gate before the line gives out
   float reach = smoothstep(-0.03, 0.05, t) * (1.0 - smoothstep(1.0, 1.22, t));
@@ -105,17 +115,17 @@ void main() {
   wash *= mix(0.7, 1.5, beat);
 
   vec3 c = ramp(clamp(t, 0.0, 1.0));
-  float alpha = min(1.0, max(line, wash)) * reach * quiet * ink;
+  float alpha = min(1.0, max(line * lines, wash)) * reach * quiet * ink;
   vec4 water = vec4(c * alpha, alpha);
 
   // Shoal water carries a tint, stepped at three and six fathoms like a printed chart
-  float step3 = 1.0 - smoothstep(5.2, 5.8, f.g);
-  float step6 = 1.0 - smoothstep(10.6, 11.4, f.g);
+  float step3 = 1.0 - smoothstep(5.2, 5.8, depth);
+  float step6 = 1.0 - smoothstep(10.6, 11.4, depth);
   float shoal = (0.5 * step3 + 0.5 * step6) * tint;
   vec4 floorTint = vec4(shallows * shoal, shoal);
 
   // White water where swells have just come ashore
-  float edge = (1.0 - smoothstep(0.5, 3.5 + 3.0 * beat, f.g)) * smoothstep(0.85, 0.97, t) * (1.0 - smoothstep(1.02, 1.12, t));
+  float edge = (1.0 - smoothstep(0.5, 3.5 + 3.0 * beat, depth)) * smoothstep(0.85, 0.97, t) * (1.0 - smoothstep(1.02, 1.12, t));
   float foam = edge * swash;
   water = mix(water, vec4(near, 1.0), foam * 0.75);
 
@@ -141,6 +151,10 @@ export interface Moment {
   focus: number;
   picked: number;
   swash: number;
+  knot: Knot;
+  ripple: Ripple;
+  /** Whether to draw the lines, or only what the water does around them */
+  lines: boolean;
 }
 
 /** Draws the swell lines. Returns null where WebGL 2 is missing. */
@@ -168,7 +182,7 @@ export function createWater(canvas: HTMLCanvasElement) {
 
   const at = (name: string) => gl.getUniformLocation(program, name);
   const u = Object.fromEntries(
-    'size dpr grid now clock range count focus picked far mid near shallows ink tint clear swash period'
+    'size dpr grid now clock range count focus picked far mid near shallows ink tint clear swash period knot ripple lines'
       .split(' ')
       .map((name) => [name, at(name)]),
   );
@@ -237,13 +251,16 @@ export function createWater(canvas: HTMLCanvasElement) {
       gl.uniform1f(u.ink, ink);
       gl.uniform1f(u.tint, tint);
     },
-    draw({ now, clock, focus, picked, swash }: Moment) {
+    draw({ now, clock, focus, picked, swash, knot, ripple, lines }: Moment) {
       if (!ready) return;
       gl.uniform1f(u.now, (now - epoch) / DAY);
       gl.uniform1f(u.clock, clock);
       gl.uniform1f(u.focus, focus);
       gl.uniform1f(u.picked, picked);
       gl.uniform1f(u.swash, swash);
+      gl.uniform4f(u.knot, knot.x, knot.y, knot.rx, knot.ry);
+      gl.uniform3f(u.ripple, ripple.radius, ripple.width, ripple.height);
+      gl.uniform1f(u.lines, lines ? 1 : 0);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

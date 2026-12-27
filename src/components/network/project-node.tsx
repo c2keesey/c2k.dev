@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
 import { SHOWCASES } from '@/components/showcases';
-import { Scramble } from '@/components/site/scramble';
+import { PanelContext, Scramble } from '@/components/site/scramble';
 import { Badge } from '@/components/ui/badge';
 import type { Project, ProjectStatus } from '@/data/projects';
 import { cn } from '@/lib/utils';
@@ -44,10 +44,13 @@ function StatusDot({ status, className }: { status: ProjectStatus; className?: s
   );
 }
 
-/** Types itself out once, after the node has landed. */
+/** Types itself out each time the web opens, after the node has landed. */
 function StatusLabel({ status, delay }: { status: ProjectStatus; delay: number }) {
   const [chars, setChars] = useState(0);
+  const { active, visits } = useContext(PanelContext);
   useEffect(() => {
+    setChars(0);
+    if (!active) return;
     let tick: ReturnType<typeof setInterval>;
     const start = setTimeout(() => {
       let n = 0;
@@ -60,7 +63,7 @@ function StatusLabel({ status, delay }: { status: ProjectStatus; delay: number }
       clearTimeout(start);
       clearInterval(tick);
     };
-  }, [status, delay]);
+  }, [active, visits, status, delay]);
 
   return (
     <span
@@ -115,7 +118,8 @@ function openInside(el: HTMLElement, resting: string) {
 
 export interface ProjectNodeProps {
   project: Project;
-  index: number;
+  /** When it lands, ms after the web starts to open */
+  arrival: number;
   expanded: boolean;
   /** Not connected to the highlighted project */
   dimmed: boolean;
@@ -131,7 +135,7 @@ export interface ProjectNodeProps {
 
 export function ProjectNode({
   project: p,
-  index,
+  arrival,
   expanded,
   dimmed,
   behind,
@@ -183,7 +187,7 @@ export function ProjectNode({
         {
           left: `${p.x}%`,
           top: `${p.y}%`,
-          animationDelay: `${index * 80}ms`,
+          '--arrival': `${arrival}ms`,
           '--node-color': p.color,
           '--node-color-warm': p.warmColor ?? p.color,
           '--pulse-rate': `${p.pulseRate}s`,
@@ -203,10 +207,11 @@ export function ProjectNode({
       }}
       onContextMenu={(e) => onUpgrade(p.id, e)}
       className={cn(
-        // Offsets are margins, not transforms, so they survive the entrance animation
         'warm:[--node-color:var(--node-color-warm)]!',
         'group/node absolute z-6 mt-(--clamp-y,0px) ml-(--clamp-x,0px) w-[185px] transform-[translate(-50%,-50%)] cursor-pointer rounded-xl border border-[rgba(var(--node-color),0.15)] bg-node text-left shadow-rest backdrop-blur-[12px]',
-        'animate-[node-enter_0.4s_cubic-bezier(.2,.8,.2,1)_backwards] motion-reduce:animate-none motion-reduce:[transition:none]',
+        'motion-reduce:[transition:none]!',
+        // Lands when its connections reach it, and folds back into a dot on the way out
+        'group-data-[phase=water]/web:transform-[translate(-50%,-50%)_scale(0.3)] group-data-[phase=water]/web:opacity-0 group-data-[phase=out]/web:transform-[translate(-50%,-50%)_scale(0.3)] group-data-[phase=out]/web:opacity-0 group-data-[phase=in]/web:[transition:opacity_0.25s_ease-out_var(--arrival),transform_0.5s_cubic-bezier(.2,.8,.2,1)_var(--arrival)] group-data-[phase=out]/web:[transition:opacity_0.18s_ease-in,transform_0.22s_ease-in]',
         '[transition:border-color_0.2s_ease-out,transform_0.2s_cubic-bezier(.2,.8,.2,1),box-shadow_0.2s_ease-out,opacity_0.15s_ease-out,width_0.3s_cubic-bezier(.2,.8,.2,1),margin_0.3s_cubic-bezier(.2,.8,.2,1)] data-measuring:transition-none! data-measuring:**:transition-none!',
         'focus-visible:z-9 focus-visible:outline-2 focus-visible:outline-offset-5 focus-visible:outline-[rgba(var(--node-color),0.8)]',
 
@@ -244,14 +249,15 @@ export function ProjectNode({
           <StatusDot status={p.status} className="size-1 transform-[rotate(-45deg)]" />
         </span>
       )}
-      <StatusLabel status={p.status} delay={600 + index * 120} />
+      <StatusLabel status={p.status} delay={arrival + 450} />
 
       <div className="flex flex-col gap-[0.15rem] px-[0.85rem] py-[0.6rem] group-data-[view=point]/node:absolute group-data-[view=point]/node:top-[calc(50%+14px)] group-data-[view=point]/node:left-1/2 group-data-[view=point]/node:transform-[translateX(-50%)] group-data-[view=point]/node:items-center group-data-[view=point]/node:gap-1 group-data-[view=point]/node:p-0">
         <div className="flex items-center gap-[0.35rem]">
           <StatusDot status={p.status} className="group-data-[view=point]/node:hidden" />
           <Scramble
             text={p.name}
-            delay={200 + index * 60}
+            delay={arrival + 60}
+            always
             className={cn(
               'font-mono text-[0.85rem] font-semibold whitespace-nowrap text-[rgba(var(--node-color),0.85)] group-data-[view=point]/node:rounded-xs group-data-[view=point]/node:bg-node group-data-[view=point]/node:px-[5px] group-data-[view=point]/node:py-0.5 group-data-[view=point]/node:text-[0.68rem] group-data-[view=point]/node:font-medium',
               p.hero === 'flux' && 'text-sunset',

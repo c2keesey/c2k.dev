@@ -9,7 +9,9 @@ import {
   coast, fathoms, fromLatLon, loadDepths, soundings, toMatrix, toPage, toPath,
   type Frame, type Rect,
 } from './frame';
+import { CALM, createKnot, part, type Knot } from './knot';
 import { createLabels } from './labels';
+import { traceLines } from './trace';
 import { createWater, type Water } from './water';
 
 
@@ -53,6 +55,8 @@ export interface Layout {
   print: Rect[];
   /** What sits on open water, for the swell lines to keep out of */
   clear: Rect[];
+  /** The project web's mark, which they part around */
+  knot: Knot;
   field: Field;
 }
 
@@ -74,8 +78,19 @@ function measure(root: HTMLElement): Omit<Layout, 'field'> {
     ? { w, h, scale: 6400 / w, x: w * 0.615, y, up: 'north' }
     : // The Farallones are 43 km out: off the edge of a phone, but behind the name on a tablet
       { w, h, scale: w < 640 ? Math.max(4600 / y, 1900 / w) : 4000 / y, x: w * 0.42, y, up: 'west' };
-  return { frame, blocks, clear: rects('[data-chart-block="afloat"]'), ...setType(frame, blocks) };
+  const [mark] = rects('[data-chart-block="mark"]');
+  return {
+    frame,
+    blocks,
+    clear: rects('[data-chart-block="afloat"]'),
+    knot: { x: mark.x + mark.w / 2, y: mark.y + mark.h / 2, rx: mark.w / 2, ry: mark.h / 2 },
+    ...setType(frame, blocks),
+  };
 }
+
+/** Travel time, depth and |∇T| under a point on the page, as the lines are drawn */
+export const readChart = ({ field, knot }: Layout, x: number, y: number) =>
+  readField(field, ...part(knot, CALM, x, y));
 
 /** Whether a point is on the page and off the cards */
 const isOpen = (f: Frame, blocks: Rect[], x: number, y: number) =>
@@ -142,7 +157,7 @@ interface Tag {
 }
 
 export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | null> }) {
-  const { swells, report, offset, focus, subscribe } = useChart();
+  const { swells, report, offset, focus, zoom, subscribe } = useChart();
   const { active } = useContext(PanelContext);
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef<SVGGElement>(null);
@@ -190,8 +205,9 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
   // Hand everything to the water, then draw while the page is on screen
   useEffect(() => {
     if (!layout) return;
-    const { frame, field, clear } = layout;
+    const { frame, field, clear, knot: rest } = layout;
     const still = reducedMotion();
+    const knot = createKnot(rest);
     const el = canvas.current!;
     const load = () => {
       const w = (water.current ??= createWater(el));
@@ -210,26 +226,38 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       }, 0);
 
     const label = createLabels(labels.current!, layout, swells);
+    /** What the water is doing this instant, for drawing it and for tracing it */
+    const read = () => {
+      const clock = still ? 0 : performance.now() / 1000;
+      return {
+        now: Date.now() + offset.current,
+        clock,
+        ...(still ? { knot: rest, ripple: CALM } : knot.at(clock, zoom.near)),
+      };
+    };
     const draw = () => {
-      const now = Date.now() + offset.current;
+      const moment = read();
       water.current?.draw({
-        now,
-        clock: still ? 0 : performance.now() / 1000,
+        ...moment,
         focus: focus.current === undefined ? -1 : groups.names.indexOf(focus.current),
         picked: picked.current,
-        swash: Math.min(1, landed(now)),
+        swash: Math.min(1, landed(moment.now)),
+        lines: !zoom.lent,
       });
-      label(now);
+      label(moment.now);
     };
+    zoom.trace = (view) => traceLines({ ...read(), field, clear, period, swells }, view);
 
     let raf = 0;
     let last = 0;
     let shown = NaN;
-    // The drift is slow, so half the frames do unless the clock is being moved
+    let lent = false;
+    // The drift is slow, so half the frames do unless something else is moving
     const loop = (time = 0) => {
-      if (offset.current !== shown || time - last > 30) {
+      if (offset.current !== shown || knot.lively || zoom.lent !== lent || time - last > 30) {
         last = time;
         shown = offset.current;
+        lent = zoom.lent;
         draw();
       }
       raf = requestAnimationFrame(loop);
@@ -267,7 +295,7 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       el.removeEventListener('webglcontextlost', lost);
       el.removeEventListener('webglcontextrestored', restored);
     };
-  }, [layout, swells, groups, period, active, offset, focus, subscribe]);
+  }, [layout, swells, groups, period, active, offset, focus, zoom, subscribe]);
 
   /** The swell whose line runs under the pointer */
   const pick = (e: PointerEvent) => {
@@ -275,7 +303,7 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
     const box = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - box.left;
     const y = e.clientY - box.top;
-    const [t, depth, grad] = readField(layout.field, x, y);
+    const [t, depth, grad] = readChart(layout, x, y);
     const sent = Date.now() + offset.current - t * TRAVEL;
     const reach = (e.pointerType === 'touch' ? 22 : 12) * grad * TRAVEL;
     let best = -1;
@@ -296,6 +324,7 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
   const frame = layout?.frame;
   return (
     <div
+      data-sheet="chart"
       className="absolute inset-0 overflow-hidden"
       onPointerMove={(e) => e.pointerType === 'mouse' && pick(e)}
       onPointerLeave={(e) => e.pointerType === 'mouse' && drop()}
@@ -304,7 +333,7 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       {layout && frame && <Seabed layout={layout} />}
       <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 size-full" />
       <svg aria-hidden="true" className="absolute inset-0 size-full">
-        <g ref={labels} className="fill-fg-secondary font-mono text-[10px] [paint-order:stroke]" stroke="var(--background)" strokeWidth="4" strokeLinejoin="round" />
+        <g ref={labels} data-slot="swell-names" className="transition-opacity duration-150 group-data-[phase=in]/stage:opacity-0 fill-fg-secondary font-mono text-[10px] [paint-order:stroke]" stroke="var(--background)" strokeWidth="4" strokeLinejoin="round" />
       </svg>
       {layout && <Ashore layout={layout} />}
       {tag && layout && <SwellTag tag={tag} width={layout.frame.w} />}

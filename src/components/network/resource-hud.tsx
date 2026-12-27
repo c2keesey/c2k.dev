@@ -117,14 +117,14 @@ function PushRate() {
 const share = (part: number, total: number) => (total > 0 ? (part / total) * 100 : 0);
 
 /** Agent Console's live readings, top right of the map. */
-export function ResourceHud() {
+export function ResourceHud({ className }: { className?: string }) {
   const { link, status } = useSiteData();
   const offline = link === 'offline' || link === 'lost';
   const { cpu = null, memory = null, services, crons } = status ?? {};
   const fault = (crons?.error ?? 0) > 0;
 
   return (
-    <div className="absolute top-4 right-8 z-12 flex min-w-48 flex-col gap-[0.3rem]">
+    <div className={cn('absolute top-4 right-8 z-12 flex min-w-48 flex-col gap-[0.3rem]', className)}>
       <Meter
         label="CPU"
         tint="168, 85, 247"

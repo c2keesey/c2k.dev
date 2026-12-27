@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 
 import { TRAVEL, type Swell } from '@/lib/voyage';
 import type { SwellReport } from '@/pages/api/swells';
+import type { Rect } from './frame';
+import type { Line } from './trace';
 
 /** Undefined lights every swell; null lights the private ones; a name lights that repo's. */
 export type Focus = string | null | undefined;
@@ -22,6 +24,15 @@ export interface ChartState {
   setFocus: (focus: Focus) => void;
   /** Called after the offset or focus changes */
   subscribe: (listener: () => void) => () => void;
+  /** For the zoom into the project web */
+  zoom: {
+    /** The pointer is on the web's mark */
+    near: boolean;
+    /** The lines have left the chart: draw the water without them */
+    lent: boolean;
+    /** The lines in view as they are drawn right now, in page pixels */
+    trace: (view: Rect) => Line[];
+  };
 }
 
 const ChartContext = createContext<ChartState | null>(null);
@@ -37,6 +48,7 @@ export function ChartProvider({ children }: { children: ReactNode }) {
   const offset = useRef(0);
   const focus = useRef<Focus>(undefined);
   const listeners = useRef(new Set<() => void>());
+  const zoom = useRef<ChartState['zoom']>({ near: false, lent: false, trace: () => [] }).current;
   const frame = useRef(0);
 
   const controls = useMemo(() => {
@@ -105,8 +117,8 @@ export function ChartProvider({ children }: { children: ReactNode }) {
   }, [controls]);
 
   const value = useMemo(
-    () => ({ report, swells: report?.swells ?? NONE, offset, focus, ...controls }),
-    [report, controls],
+    () => ({ report, swells: report?.swells ?? NONE, offset, focus, zoom, ...controls }),
+    [report, zoom, controls],
   );
   return <ChartContext.Provider value={value}>{children}</ChartContext.Provider>;
 }
