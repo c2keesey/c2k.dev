@@ -282,7 +282,8 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
           h: port.clientHeight + 2 * MARGIN,
         },
       });
-      label(moment.now);
+      // Hidden while the lines are away, and moving them would have the coast drawn again too
+      if (!zoom.lent) label(moment.now);
     };
     const sorted = all.map((r) => r.swell);
     zoom.trace = (view) => traceLines({ ...read(), field, clear, period, swells: sorted }, view);

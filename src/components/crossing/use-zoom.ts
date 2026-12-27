@@ -84,6 +84,9 @@ export function useZoom(refs: {
    * Put the water where the camera says. It grows past the edges of the page and thins out.
    * While it moves, the browser keeps one picture of it to scale instead of redrawing the
    * coast every frame. Out of sight it waits unscaled, so that picture is made at full size.
+   *
+   * It is never quite solid until it stops. The moment it is, Chrome moves the water's canvas
+   * onto a layer of its own, and everything stands still for up to a third of a second.
    */
   const move = useCallback(
     (e: number, lens?: ReturnType<Crossing['camera']>) => {
@@ -93,7 +96,7 @@ export function useZoom(refs: {
         const { style } = sheet;
         const seen = opacity > 0;
         style.willChange = lens ? 'transform, opacity' : '';
-        style.opacity = String(seen || !lens ? opacity : 0.001);
+        style.opacity = String(lens ? Math.max(0.001, Math.min(0.999, opacity)) : opacity);
         style.transform =
           lens && seen
             ? `translate(${lens.slide.map((d) => `${d * lens.zoom}px`).join()}) scale(${lens.zoom})`
