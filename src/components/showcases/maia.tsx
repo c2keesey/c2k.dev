@@ -68,10 +68,9 @@ export function MaiaShowcase() {
         badge="Founder"
         badgeClassName="bg-[rgba(6,182,212,0.2)] text-[rgba(6,182,212,0.85)] warm:bg-[rgba(8,145,178,0.12)] warm:text-[rgba(8,145,178,0.9)]"
       />
-      <ShowcaseTagline className="warm:text-foreground">AI geospatial platform</ShowcaseTagline>
+      <ShowcaseTagline className="warm:text-foreground">Ask MAIA about a place</ShowcaseTagline>
       <ShowcaseText>
-        The interface between a question and a map. You ask in plain English; agents go find the
-        parcels and draw them. Site selection, solar analysis, location intelligence.
+        Here are four questions about San Francisco. Pick one to see how MAIA maps the answer.
       </ShowcaseText>
 
       <Tabs
@@ -143,12 +142,12 @@ export function MaiaShowcase() {
       />
 
       <ShowcaseFooter>
-        <span className="font-mono text-[0.6rem] text-fg-quaternary">stored answers from MAIA</span>
+        <span className="font-mono text-[0.6rem] text-fg-quaternary">Saved examples</span>
         <ShowcaseLink
           href="https://maia-analytics.com"
           className="text-cyan hover:text-cyan-hover warm:text-[rgba(8,145,178,0.7)] warm:hover:text-[rgba(8,145,178,1)]"
         >
-          maia-analytics.com ↗
+          Visit MAIA ↗
         </ShowcaseLink>
       </ShowcaseFooter>
     </ShowcaseShell>

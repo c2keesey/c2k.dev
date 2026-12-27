@@ -55,7 +55,9 @@ function Stat({ label, value, idle, delay }: { label: string; value?: string; id
 
   useEffect(() => {
     if (value !== undefined) return decodeStat(ref.current!, value, delay);
-  }, [value, delay, readings]);
+    ref.current!.textContent = idle;
+    ref.current!.style.removeProperty('color');
+  }, [value, idle, delay, readings]);
 
   return (
     <div className="flex flex-col items-center gap-[0.15rem]">
@@ -73,13 +75,15 @@ const percent = (n: number | null) => (n !== null ? `${n}%` : '--');
 
 /** Agent Console's live readings of the machine serving this page. */
 export function SystemsCard() {
-  const { status } = useSiteData();
+  const { link, status } = useSiteData();
 
   return (
     <Card className="overflow-hidden border-green-border">
       <CardHeader>
         <span className="size-1.5 shrink-0 animate-[building-glow_3s_ease-in-out_infinite] rounded-full bg-green shadow-[0_0_6px_var(--green-glow)]" />
-        <CardTitle>systems</CardTitle>
+        <CardTitle>
+          {status ? 'This server' : link === 'connecting' ? 'Checking server…' : 'Server stats unavailable'}
+        </CardTitle>
       </CardHeader>
       <div className="grid grid-cols-2 gap-x-2 gap-y-3 px-4 pt-3 pb-4">
         <Stat
@@ -89,13 +93,13 @@ export function SystemsCard() {
           value={status ? `${status.services.running}/${status.services.total}` : undefined}
         />
         <Stat
-          label="crons"
+          label="jobs"
           idle="--"
           delay={90}
           value={status ? `${status.crons.ok}/${status.crons.total}` : undefined}
         />
         <Stat label="cpu" idle="--%" delay={180} value={status ? percent(status.cpu) : undefined} />
-        <Stat label="mem" idle="--%" delay={270} value={status ? percent(status.memory) : undefined} />
+        <Stat label="RAM" idle="--%" delay={270} value={status ? percent(status.memory) : undefined} />
       </div>
     </Card>
   );

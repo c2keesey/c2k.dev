@@ -14,9 +14,9 @@ const DOT: Record<Mood, string> = {
 };
 
 const MOOD: Record<OnlineStatus['overall'], { mood: Mood; label: string }> = {
-  green: { mood: 'nominal', label: 'OPERATIONAL' },
-  yellow: { mood: 'warning', label: 'STANDBY' },
-  red: { mood: 'advisory', label: 'ADVISORY' },
+  green: { mood: 'nominal', label: 'SERVER OK' },
+  yellow: { mood: 'warning', label: 'SERVER WARNING' },
+  red: { mood: 'advisory', label: 'SERVER ALERT' },
 };
 
 /** Narrow screens keep the state, services and any cron fault; wide ones add vitals. */
@@ -26,14 +26,14 @@ function readout({ overall, services, crons, cpu, memory, uptime }: OnlineStatus
     MOOD[overall].label,
     `${allUp ? services.total : `${services.running}/${services.total}`} SERVICES`,
   ];
-  if (crons.error > 0) segments.push(`${crons.error} CRON FAULT`);
+  if (crons.error > 0) segments.push(`${crons.error} FAILED ${crons.error === 1 ? 'JOB' : 'JOBS'}`);
   else if (wide) {
-    segments.push(`${crons.ok === crons.total ? crons.total : `${crons.ok}/${crons.total}`} CRONS`);
+    segments.push(`${crons.ok === crons.total ? crons.total : `${crons.ok}/${crons.total}`} SCHEDULED JOBS`);
   }
   if (wide) {
     if (cpu !== null) segments.push(`CPU ${cpu}%`);
-    if (memory !== null) segments.push(`MEM ${memory}%`);
-    if (uptime) segments.push(uptime.toUpperCase());
+    if (memory !== null) segments.push(`RAM ${memory}%`);
+    if (uptime) segments.push(`UP ${uptime.toUpperCase()}`);
   }
   return segments.join(' · ');
 }
@@ -44,10 +44,10 @@ export function StatusFooter({ children }: { children?: ReactNode }) {
   useEffect(() => setWide(window.innerWidth >= 640), [readings]);
 
   let mood: Mood = 'offline';
-  let text = 'AWAITING TELEMETRY';
+  let text = 'CHECKING SERVER…';
   if (link === 'connecting') mood = 'connecting';
-  else if (link === 'offline') text = 'AGENT CONSOLE OFFLINE';
-  else if (link === 'lost') text = 'SIGNAL LOST';
+  else if (link === 'offline') text = 'SERVER STATS UNAVAILABLE';
+  else if (link === 'lost') text = 'COULDN’T LOAD SERVER STATS';
   else if (status) {
     mood = MOOD[status.overall].mood;
     text = readout(status, wide);

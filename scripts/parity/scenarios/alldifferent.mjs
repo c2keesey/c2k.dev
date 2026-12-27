@@ -20,8 +20,8 @@ const deal = async (page, card, pause) => {
     const real = window.setTimeout;
     window.setTimeout = (fn, t, ...a) => real(fn, t === 1300 || t === 1900 ? ms : t, ...a);
   }, pause);
-  await card.getByRole('button', { name: 'Start the check' }).click();
-  await card.getByText('Who issued this passport?').waitFor();
+  await card.getByRole('button', { name: /Start the check|Start guessing/ }).click();
+  await card.getByText(/Who issued this passport|What’s your guess/).waitFor();
 };
 const stamp = (nation, { rounds = 1, pause = 1e6 } = {}) => async (page, card) => {
   await deal(page, card, pause);
@@ -44,7 +44,7 @@ export default showcase('alldifferent', '.ald-showcase', {
     failed: {
       steps: async (page, card) => {
         await page.route('https://alllookdifferent.c2k.page/**', (r) => r.fulfill({ status: 503 }));
-        await card.getByRole('button', { name: 'Start the check' }).click();
+        await card.getByRole('button', { name: /Start the check|Start guessing/ }).click();
         await card.getByRole('button', { name: 'Try again' }).waitFor();
       },
     },

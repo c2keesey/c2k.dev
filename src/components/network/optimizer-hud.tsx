@@ -2,6 +2,7 @@ import type { Ref } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { PROJECTS } from '@/data/projects';
 import type { NetworkOptimizer } from '@/game/optimizer';
 import { cn } from '@/lib/utils';
 
@@ -32,7 +33,7 @@ export function OptimizerHud({
         <span ref={tp} className="text-[1.1rem] font-semibold text-[rgba(168,85,247,0.7)]">
           0.0
         </span>
-        <span className="text-[0.625rem] tracking-[0.1em] text-optimizer">TP</span>
+        <span className="text-[0.625rem] tracking-[0.1em] text-optimizer">throughput (TP)</span>
       </div>
       <div className="mt-[0.1rem] text-[0.625rem] text-optimizer">
         <span ref={rate}>0.0</span>{' '}
@@ -64,8 +65,8 @@ export function offerFor(game: NetworkOptimizer, target: UpgradeTarget): Upgrade
     : `${game.getEdgeFlowMultiplier(target.index)}x flow`;
   return {
     target,
-    title: isNode ? target.id.toUpperCase() : 'CONNECTION',
-    info: `Level ${cost === null ? 'MAX' : `${level} → ${level + 1}`} — ${output}`,
+    title: isNode ? (PROJECTS.find((p) => p.id === target.id)?.name ?? target.id) : 'Connection',
+    info: `${cost === null ? 'Max level' : `Level ${level} → ${level + 1}`} · ${output}`,
     cost,
     affordable: cost !== null && game.state.tp >= cost,
   };
@@ -115,7 +116,7 @@ export function UpgradePopup({
             : 'cursor-not-allowed border-purple-bg bg-purple-bg-subtle text-[rgba(168,85,247,0.4)]',
         )}
       >
-        UPGRADE
+        {offer?.affordable ? 'UPGRADE' : 'NEED MORE TP'}
       </Button>
       <div className="mt-[0.2rem] text-center text-[0.625rem] text-fg-tertiary">
         {offer && offer.cost !== null ? `${offer.cost} TP` : ''}

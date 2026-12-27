@@ -63,16 +63,18 @@ function lineLook(level: number, highlighted: boolean, dimmed: boolean) {
 
 function SyncAge() {
   const { link, lastSync } = useSiteData();
-  const [text, setText] = useState('SYNC —');
-  const loaded = useRef(0);
+  const [text, setText] = useState('CHECKING SERVER…');
 
   useEffect(() => {
-    loaded.current ||= Date.now();
+    if (lastSync === null || link !== 'online') {
+      setText(link === 'connecting' ? 'CHECKING SERVER…' : 'STATS UNAVAILABLE');
+      return;
+    }
     const update = () => {
-      const s = Math.floor((Date.now() - (lastSync ?? loaded.current)) / 1000);
-      setText(s < 5 ? 'SYNC NOW' : s < 60 ? `SYNC ${s}s` : `SYNC ${Math.floor(s / 60)}m`);
+      const s = Math.floor((Date.now() - lastSync) / 1000);
+      setText(s < 5 ? 'UPDATED NOW' : s < 60 ? `UPDATED ${s}s AGO` : `UPDATED ${Math.floor(s / 60)}m AGO`);
     };
-    if (link !== 'connecting') update();
+    update();
     const timer = setInterval(update, 5000);
     return () => clearInterval(timer);
   }, [link, lastSync]);
@@ -219,7 +221,7 @@ export function DesktopNetwork({ phase, arrivals, settle }: WebState) {
 
         <div data-header className={cn('absolute top-4 left-8 z-12 flex items-center gap-3', RISE)}>
           <span className="font-mono text-[0.85rem] font-medium tracking-[0.14em] text-fg-tertiary [text-shadow:0_0_12px_var(--purple-glow)]">
-            PROJECT NETWORK
+            MY PROJECTS
           </span>
           <span className="rounded-xs border border-green-border px-[0.45rem] py-[0.1rem] font-mono text-[0.625rem] tracking-[0.08em] text-status-online">
             {nominalSummary(PROJECTS)}
@@ -236,7 +238,7 @@ export function DesktopNetwork({ phase, arrivals, settle }: WebState) {
         </div>
 
         <div
-          aria-label="Node types"
+          aria-label="Project symbols"
           className={cn('pointer-events-none absolute bottom-4 left-8 z-5 flex gap-[1.4rem] font-mono text-[0.625rem] tracking-[0.08em] text-fg-tertiary *:flex *:items-center *:gap-2 [&_b]:font-normal [&_b]:text-fg-tertiary', RISE)}
         >
           <span>
@@ -245,7 +247,7 @@ export function DesktopNetwork({ phase, arrivals, settle }: WebState) {
           </span>
           <span>
             <i className="size-1.5 transform-[rotate(45deg)] border border-fg-faint" />
-            SMALL BUILDS <b>{satellites}</b>
+            SMALL PROJECTS <b>{satellites}</b>
           </span>
         </div>
 

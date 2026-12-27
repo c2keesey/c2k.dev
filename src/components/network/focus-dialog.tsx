@@ -64,7 +64,7 @@ export function FocusDialog({
             <Button
               variant="outline"
               size="none"
-              aria-label="Close"
+              aria-label={`Close ${shown.name}`}
               title="Close (Esc)"
               className="absolute top-0 left-full ml-3 grid size-8 place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >

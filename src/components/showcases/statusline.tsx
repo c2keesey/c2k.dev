@@ -21,20 +21,20 @@ const LINES: Segment[][] = [
   [
     {
       label: 'git branch',
-      desc: 'Current branch, truncated at 30 chars',
+      desc: 'The branch I’m on',
       text: 'main',
       className: 'font-medium text-[#e4e4e7]',
     },
     {
       label: 'changes',
-      desc: 'Lines added and removed on this branch since it left the default one',
+      desc: 'Lines added and removed since I branched off',
       text: '+12 -3',
       className: 'ml-1 text-[#c084fc]',
     },
     {
       label: 'directory',
-      desc: 'Shortened working directory path',
-      text: '~/repos/c2k.dev',
+      desc: 'Where Codex is working',
+      text: '~/projects/site',
       className: 'text-[#71717a]',
       divided: true,
     },
@@ -42,26 +42,26 @@ const LINES: Segment[][] = [
   [
     {
       label: CONTEXT,
-      desc: 'Live Codex context usage, read from the native footer with a rollout fallback.',
+      desc: 'How much of the context window I’ve used',
       text: '0%',
       className: 'font-medium text-[rgb(0,255,0)] transition-colors duration-50 ease-linear',
     },
     {
       label: 'weekly usage',
-      desc: 'Seven-day allowance plus actual burn versus expected pace.',
+      desc: 'At 0.8× I’m on track to use 80% of my weekly limit',
       text: '7d ◰◱◱◱ 30% ⇡0.8×',
       className: 'text-[0.8rem] text-[rgb(168,92,67)]',
     },
     {
       label: 'system stats',
-      desc: 'CPU load and memory usage, cached every second',
+      desc: 'CPU and memory use, updated every second',
       text: '↯12 ⛁43',
       className: 'ml-1 text-[#0a5c0a]',
       divided: true,
     },
     {
       label: 'session',
-      desc: 'Compact Agent Deck session identity.',
+      desc: 'The name and short ID of this Agent Deck session',
       text: 'feature-work_5af',
       className: 'text-[0.8rem] text-[#e4e4e7]',
       divided: true,
@@ -73,40 +73,25 @@ const SEGMENTS = LINES.flat();
 
 const DETAILS: { title: string; text?: string; rows?: [key: string, value: string][] }[] = [
   {
-    title: 'What is this?',
-    text: 'A small Go utility that gives Codex a richer native footer and adds the machine signals Codex cannot expose through an optional tmux companion.',
+    title: 'Am I going to hit my limit?',
+    text: 'Red means the chat is almost full. A pace above 1× means I’m likely to run out before the weekly reset.',
   },
   {
-    title: 'Native footer — Codex-owned state',
+    title: 'In Codex',
     rows: [
-      ['Branch', 'Current git branch, rendered by Codex itself.'],
-      ['Thread', 'The live Codex thread title stays visible across tmux, SSH, and resizes.'],
-      ['+N -N', 'Committed lines added and removed on this branch, against the default branch.'],
-      ['Model', "The model and reasoning effort come from Codex's native status fields."],
-      [
-        'Path',
-        'Codex owns the current directory display, so it follows pane state without polling.',
-      ],
+      ['main', 'My current branch'],
+      ['+12 −3', 'Lines added and removed'],
+      ['~/projects/site', 'Working directory'],
     ],
   },
   {
-    title: 'Tmux companion — usage + machine',
+    title: 'In tmux',
     rows: [
-      [
-        'Context %',
-        'Reads the live native footer first, with the session rollout as a compaction-aware fallback.',
-      ],
-      ['7d + ⇡', 'A four-cell weekly allowance gauge plus actual spend divided by expected spend.'],
-      ['↯ ⛁', 'Cross-platform CPU load and memory usage, kept out of the Codex pane itself.'],
-      [
-        'Session',
-        'Keeps the Agent Deck name and a short unique suffix without repeating tmux chrome.',
-      ],
+      ['Context', 'How full the chat is'],
+      ['7d · ⇡', '30% used, 80% projected'],
+      ['↯ · ⛁', '12% CPU, 43% memory'],
+      ['Session', 'Agent Deck name and ID'],
     ],
-  },
-  {
-    title: 'Why native-first?',
-    text: 'Codex already knows git, context, model, effort, limits, and thread state. The tool configures those official fields, then uses tmux only for CPU, memory, burn pace, and Agent Deck identity. Less scraping, fewer stale values.',
   },
 ];
 
@@ -149,7 +134,7 @@ export function StatuslineShowcase() {
       <div className="mb-3 flex items-center justify-between">
         <span className="text-[1rem] font-semibold">Codex Statusline</span>
         <RepoTag href="https://github.com/c2keesey/codex-statusline">
-          github/codex-statusline ↗
+          GitHub ↗
         </RepoTag>
       </div>
 
@@ -186,7 +171,7 @@ export function StatuslineShowcase() {
           size="none"
           className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border p-[0.6rem] font-mono text-[0.75rem] text-muted-foreground transition-[border-color,color] hover:border-purple hover:text-foreground"
         >
-          <span>{open ? 'collapse' : 'tap to explore'}</span>
+          <span>{open ? 'Hide details' : 'What the numbers mean'}</span>
           <span>{open ? '↑' : '↓'}</span>
         </Button>
       </CollapsibleTrigger>

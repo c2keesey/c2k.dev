@@ -30,15 +30,6 @@ const NATIONS: Record<Nation, { label: string; tint: string }> = {
 };
 const NATION_IDS = Object.keys(NATIONS) as Nation[];
 
-const VERDICTS = [
-  'None. They all look the same to you, then.',
-  'One. Guessing would do about as well.',
-  'Two. Roughly what guessing gets you.',
-  'Three. Better than guessing.',
-  'Four. Sharp eyes.',
-  'All five. Try the full eighteen.',
-];
-
 function shuffle<T>(items: T[]): T[] {
   const out = [...items];
   for (let i = out.length - 1; i > 0; i--) {
@@ -135,10 +126,10 @@ function useSpotCheck() {
 /** The status line and message beside the photo. */
 function readout({ phase, desk, round, index, right, stamp }: Game) {
   const count = {
-    intro: 'SPOT CHECK: 5 TRAVELLERS',
-    asking: `TRAVELLER ${index + 1}/${ROUND}`,
-    stamped: `TRAVELLER ${index + 1}/${ROUND}`,
-    done: 'CHECK COMPLETE',
+    intro: '5 PORTRAITS',
+    asking: `PHOTO ${index + 1}/${ROUND}`,
+    stamped: `PHOTO ${index + 1}/${ROUND}`,
+    done: 'FINAL SCORE',
   }[phase];
   const score = { intro: '', asking: `${right} ✓`, stamped: `${right} ✓`, done: `${right}/${ROUND}` }[
     phase
@@ -146,7 +137,7 @@ function readout({ phase, desk, round, index, right, stamp }: Game) {
 
   if (desk === 'failed') {
     const message =
-      "The game server didn't answer. It runs on a home server, so it may be down for a bit.";
+      "Couldn’t load the portraits.";
     return { count, score, message, tone: 'wrong' as const };
   }
   if (phase === 'stamped' && stamp) {
@@ -155,16 +146,16 @@ function readout({ phase, desk, round, index, right, stamp }: Game) {
     return {
       count,
       score,
-      message: `${name}, born ${born}. ${truth}, ${stamp.ok ? 'right' : `not ${NATIONS[stamp.nation].label}`}.`,
+      message: `${stamp.ok ? 'Correct!' : `You picked ${NATIONS[stamp.nation].label}.`} ${name} (born ${born}) · ${truth}.`,
       tone: stamp.ok ? ('right' as const) : ('wrong' as const),
     };
   }
   const message = {
     intro:
-      'Real people with one citizenship, photographed for Wikimedia Commons. Stamp the passport you think each one holds.',
-    asking: 'Who issued this passport?',
+      'Pick a nationality for each photo. You’ll see the person’s name after you guess.',
+    asking: 'What’s your guess?',
     stamped: '',
-    done: VERDICTS[right],
+    done: right === ROUND ? 'Perfect score. Try all 18?' : `You got ${right} of ${ROUND} right. Want another round?`,
   }[phase];
   return { count, score, message, tone: undefined };
 }
@@ -214,7 +205,7 @@ export function AllLookDifferentShowcase() {
           badgeClassName="bg-[rgba(var(--tint),0.14)] text-[rgba(var(--tint),0.85)]"
         />
         <ShowcaseTagline className="mb-5">
-          British, German or French. The face is all you get.
+          British, German or French?
         </ShowcaseTagline>
 
         <div className="grid grid-cols-[minmax(0,220px)_1fr] items-start gap-6 max-[560px]:grid-cols-[1fr]">
@@ -222,7 +213,7 @@ export function AllLookDifferentShowcase() {
             <img
               className="block size-full object-cover"
               src={face && `${GAME}/${face.image}`}
-              alt={face ? `Traveller ${game.index + 1}` : ''}
+              alt={face ? `Portrait ${game.index + 1}` : ''}
             />
             <div className="absolute inset-0 grid place-items-center" hidden={!!face}>
               <span className="font-heading text-[4rem] text-fg-ghost" aria-hidden="true">
@@ -265,17 +256,17 @@ export function AllLookDifferentShowcase() {
                 )}
               >
                 {desk === 'opening'
-                  ? 'Opening the desk…'
+                  ? 'Loading photos…'
                   : desk === 'failed'
                     ? 'Try again'
                     : phase === 'done'
-                      ? 'Check five more'
-                      : 'Start the check'}
+                      ? 'Play again'
+                      : 'Start guessing'}
               </Button>
               <div
                 className="grid grid-cols-3 gap-2"
                 role="group"
-                aria-label="Stamp a nationality"
+                aria-label="Choose a nationality"
                 hidden={!playing}
               >
                 {NATION_IDS.map((nation) => (
@@ -316,12 +307,12 @@ export function AllLookDifferentShowcase() {
             href={GAME}
             className="text-[0.7rem] text-[rgba(var(--tint),0.85)] hover:text-[rgba(var(--tint),0.95)]"
           >
-            play all 18 at alllookdifferent.c2k.page ↗
+            Play all 18 ↗
           </ShowcaseLink>
           <span className="flex gap-4">
             {[
-              ['after alllooksame.com ↗', 'http://alllooksame.com/'],
-              ['github ↗', 'https://github.com/c2keesey/All-look-different'],
+              ['Inspired by alllooksame.com ↗', 'http://alllooksame.com/'],
+              ['Source on GitHub ↗', 'https://github.com/c2keesey/All-look-different'],
             ].map(([label, href]) => (
               <ShowcaseLink
                 key={href}

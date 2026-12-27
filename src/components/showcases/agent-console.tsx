@@ -236,12 +236,11 @@ function Demo() {
 export function AgentConsoleShowcase() {
   return (
     <ShowcaseShell tint="129, 140, 248">
-      <ShowcaseHeader name="agent-console" badge="agents" />
-      <ShowcaseTagline>The app I change by asking it</ShowcaseTagline>
+      <ShowcaseHeader name="Agent Console" badge="agents" />
+      <ShowcaseTagline>I can ask the app to change itself</ShowcaseTagline>
       <ShowcaseText className="mb-4">
-        My days and my machines, in one app on my phone. When I want it to be different I type that
-        into it, and about half an hour later it is. The real one is private. This is a model, sped
-        up.
+        Try sending a request in Tower. An agent edits the code, runs the tests and updates
+        the app on my phone. I sped things up here so you can watch the buttons appear.
       </ShowcaseText>
 
       <Demo />

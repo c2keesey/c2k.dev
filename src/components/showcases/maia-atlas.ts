@@ -40,22 +40,22 @@ export const QUESTIONS: Question[] = [
   {
     id: 'rents',
     tab: 'rents',
-    text: 'How do two-bedroom rents compare across San Francisco?',
-    answer: 'Outer Sunset $4,500. Marina $6,350.',
-    detail: 'Median asking rent. 383 listings, Jun 2024 to Aug 2026.',
+    text: 'What does a two-bedroom go for in SF?',
+    answer: '$4,500 in the Outer Sunset, $6,350 in the Marina.',
+    detail: 'Median asking rents from 383 listings, Jun 2024 to Aug 2026.',
   },
   {
     id: 'walk',
     tab: 'walk',
-    text: 'Flattest walk from the Ferry Building to Coit Tower?',
-    answer: '35 minutes to Coit Tower.',
-    detail: '1.51 miles by Washington, Columbus and Grant, climbing 296 ft.',
+    text: 'What’s the flattest walk from the Ferry Building to Coit Tower?',
+    answer: 'It takes about 35 minutes.',
+    detail: 'Via Washington, Columbus and Grant. 1.51 miles with 296 ft of climbing.',
   },
   {
     id: 'parking',
     tab: 'parking',
-    text: 'Free parking near 24th and Valencia on Friday night?',
-    answer: 'Two overnight options.',
+    text: 'Where can I park for free near 24th and Valencia on Friday night?',
+    answer: 'Two spots allow overnight parking.',
     detail: 'Free Friday 10 pm to Saturday 8 am. Check the posted signs.',
   },
   {
@@ -63,7 +63,7 @@ export const QUESTIONS: Question[] = [
     tab: 'playground',
     text: 'Find a quiet playground near a café and a restroom.',
     answer: 'Try Rochambeau Playground.',
-    detail: 'Restroom 74 ft, café 950 ft, beside Lake Slow Street.',
+    detail: 'It’s by Lake Slow Street, 74 ft from a restroom and 950 ft from a café.',
   },
 ];
 

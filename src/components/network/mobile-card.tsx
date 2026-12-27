@@ -170,7 +170,7 @@ export function ProjectCard({
         {Showcase && (
           <div className="mt-[0.4rem] flex translate-y-1 items-center justify-center gap-[0.3rem] border-t border-[rgba(var(--tint),0.06)] pt-[0.4rem] opacity-0 transition-[opacity,translate] delay-150 duration-250 ease-out group-data-[expanded=true]/card:translate-y-0 group-data-[expanded=true]/card:opacity-100">
             <span className="font-mono text-[0.52rem] tracking-[0.08em] text-[rgba(var(--tint),0.35)] uppercase">
-              tap to explore
+              {p.action ?? 'Open demo'}
             </span>
             <span className="animate-[mn-hint-nudge_1.5s_ease-in-out_infinite] font-mono text-[0.55rem] text-[rgba(var(--tint),0.35)]">
               →

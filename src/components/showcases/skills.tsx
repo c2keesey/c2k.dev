@@ -10,66 +10,57 @@ const COMMAND = 'show me your skills';
 const SKILLS = [
   {
     cmd: '/issue-to-pr',
-    desc: 'issue → code → PR → merged',
+    desc: 'take an issue to PR',
     category: 'workflow',
-    detail:
-      '9-step automation: branch, implement, test, review, merge. Docker worktree isolation with unique ports per branch.',
+    detail: 'Give each branch its own ports while Claude writes and tests a fix.',
   },
   {
     cmd: '/sync',
-    desc: 'pull repos, fix symlinks, rebuild config',
+    desc: 'sync settings',
     category: 'devops',
-    detail:
-      'Syncs all ~/repos/ directories, verifies symlinks, rebuilds CLAUDE.md, runs health checks across machines.',
+    detail: 'Pull my repos, check the links to my settings and rebuild CLAUDE.md.',
   },
   {
     cmd: '/pane',
-    desc: 'rich tmux pane — files, diffs, logs',
+    desc: 'open a side pane',
     category: 'terminal',
-    detail:
-      'Manages a right tmux pane for displaying syntax-highlighted files, git diffs, logs, and structured data using Helix as viewer.',
+    detail: 'Open a file, diff or log beside the conversation in tmux.',
   },
   {
     cmd: '/dispatch',
-    desc: 'send tasks to parallel worker sessions',
+    desc: 'split up tasks',
     category: 'workflow',
-    detail:
-      'Dispatches tasks to 5 agent-deck workers, each with independent git worktree and Docker container for parallel development.',
+    detail: 'Give each agent its own working copy so they can edit in parallel.',
   },
   {
     cmd: '/make-tests',
-    desc: 'FastAPI test patterns + fixture guide',
+    desc: 'write API tests',
     category: 'testing',
-    detail:
-      'Comprehensive testing guide: fixture selection, session isolation (savepoint vs committed), parallel safety, TestClient patterns.',
+    detail: 'Choose FastAPI fixtures and keep data from leaking between tests.',
   },
   {
     cmd: '/mods-command',
-    desc: 'pipe docs into LLM CLI with custom roles',
+    desc: 'ask about docs',
     category: 'tools',
-    detail:
-      'Creates shell functions that pipe reference docs into the mods CLI. 3-part pattern: docs file + mods.yml role + shell function.',
+    detail: 'Make a shell shortcut that sends the right reference docs with my question.',
   },
   {
     cmd: '/resolve-pr-threads',
-    desc: 'resolve GitHub review threads via GraphQL',
+    desc: 'resolve comments',
     category: 'git',
-    detail:
-      'Resolves PR review comment threads using GraphQL API. Works around GitHub REST vs GraphQL quirks for thread ID mapping.',
+    detail: 'Mark a GitHub review thread as resolved through GraphQL.',
   },
   {
     cmd: '/bug-root-cause',
-    desc: 'investigate via Linear, Logfire, Slack traces',
+    desc: 'trace a bug',
     category: 'debugging',
-    detail:
-      'Investigates bugs across Linear issues, Logfire traces, Slack threads, and code. Adds structured findings with confidence levels.',
+    detail: 'Follow a bug report from Linear to the logs, Slack and the code.',
   },
   {
     cmd: '/raycast-chrome-tab',
-    desc: 'AppleScript tab switcher for Raycast',
+    desc: 'jump to a tab',
     category: 'tools',
-    detail:
-      'Creates Raycast script commands that switch to existing Chrome tabs matching a URL pattern, or open the URL if not found.',
+    detail: 'Find a Chrome tab by URL or open it if it’s missing.',
   },
 ];
 
@@ -164,7 +155,7 @@ export function SkillsTerminal({ className }: { className?: string }) {
 
   return (
     <div ref={root} className={className}>
-      <Terminal title="claude code">
+      <Terminal title="Claude Code">
         <div className="flex items-center gap-2 border-b px-5 py-3 font-mono text-[0.85rem] max-[600px]:p-3">
           <span className="font-bold text-purple">❯</span>
           <span className="text-foreground">{typed}</span>

@@ -315,7 +315,7 @@ function RepoStats() {
 }
 
 const FEATURES = [
-  'homerow mods',
+  'home row mods',
   'smart-shift',
   'combos',
   'mod-morphs',
@@ -328,10 +328,10 @@ export function CorneShowcase() {
   return (
     <ShowcaseShell tint="6, 182, 212">
       <ShowcaseHeader name="C2K-Corne" badge="keyboard" />
-      <ShowcaseTagline>42-key split keyboard</ShowcaseTagline>
+      <ShowcaseTagline>Where did the numbers go?</ShowcaseTagline>
       <ShowcaseText>
-        Custom Corne running ZMK, forked from urob's config. Homerow mods, smart-shift, combos,
-        mod-morphs, tri-state swappers, app shortcuts. Seven layers, 42 keys, no number row.
+        I hold Backspace with my right thumb and the left half turns into a number pad.
+        Pick NUM to see it, or try COMBOS to see what happens when I press two keys at once.
       </ShowcaseText>
 
       <ShowcasePhoto src="/corne.gif" alt="C2K-Corne keyboard" />
@@ -357,11 +357,11 @@ export function CorneShowcase() {
           variant="note"
           className="border-[rgba(var(--tint),0.12)] bg-[rgba(var(--tint),0.06)] text-[rgba(var(--tint),0.45)]"
         >
-          hand-assembled · hand-configured · 2024
+          Built in 2024
         </Badge>
         <div className="flex items-center gap-3">
           <RepoStats />
-          <ShowcaseLink href={`https://github.com/${REPO}`}>{`github.com/${REPO} ↗`}</ShowcaseLink>
+          <ShowcaseLink href={`https://github.com/${REPO}`}>My ZMK config on GitHub ↗</ShowcaseLink>
         </div>
       </ShowcaseFooter>
     </ShowcaseShell>

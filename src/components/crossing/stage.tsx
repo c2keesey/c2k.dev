@@ -167,7 +167,7 @@ function WayOut({ className }: { className?: string }) {
     <button
       type="button"
       data-slot="way-out"
-      aria-label="Zoom out, back to the water"
+      aria-label="Zoom out to Ocean Beach"
       onClick={() => go('water')}
       className={cn(
         'group/out flex cursor-zoom-out items-center gap-2 rounded-full border border-transparent px-3 py-1.5 font-mono text-[0.625rem] whitespace-nowrap text-fg-tertiary outline-none [-webkit-tap-highlight-color:transparent] hover:text-foreground focus-visible:border-purple max-lg:border-glass-border max-lg:bg-glass-heavy max-lg:py-2.5 max-lg:text-[0.7rem] max-lg:backdrop-blur-[12px]',
@@ -179,8 +179,8 @@ function WayOut({ className }: { className?: string }) {
         <path d="M1 6Q7 3 11 5T21 4" />
         <path d="M1 2.5Q7 0 11 1.7T21 1" className="stroke-purple" />
       </svg>
-      <span className="[@media(hover:none)]:hidden">scroll to zoom out</span>
-      <span className="[@media(hover:hover)]:hidden">pinch to zoom out</span>
+      <span className="[@media(hover:none)]:hidden">Scroll to zoom out</span>
+      <span className="[@media(hover:hover)]:hidden">Pinch to zoom out</span>
     </button>
   );
 }

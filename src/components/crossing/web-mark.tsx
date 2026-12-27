@@ -54,7 +54,7 @@ export function WebMark() {
       if (on === lit.current) return;
       lit.current = on;
       stop.current?.();
-      if (label.current) stop.current = scramble(label.current, on ? 'zoom in' : REST, { duration: 420 });
+      if (label.current) stop.current = scramble(label.current, on ? 'Zoom in' : REST, { duration: 420 });
     },
     [zoom],
   );
@@ -68,7 +68,7 @@ export function WebMark() {
     <button
       type="button"
       data-slot="web-mark"
-      aria-label="Zoom in on the project web"
+      aria-label="Zoom in to see my projects"
       onClick={() => go('web')}
       onPointerEnter={(e) => near(e.pointerType !== 'touch')}
       onPointerLeave={() => near(false)}

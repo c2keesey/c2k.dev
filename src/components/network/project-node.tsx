@@ -316,7 +316,7 @@ export function ProjectNode({
         )}
         {hasShowcase && (
           <div className="mt-2 flex transform-[translateY(4px)] items-center justify-center gap-[0.35rem] border-t border-[rgba(var(--node-color),0.06)] pt-[0.45rem] opacity-0 *:font-mono *:text-[rgba(var(--node-color),0.7)] transition-[opacity,transform] delay-150 duration-250 ease-out group-data-[view=expanded]/node:transform-[translateY(0)] group-data-[view=expanded]/node:opacity-100">
-            <span className="text-[0.625rem] tracking-[0.08em] uppercase">click to explore</span>
+            <span className="text-[0.625rem] tracking-[0.08em] uppercase">{p.action ?? 'Open demo'}</span>
             <span className="animate-[hint-nudge_1.5s_ease-in-out_infinite] text-[0.625rem]">→</span>
           </div>
         )}

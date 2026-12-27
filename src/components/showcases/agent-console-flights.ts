@@ -19,29 +19,29 @@ export interface Request {
 export const REQUESTS: Request[] = [
   {
     id: 'voice',
-    ask: 'Let me say it instead of typing',
-    result: 'Send work has a microphone.',
+    ask: 'Let me dictate requests',
+    result: 'Added a mic button.',
     color: '#c084fc',
   },
   {
     id: 'track',
-    ask: 'Show how far along each one is',
-    result: 'Cards show all five steps.',
+    ask: 'Show progress on each card',
+    result: 'Added a progress bar.',
     color: '#60a5fa',
   },
   {
     id: 'version',
-    ask: 'Put the version up top',
-    result: 'The version sits by the title.',
+    ask: 'Show the version up top',
+    result: 'Added the version number.',
     color: '#2dd4bf',
   },
   {
     id: 'bell',
-    ask: 'Ring a bell when something lands',
-    result: 'A bell counts what landed.',
+    ask: 'Count updates on the bell icon',
+    result: 'Added an update counter.',
     color: '#fb923c',
   },
-  { id: 'light', ask: 'Give it a light mode', result: 'Lights on.', color: '#f472b6' },
+  { id: 'light', ask: 'Add a light mode', result: 'Switched to light mode.', color: '#f472b6' },
 ];
 
 export interface Stage {
@@ -56,19 +56,19 @@ export interface Stage {
 export const STAGES: Stage[] = [
   {
     label: 'Queued',
-    text: 'Filed as an issue. It starts when the machine has room.',
+    text: 'Waiting for a free agent.',
     angle: 198,
     ms: 1000,
   },
   {
     label: 'Building',
-    text: 'An agent makes the change in its own copy of the code.',
+    text: 'An agent edits its copy of the app.',
     angle: 270,
     ms: 3400,
   },
-  { label: 'Review', text: 'It opens a pull request. The tests have to pass.', angle: 342, ms: 2600 },
-  { label: 'Deploying', text: 'Merged. The tested build goes to the server.', angle: 414, ms: 2400 },
-  { label: 'Live', text: 'The app in my hand is now the new one.', angle: 486, ms: 1800 },
+  { label: 'Review', text: 'Tests run on the pull request.', angle: 342, ms: 2600 },
+  { label: 'Deploying', text: 'The server installs the update.', angle: 414, ms: 2400 },
+  { label: 'Live', text: 'The change shows up on my phone.', angle: 486, ms: 1800 },
 ];
 
 export const BUILDING = 1;
@@ -136,18 +136,18 @@ const count = (n: number) => ['None', 'One', 'Two', 'Three', 'Four', 'Five'][n];
 
 /** What the chat says when asked how things stand: read off the flights themselves. */
 export function report(flights: Flight[]) {
-  if (flights.length === 0) return 'Nothing yet. Tower is empty.';
+  if (flights.length === 0) return 'Send your first request in Tower.';
   const live = flights.filter(landed).length;
   const flying = flights.filter((f) => !landed(f));
   if (flying.length === 0) {
     return live === REQUESTS.length
-      ? 'All five are live. This is the app you asked for.'
-      : `${count(live)} live, nothing in the air.`;
+      ? 'All five changes are live.'
+      : `${count(live)} live. No requests pending.`;
   }
   const stages = ['queued', 'building', 'in review', 'deploying'].flatMap((doing, i) => {
     const n = flying.filter((f) => f.stage === i).length;
     return n > 0 ? [`${count(n).toLowerCase()} ${doing}`] : [];
   });
-  const detail = flying.length === 1 ? `, ${stages[0].replace('one ', '')}` : `: ${list(stages)}`;
-  return `${count(flying.length)} in the air${detail}. ${count(live)} live so far.`;
+  const detail = list(stages);
+  return `${detail[0].toUpperCase()}${detail.slice(1)}. ${count(live)} live so far.`;
 }
