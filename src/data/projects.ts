@@ -115,7 +115,7 @@ export const PROJECTS: Project[] = [
     color: '239, 68, 68', x: 76, y: 44,
   },
   {
-    id: 'techdigest', kind: 'satellite', name: 'Tech Digest', tagline: 'Daily release digest',
+    id: 'techdigest', kind: 'satellite', name: 'Tech Digest', tagline: 'Weekly release digest',
     description: 'Pulls release notes for everything in my stack, has Claude read them, and sends me the short version on Telegram. The same bot lets me drive a headless Claude session from my phone.',
     badge: 'automation', status: 'ONLINE', pulseRate: 5,
     tech: ['Python', 'Claude CLI', 'Telegram', 'GitHub API', 'cron'],
