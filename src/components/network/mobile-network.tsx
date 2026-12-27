@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 
-import { ChartMark } from '@/components/crossing/chart-mark';
 import { RISE, type WebState } from '@/components/crossing/stage';
 import { SHOWCASES } from '@/components/showcases';
 import { CARDS, CARD_EDGES, CONNECTIONS, GAPS } from '@/lib/mobile-network';
@@ -140,7 +139,6 @@ export function MobileNetwork({ arrivals }: WebState) {
       />
 
       <div className={cn('relative z-2 flex items-center gap-[0.6rem] pt-6 pb-4', RISE, RECEDE)}>
-        <ChartMark className="lg:hidden" />
         <span className="font-mono text-[0.8rem] font-medium tracking-[0.14em] text-fg-tertiary [text-shadow:0_0_12px_var(--purple-glow)]">
           PROJECT NETWORK
         </span>

@@ -105,6 +105,7 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
   const { w, h, mark, nodes, edges, ink } = plan;
   const strands = share(plan);
   const count = strands.length * POINTS;
+  const reach = edges.map(({ a, b }) => Math.hypot(a.to[0] - b.to[0], a.to[1] - b.to[1]));
   const zoom = Math.sqrt((w / mark.w) * (h / mark.h));
   const cx = mark.x + mark.w / 2;
   const cy = mark.y + mark.h / 2;
@@ -245,6 +246,8 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
     strands.forEach((s, n) => {
       const edge = edges[s.edge];
       const [[ax, ay], [bx, by]] = ends[s.edge];
+      // Between two cards that touch there is no room for a line to show
+      const seen = hush * (reach[s.edge] < 48 ? 1 - smooth(0.4, 0.8, e) : 1);
       const long = Math.max(1, Math.hypot(bx - ax, by - ay));
       const nx = -(by - ay) / long;
       const ny = (bx - ax) / long;
@@ -275,7 +278,7 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
         for (let c = 0; c < 3; c++) {
           color[k * 4 + c] = lerp(own[c], lerp(edge.from[c], edge.to[c], u), dye);
         }
-        color[k * 4 + 3] = 255 * lerp(s.look[i * 2 + 1], 0.9, clamp(p * 1.6)) * hush;
+        color[k * 4 + 3] = 255 * lerp(s.look[i * 2 + 1], 0.9, clamp(p * 1.6)) * seen;
       }
     });
 

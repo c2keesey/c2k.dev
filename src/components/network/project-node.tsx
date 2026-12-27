@@ -211,7 +211,7 @@ export function ProjectNode({
         'group/node absolute z-6 mt-(--clamp-y,0px) ml-(--clamp-x,0px) w-[185px] transform-[translate(-50%,-50%)] cursor-pointer rounded-xl border border-[rgba(var(--node-color),0.15)] bg-node text-left shadow-rest backdrop-blur-[12px]',
         'motion-reduce:[transition:none]!',
         // Lands when its connections reach it, and folds back into a dot on the way out
-        'group-data-[phase=water]/web:transform-[translate(-50%,-50%)_scale(0.3)] group-data-[phase=water]/web:opacity-0 group-data-[phase=out]/web:transform-[translate(-50%,-50%)_scale(0.3)] group-data-[phase=out]/web:opacity-0 group-data-[phase=in]/web:[transition:opacity_0.25s_ease-out_var(--arrival),transform_0.5s_cubic-bezier(.2,.8,.2,1)_var(--arrival)] group-data-[phase=out]/web:[transition:opacity_0.18s_ease-in,transform_0.22s_ease-in]',
+        'group-data-[phase=water]/stage:transform-[translate(-50%,-50%)_scale(0.3)] group-data-[phase=water]/stage:opacity-0 group-data-[phase=out]/stage:transform-[translate(-50%,-50%)_scale(0.3)] group-data-[phase=out]/stage:opacity-0 group-data-[phase=in]/stage:[transition:opacity_0.25s_ease-out_var(--arrival),transform_0.5s_cubic-bezier(.2,.8,.2,1)_var(--arrival)] group-data-[phase=out]/stage:[transition:opacity_0.18s_ease-in,transform_0.22s_ease-in]',
         '[transition:border-color_0.2s_ease-out,transform_0.2s_cubic-bezier(.2,.8,.2,1),box-shadow_0.2s_ease-out,opacity_0.15s_ease-out,width_0.3s_cubic-bezier(.2,.8,.2,1),margin_0.3s_cubic-bezier(.2,.8,.2,1)] data-measuring:transition-none! data-measuring:**:transition-none!',
         'focus-visible:z-9 focus-visible:outline-2 focus-visible:outline-offset-5 focus-visible:outline-[rgba(var(--node-color),0.8)]',
 

@@ -51,11 +51,12 @@ function Hero() {
       </div>
       <div className="mt-1">
         <p className="font-mono text-[0.9rem] text-muted-foreground">
-          <Scramble text="CTO, context engineer " delay={150} />{' '}
+          <Scramble text="CTO, context engineer " delay={150} always />{' '}
           <Scramble
             as="a"
             text="@maia_analytics"
             delay={150}
+            always
             href="https://maia-analytics.com"
             target="_blank"
             rel="noopener"
@@ -66,12 +67,13 @@ function Hero() {
           as="p"
           text="Outer Sunset, SF · Ridiculous output · Living in agreement with nature"
           delay={250}
+          always
           className="mt-1 font-mono text-[0.8rem] text-fg-quaternary"
         />
         <div className="mt-2 flex gap-3">
           {LINKS.map(({ text, href }) => (
             <Button key={text} asChild variant="link" size="none" className="text-[0.75rem]">
-              <Scramble as="a" text={text} delay={350} href={href} target="_blank" rel="noopener" />
+              <Scramble as="a" text={text} delay={350} always href={href} target="_blank" rel="noopener" />
             </Button>
           ))}
         </div>
@@ -87,7 +89,6 @@ function Hero() {
  */
 function Water() {
   const root = useRef<HTMLDivElement>(null);
-  const mark = useRef<HTMLButtonElement>(null);
   const { go } = useView();
   return (
     <div ref={root} className="relative min-h-full overflow-hidden">
@@ -101,7 +102,7 @@ function Water() {
             <Hero />
           </section>
           <div className="self-center xl:absolute xl:top-[54%] xl:left-[42.5%]">
-            <WebMark ref={mark} onOpen={() => go('web')} />
+            <WebMark onOpen={() => go('web')} />
           </div>
           <div data-chart-block="afloat">
             <BuildingCard />

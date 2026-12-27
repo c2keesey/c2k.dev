@@ -1,51 +1,29 @@
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
-import { reducedMotion, useChart } from '@/components/chart/chart-state';
 import { PanelContext } from '@/components/site/scramble';
-import { PROJECTS } from '@/data/projects';
-import { useView, type View } from '@/hooks/use-view';
-import { createCrossing, type Crossing } from './crossing';
-import { drawPlan } from './plan';
-import { createStrokes, type Strokes } from './strokes';
+import { useView } from '@/hooks/use-view';
+import { cn } from '@/lib/utils';
+import { ChartMark } from './chart-mark';
+import { useZoom, type Phase, type Timing } from './use-zoom';
 
-/** At rest on one side, or on the way to it */
-export type Phase = 'water' | 'in' | 'web' | 'out';
-
-export interface WebState {
+export interface WebState extends Timing {
   phase: Phase;
-  /** When each project lands, ms after the web starts to open */
-  arrivals: Record<string, number>;
-  /** When the camera stops, ms */
-  settle: number;
 }
 
 /** For what surrounds the projects: comes up as they land, goes first */
 export const RISE =
-  'transition-opacity duration-700 ease-out group-data-[phase=water]/web:opacity-0 group-data-[phase=in]/web:delay-(--rise) group-data-[phase=out]/web:opacity-0 group-data-[phase=out]/web:duration-200';
+  'transition-opacity duration-700 ease-out group-data-[phase=water]/stage:opacity-0 group-data-[phase=in]/stage:delay-(--rise) group-data-[phase=out]/stage:opacity-0 group-data-[phase=out]/stage:duration-200';
 
-/** Seconds a connection takes to cool from a swell line into its resting look */
-const COOL = 0.8;
+const LAYER =
+  'absolute inset-0 overflow-x-hidden overflow-y-auto [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]';
 
-const smooth = (a: number, b: number, x: number) => {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-
-/** When each project shows if the page opens on the web, with no lines to wait for, ms */
-const ENTRANCE = Object.fromEntries(PROJECTS.map((p, i) => [p.id, i * 60]));
+/** Whatever Escape should close before it leaves the web */
+const OPEN =
+  '[data-view=expanded], [data-expanded=true], [data-slot=upgrade-popup][data-open=true], [data-slot=dialog-content]';
 
 /**
- * The home page: the water in front, the project web inside it. The two never share the
- * page except during the zoom, which takes the lines off the chart, turns them into the
- * web's connections and moves the camera, all at once.
+ * The home page: the water in front, the project web inside it. They share the page only
+ * during the zoom, when the swell lines leave the chart and become the web's connections.
  */
 export function Stage({
   water,
@@ -54,145 +32,96 @@ export function Stage({
   water: ReactNode;
   web: (state: WebState) => ReactNode;
 }) {
-  const { view } = useView();
-  const { zoom } = useChart();
+  const { go } = useView();
   const panel = useContext(PanelContext);
   const waterLayer = useRef<HTMLDivElement>(null);
   const webLayer = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const strokes = useRef<Strokes | null>(null);
-  const crossing = useRef<Crossing | null>(null);
-
-  const [phase, setPhase] = useState<Phase | null>(null);
-  const [timing, setTiming] = useState({ arrivals: ENTRANCE, settle: 0 });
-  const [visits, setVisits] = useState({ water: 1, web: 0 });
-  const settled = useRef<View | null>(null);
-  /** How far the web's own lines have taken over from the moving ones */
-  const ebb = useRef(0);
-
-  /** Put the page where the camera says: the chart grows past its edges and thins out */
-  const move = useCallback((e: number, x = 0, y = 0, scale = 1) => {
-    const layer = waterLayer.current!;
-    const [chart, content] = layer.querySelectorAll<HTMLElement>('[data-sheet]');
-    const lens = scale === 1 ? '' : `scale(${scale})`;
-    for (const sheet of [chart, content]) {
-      sheet.style.transform = lens;
-      sheet.style.transformOrigin = `${x + layer.scrollLeft - sheet.offsetLeft}px ${y + layer.scrollTop - sheet.offsetTop}px`;
-    }
-    chart.style.opacity = String(1 - smooth(0.1, 0.6, e));
-    content.style.opacity = String(1 - smooth(0, 0.22, e));
-  }, []);
-
-  const cross = useCallback(
-    (next: View) => {
-      const goal = next === 'web' ? 1 : 0;
-      const [layer, inner] = [waterLayer.current!, webLayer.current!];
-      zoom.near = false;
-      strokes.current ??= createStrokes(canvas.current!);
-      if (reducedMotion() || !strokes.current) {
-        move(goal);
-        setPhase(next);
-        return;
-      }
-
-      let run = crossing.current;
-      if (!run) {
-        const { clientWidth: w, clientHeight: h, scrollTop: y } = layer;
-        const lines = zoom.trace({ x: 0, y, w, h });
-        run = crossing.current = createCrossing(drawPlan(layer, inner, lines), goal ? 0 : 1);
-        ebb.current = goal ? 0 : 1;
-        strokes.current.resize(w, h, Math.min(2, window.devicePixelRatio || 1));
-      }
-      run.turn(goal);
-      if (goal) {
-        setTiming({
-          arrivals: Object.fromEntries(Object.entries(run.arrivals).map(([id, s]) => [id, Math.round(s * 1000)])),
-          settle: Math.round(run.span * 1000),
-        });
-      }
-      setPhase(goal ? 'in' : 'out');
-    },
-    [move, zoom],
-  );
-
-  useEffect(() => {
-    if (view === null || view === settled.current) return;
-    const first = settled.current === null;
-    settled.current = view;
-    setVisits((v) => ({ ...v, [view]: v[view] + (first && view === 'water' ? 0 : 1) }));
-    if (!first) return cross(view);
-    move(view === 'web' ? 1 : 0);
-    // A link straight to the web: it draws itself where it stands
-    setPhase(view === 'web' && !reducedMotion() ? 'in' : view);
-  }, [view, cross, move]);
-
-  // Run the zoom, one frame at a time
-  const moving = phase === 'in' || phase === 'out';
-  useEffect(() => {
-    if (!moving) return;
-    const lines = webLayer.current!.querySelectorAll<HTMLElement>('[data-slot=web-lines]');
-    const goal = phase === 'in' ? 1 : 0;
-    let last = performance.now();
-    let waited = 0;
-    let raf = requestAnimationFrame(function frame(now) {
-      const run = crossing.current;
-      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
-      last = now;
-      waited += dt;
-      run?.step(dt);
-      const span = run?.span ?? 0.9;
-      const time = run?.time ?? waited;
-      const cooled = goal ? smooth(span - 0.1, span + COOL, time) : 0;
-      ebb.current += Math.max(-dt / 0.16, Math.min(dt / 0.3, cooled - ebb.current));
-      for (const el of lines) el.style.opacity = String(ebb.current);
-
-      if (goal ? time > span + COOL + 0.1 : run!.atRest()) {
-        crossing.current = null;
-        zoom.lent = goal === 1;
-        move(goal);
-        setPhase(goal ? 'web' : 'water');
-        // The chart needs a frame to pick its lines back up
-        requestAnimationFrame(() => strokes.current?.clear());
-        return;
-      }
-      if (run) {
-        const { x, y, zoom: scale, e } = run.camera();
-        zoom.lent = true;
-        move(e, x, y, scale);
-        strokes.current!.draw(run.render(ebb.current));
-      }
-      raf = requestAnimationFrame(frame);
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [moving, phase, move, zoom]);
-
+  const { phase, timing, visits } = useZoom({ water: waterLayer, web: webLayer, canvas });
   const inWeb = phase === 'in' || phase === 'web';
+  const moving = phase === 'in' || phase === 'out';
+
+  // The pointer is left wherever the mark was, so a project that lands under it is not
+  // being pointed at until the pointer moves
+  const [awake, setAwake] = useState(false);
+  useEffect(() => {
+    setAwake(false);
+    if (!inWeb) return;
+    const wake = () => setAwake(true);
+    const timer = setTimeout(() => {
+      if (window.matchMedia('(hover: none)').matches) wake();
+      else window.addEventListener('pointermove', wake, { once: true });
+    }, timing.settle * 0.8);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('pointermove', wake);
+    };
+  }, [inWeb, timing]);
+
+  useEffect(() => {
+    if (!inWeb) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector(OPEN)) go('water');
+    };
+    // Before anything open in the web hears it and closes
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [inWeb, go]);
+
+  // Hand the keyboard the way back to where it came from
+  const last = useRef(phase);
+  useEffect(() => {
+    const from = last.current;
+    last.current = phase;
+    const focused = document.activeElement !== null && document.activeElement !== document.body;
+    if (from === phase || moving || timing.settle === 0 || focused) return;
+    const mark = phase === 'web' ? 'chart-mark' : 'web-mark';
+    document.querySelector<HTMLElement>(`[data-slot=${mark}]`)?.focus({ preventScroll: true });
+  }, [phase, moving, timing]);
+
   return (
-    <div data-phase={phase ?? 'water'} className="group/stage relative h-full overflow-hidden">
+    <div
+      data-phase={phase}
+      style={{ '--rise': `${Math.round(timing.settle * 0.6)}ms` } as CSSProperties}
+      className="group/stage relative h-full overflow-hidden"
+    >
       <div
         ref={waterLayer}
         data-layer="water"
         inert={inWeb}
-        className="absolute inset-0 overflow-x-hidden overflow-y-auto [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin] data-[off=true]:invisible"
-        data-off={phase === 'web'}
+        className={cn(LAYER, 'group-data-[phase=web]/stage:invisible')}
       >
         <PanelContext value={{ active: panel.active && phase !== 'web', visits: visits.water }}>
           {water}
         </PanelContext>
       </div>
-      <canvas ref={canvas} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />
-      <div
-        ref={webLayer}
-        data-layer="web"
-        data-phase={phase ?? 'water'}
-        inert={!inWeb}
-        style={{ '--rise': `${Math.round(timing.settle * 0.6)}ms` } as CSSProperties}
-        className="group/web absolute inset-0 overflow-x-hidden overflow-y-auto [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin] data-[phase=water]:invisible lg:overflow-hidden"
-      >
-        <PanelContext value={{ active: panel.active && inWeb, visits: visits.web }}>
-          {web({ phase: phase ?? 'water', ...timing })}
-        </PanelContext>
-      </div>
+
+      <canvas
+        ref={canvas}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 size-full"
+      />
+
+      <PanelContext value={{ active: panel.active && inWeb, visits: visits.web }}>
+        <div
+          ref={webLayer}
+          data-layer="web"
+          inert={!inWeb}
+          className={cn(
+            LAYER,
+            'group-data-[phase=water]/stage:invisible lg:overflow-hidden',
+            !awake && 'pointer-events-none',
+          )}
+        >
+          {web({ phase, ...timing })}
+        </div>
+        <ChartMark
+          className={cn(
+            'absolute top-2.5 left-8 z-12 group-data-[phase=water]/stage:invisible max-lg:top-auto max-lg:bottom-[calc(1.5rem+var(--dock,0px))] max-lg:left-1/2 max-lg:-translate-x-1/2',
+            RISE,
+          )}
+        />
+      </PanelContext>
     </div>
   );
 }

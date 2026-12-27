@@ -1,5 +1,3 @@
-import type { Ref } from 'react';
-
 import { useChart } from '@/components/chart/chart-state';
 import { EDGES, PROJECTS } from '@/data/projects';
 import { blendColors } from '@/lib/network';
@@ -17,23 +15,23 @@ const AT = Object.fromEntries(
  * Something to click: the project web, charted where it lies. The swell lines part around
  * it, close in when it is pointed at, and become its connections when it is pressed.
  */
-export function WebMark({ onOpen, ref }: { onOpen: () => void; ref: Ref<HTMLButtonElement> }) {
+export function WebMark({ onOpen }: { onOpen: () => void }) {
   const { zoom } = useChart();
-  const near = (on: boolean) => () => {
+  const near = (on: boolean) => {
     zoom.near = on;
   };
 
   return (
     <button
-      ref={ref}
       type="button"
+      data-slot="web-mark"
       data-chart-block="mark"
       aria-label={`Zoom in on the project web: ${PROJECTS.length} projects`}
       onClick={onOpen}
-      onPointerEnter={near(true)}
-      onPointerLeave={near(false)}
-      onFocus={near(true)}
-      onBlur={near(false)}
+      onPointerEnter={() => near(true)}
+      onPointerLeave={() => near(false)}
+      onFocus={(e) => near(e.currentTarget.matches(':focus-visible'))}
+      onBlur={() => near(false)}
       className="group/mark relative flex h-[118px] w-[176px] cursor-zoom-in flex-col items-center justify-center gap-1.5 rounded-[50%] outline-none [-webkit-tap-highlight-color:transparent]"
     >
       <span data-slot="web-picture" className="block">

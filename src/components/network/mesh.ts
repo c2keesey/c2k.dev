@@ -20,6 +20,8 @@ interface MeshOptions {
   colors: Record<string, [number, number, number]>;
   /** Upgraded connections carry faster, denser traffic */
   optimizer: () => NetworkOptimizer | null;
+  /** Until the web has landed, ms: no traffic yet, then a ripple runs out from the middle */
+  landing: number;
 }
 
 /**
@@ -27,7 +29,7 @@ interface MeshOptions {
  * cursor, faint parallax stars, and packets travelling both ways along every
  * connection. Returns a function that stops it.
  */
-export function startMesh({ canvas, container, edges, colors, optimizer }: MeshOptions) {
+export function startMesh({ canvas, container, edges, colors, optimizer, landing }: MeshOptions) {
   const ctx = canvas.getContext('2d')!;
   const dpr = window.devicePixelRatio || 1;
   let mw = 0,
@@ -36,6 +38,7 @@ export function startMesh({ canvas, container, edges, colors, optimizer }: MeshO
     mouseY = -1000;
   let mouseSpeed = 0; // raw pixels per frame
   let smoothSpeed = 0; // what the renderer reads
+  const landsAt = performance.now() + landing * 0.8;
 
   // ── Simplex noise (inlined, public domain) ──
   const F2 = 0.5 * (Math.sqrt(3) - 1), G2 = (3 - Math.sqrt(3)) / 6;
@@ -164,8 +167,8 @@ export function startMesh({ canvas, container, edges, colors, optimizer }: MeshO
   }
   let particles: Particle[] = [];
   // Two spawn timers per edge: one for each direction
-  const spawnTimersF: number[] = edges.map(() => Math.random() * 2.5);
-  const spawnTimersR: number[] = edges.map(() => 1 + Math.random() * 2.5);
+  const spawnTimersF: number[] = edges.map(() => landing / 1000 + Math.random() * 2.5);
+  const spawnTimersR: number[] = edges.map(() => landing / 1000 + 1 + Math.random() * 2.5);
 
   // Reusable position output (avoids object allocation per call)
   const _pos = { x: 0, y: 0 };
@@ -339,6 +342,15 @@ export function startMesh({ canvas, container, edges, colors, optimizer }: MeshO
     for (let i = 0; i < triHeat.length; i++) {
       triHeat[i] *= decay;
       if (triHeat[i] < 0.001) triHeat[i] = 0;
+    }
+
+    // The ripple that opened the web, passing under it
+    const front = (performance.now() - landsAt) * 1.5;
+    if (landing > 0 && front > 0 && front < mw) {
+      for (let i = 0; i < meshTris.length; i++) {
+        const away = Math.hypot(triHomeCX[i] - mw / 2, triHomeCY[i] - mh / 2) - front;
+        if (Math.abs(away) < 46) triHeat[i] = Math.max(triHeat[i], 0.8 * (1 - front / mw));
+      }
     }
 
     // Boost heat near cursor — speed scales radius, intensity, AND max heat

@@ -125,7 +125,7 @@ function token(name: string): [number, number, number] {
   return [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
 }
 
-function inkFromTheme() {
+export function inkFromTheme() {
   const warm = isWarmTheme();
   return {
     far: token('--purple'),
@@ -157,13 +157,12 @@ interface Tag {
 }
 
 export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | null> }) {
-  const { swells, report, offset, focus, zoom, subscribe } = useChart();
+  const { swells, report, offset, focus, layout, setLayout, zoom, subscribe } = useChart();
   const { active } = useContext(PanelContext);
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef<SVGGElement>(null);
   const water = useRef<Water | null>(null);
   const picked = useRef(-1);
-  const [layout, setLayout] = useState<Layout | null>(null);
   const [tag, setTag] = useState<Tag | null>(null);
 
   const groups = useMemo(() => {
@@ -200,7 +199,7 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       clearTimeout(timer);
       observer.disconnect();
     };
-  }, [root, from, period]);
+  }, [root, from, period, setLayout]);
 
   // Hand everything to the water, then draw while the page is on screen
   useEffect(() => {
@@ -359,7 +358,7 @@ function Seabed({ layout: { frame, blocks, print } }: { layout: Layout }) {
 
   return (
     <svg aria-hidden="true" className="absolute inset-0 size-full">
-      <g transform={toMatrix(frame)} fill="none" stroke="var(--chart-line)">
+      <g transform={`matrix(${toMatrix(frame).join(' ')})`} fill="none" stroke="var(--chart-line)">
         {FATHOMS.map(({ fm, d }) => (
           <path
             key={fm}
@@ -395,7 +394,7 @@ function Ashore({ layout: { frame, blocks, names } }: { layout: Layout }) {
     <svg aria-hidden="true" className="absolute inset-0 size-full">
       <path
         d={COAST}
-        transform={toMatrix(frame)}
+        transform={`matrix(${toMatrix(frame).join(' ')})`}
         fillRule="evenodd"
         fill="var(--chart-land)"
         stroke="var(--chart-coast)"

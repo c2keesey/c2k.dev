@@ -37,11 +37,10 @@ export function toGround(f: Frame, x: number, y: number): [number, number] {
     : [(y - f.y) * f.scale, (x - f.x) * f.scale];
 }
 
-export function toMatrix(f: Frame): string {
+/** Ground to page, as the six numbers of a 2D matrix */
+export function toMatrix(f: Frame): number[] {
   const k = 1 / f.scale;
-  return f.up === 'north'
-    ? `matrix(${k} 0 0 ${-k} ${f.x} ${f.y})`
-    : `matrix(0 ${k} ${k} 0 ${f.x} ${f.y})`;
+  return f.up === 'north' ? [k, 0, 0, -k, f.x, f.y] : [0, k, k, 0, f.x, f.y];
 }
 
 export function fromLatLon(lat: number, lon: number): [number, number] {

@@ -1,6 +1,5 @@
 import { useContext, useEffect, useRef, useState, type MouseEvent } from 'react';
 
-import { ChartMark } from '@/components/crossing/chart-mark';
 import { RISE, type WebState } from '@/components/crossing/stage';
 import { SHOWCASES } from '@/components/showcases';
 import { PanelContext } from '@/components/site/scramble';
@@ -83,7 +82,7 @@ function SyncAge() {
   );
 }
 
-export function DesktopNetwork({ phase, arrivals }: WebState) {
+export function DesktopNetwork({ phase, arrivals, settle }: WebState) {
   const { active: onScreen } = useContext(PanelContext);
   const map = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -111,8 +110,9 @@ export function DesktopNetwork({ phase, arrivals }: WebState) {
       edges: LINES,
       colors: COLORS,
       optimizer: () => gameRef.current,
+      landing: settle,
     });
-  }, [onScreen]);
+  }, [onScreen, settle]);
 
   const collapse = () => {
     setExpanded(null);
@@ -217,8 +217,8 @@ export function DesktopNetwork({ phase, arrivals }: WebState) {
         <div className={cn('pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(ellipse_80%_70%_at_48%_45%,transparent_0%,var(--dash-vignette-mid)_60%,var(--dash-vignette-edge)_100%)]', RISE)} />
         <div className={cn('pointer-events-none absolute inset-0 bg-[radial-gradient(circle,var(--dash-dot-grid)_1px,transparent_1px)] bg-size-[40px_40px]', RISE)} />
 
-        <ChartMark className="absolute top-3 left-8 z-12" />
-        <div className={cn('absolute top-4 left-[8.2rem] z-12 flex items-center gap-3', RISE)}>
+        {/* Leaves room for the way back out */}
+        <div className={cn('absolute top-4 left-34 z-12 flex items-center gap-3', RISE)}>
           <span className="font-mono text-[0.85rem] font-medium tracking-[0.14em] text-fg-tertiary [text-shadow:0_0_12px_var(--purple-glow)]">
             PROJECT NETWORK
           </span>

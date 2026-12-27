@@ -118,7 +118,7 @@ function Shell({ isPrivate }: { isPrivate: boolean }) {
         className={cn(
           'flex h-[calc(100dvh-57px-37px)] snap-x snap-mandatory overflow-x-auto [-webkit-overflow-scrolling:touch] [scrollbar-width:none] md:snap-none md:overflow-x-hidden [&::-webkit-scrollbar]:hidden',
           many
-            ? 'max-md:h-[calc(100dvh-57px-56px-env(safe-area-inset-bottom,0px))]'
+            ? 'max-md:h-[calc(100dvh-57px-56px-env(safe-area-inset-bottom,0px))] max-md:[--dock:36px]'
             : 'max-md:h-[calc(100dvh-57px)]',
         )}
       >
