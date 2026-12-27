@@ -478,7 +478,7 @@ function Ashore({ layout: { frame, names } }: { layout: Layout }) {
           vectorEffect="non-scaling-stroke"
         />
       </g>
-      {names.map(({ name, x, y, water, anchor = 'middle' }) => (
+      {names.map(({ name, x, y, water, offshore, anchor = 'middle' }) => (
         <text
           key={name}
           x={x}
@@ -489,7 +489,7 @@ function Ashore({ layout: { frame, names } }: { layout: Layout }) {
           strokeWidth="4"
           strokeLinejoin="round"
           style={{ paintOrder: 'stroke' }}
-          stroke={water ? 'var(--background)' : 'var(--chart-land)'}
+          stroke={water || offshore ? 'var(--background)' : 'var(--chart-land)'}
         >
           {name}
         </text>

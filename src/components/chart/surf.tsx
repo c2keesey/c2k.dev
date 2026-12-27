@@ -97,6 +97,9 @@ function Buoy({ swell, style }: { swell: Swell; style: React.CSSProperties }) {
   );
 }
 
+/** To a tenth, and never minus nothing */
+const feet = (n: number) => (Math.round(n * 10) / 10 || 0).toFixed(1);
+
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
 /** Between high and low water the tide moves as a cosine, near enough */
@@ -127,18 +130,18 @@ function TideLine({ tide: { turns } }: { tide: Tide }) {
   const all = turns.map((t) => t.height);
   const [lo, hi] = [Math.min(...all), Math.max(...all)];
   const x = (ms: number) => ((ms - now + BACK) / (BACK + AHEAD)) * W;
-  const y = (feet: number) => H - ((feet - lo) / (hi - lo)) * H;
+  const y = (height: number) => H - ((height - lo) / (hi - lo)) * H;
   const points = Array.from({ length: 61 }, (_, i) => now - BACK + (i / 60) * (BACK + AHEAD)).flatMap((ms) => {
-    const feet = level(turns, ms);
-    return feet === null ? [] : [`${x(ms).toFixed(1)} ${y(feet).toFixed(1)}`];
+    const then = level(turns, ms);
+    return then === null ? [] : [`${x(ms).toFixed(1)} ${y(then).toFixed(1)}`];
   });
   return (
     <div className="text-fg-tertiary">
       <span className="halo-land">
-        Tide <span className="text-fg-secondary">{height.toFixed(1)} ft</span>
+        Tide <span className="text-fg-secondary">{feet(height)} ft</span>
         <span className="max-md:hidden">, </span>
         <br className="md:hidden" />
-        {rising ? 'high' : 'low'} {next.height.toFixed(1)} at {clock(next.at)}
+        {rising ? 'high' : 'low'} {feet(next.height)} at {clock(next.at)}
       </span>
       <svg aria-hidden="true" width={W} height={H} className="mt-2 block overflow-visible">
         <path d={`M${points.join('L')}`} fill="none" stroke="var(--chart-coast)" strokeWidth="1.25" />

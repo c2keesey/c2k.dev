@@ -38,7 +38,7 @@ function HeroTitle() {
   return (
     <h1
       ref={ref}
-      className="mb-3 font-heading text-[1.5rem] leading-[1.25] font-semibold tracking-[0.03em] text-sunset max-md:text-[1.15rem] md:whitespace-nowrap"
+      className="mb-3 font-heading text-[1.4rem] leading-[1.25] font-semibold tracking-[0.03em] text-sunset max-md:text-[1.15rem] md:whitespace-nowrap"
     >
       {idleText(NAME)}
     </h1>
@@ -97,13 +97,13 @@ function Water() {
     <div
       ref={map}
       style={MAP}
-      className="relative overflow-hidden select-none [--km-least:25px] max-md:[--km-least:20px]"
+      className="relative overflow-hidden select-none"
     >
       <SwellChart root={map} />
       <div data-sheet="content" className="absolute inset-0 pointer-events-none *:pointer-events-auto">
         <section
           data-chart-block="ashore"
-          className="on-map w-[400px] [--e:-14.7] [--n:24] max-md:w-[222px] max-md:[--e:-9.9] max-md:[--n:24.4]"
+          className="on-map w-[400px] [--e:-14.2] [--n:23.5] max-md:w-[222px] max-md:[--e:-9.9] max-md:[--n:23.3]"
         >
           <Hero />
         </section>

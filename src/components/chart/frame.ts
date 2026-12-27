@@ -14,10 +14,11 @@ const TALL = BOUNDS.north - BOUNDS.south;
 
 /**
  * A little larger than the window whichever way that is shaped, so there is always somewhere
- * to drag to. `--km` is how many pixels a kilometer takes.
+ * to drag to. `--km` is how many pixels a kilometer takes. Any fewer than 20 and what is on
+ * the map no longer fits its places.
  */
 export const MAP = {
-  '--km': `max(var(--km-least), 115vw / ${WIDE}, 115dvh / ${TALL})`,
+  '--km': `max(20px, 115vw / ${WIDE}, 115dvh / ${TALL})`,
   '--west': BOUNDS.west,
   '--north': BOUNDS.north,
   width: `calc(var(--km) * ${WIDE})`,
