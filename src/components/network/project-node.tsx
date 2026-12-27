@@ -185,6 +185,7 @@ export function ProjectNode({
           top: `${p.y}%`,
           animationDelay: `${index * 80}ms`,
           '--node-color': p.color,
+          '--node-color-warm': p.warmColor ?? p.color,
           '--pulse-rate': `${p.pulseRate}s`,
         } as CSSProperties
       }
@@ -203,6 +204,7 @@ export function ProjectNode({
       onContextMenu={(e) => onUpgrade(p.id, e)}
       className={cn(
         // Offsets are margins, not transforms, so they survive the entrance animation
+        'warm:[--node-color:var(--node-color-warm)]!',
         'group/node absolute z-6 mt-(--clamp-y,0px) ml-(--clamp-x,0px) w-[185px] transform-[translate(-50%,-50%)] cursor-pointer rounded-xl border border-[rgba(var(--node-color),0.15)] bg-node text-left shadow-rest backdrop-blur-[12px]',
         'animate-[node-enter_0.4s_cubic-bezier(.2,.8,.2,1)_backwards] motion-reduce:animate-none motion-reduce:[transition:none]',
         '[transition:border-color_0.2s_ease-out,transform_0.2s_cubic-bezier(.2,.8,.2,1),box-shadow_0.2s_ease-out,opacity_0.15s_ease-out,width_0.3s_cubic-bezier(.2,.8,.2,1),margin_0.3s_cubic-bezier(.2,.8,.2,1)] data-measuring:transition-none! data-measuring:**:transition-none!',

@@ -71,6 +71,7 @@ export function ProjectCard({
       data-focused={focused}
       data-dimmed={dimmed}
       className={cn(
+        'warm:[--tint:var(--tint-warm)]!',
         'group/card relative mt-3 animate-[mn-card-enter_0.35s_cubic-bezier(.2,.8,.2,1)_var(--card-delay)_both] cursor-pointer overflow-hidden border-[rgba(var(--tint),0.12)] bg-glass-heavy shadow-none backdrop-blur-[10px] first:mt-0 warm:shadow-[0_1px_3px_rgba(120,100,80,0.08),0_4px_12px_rgba(120,100,80,0.06)]',
         'transition-[border-color,box-shadow,opacity] duration-[200ms,200ms,300ms] ease-out',
         'data-[expanded=true]:border-[rgba(var(--tint),0.3)] data-[expanded=true]:shadow-[0_0_20px_rgba(var(--tint),0.06),0_0_40px_rgba(var(--tint),0.03)]',
@@ -79,7 +80,13 @@ export function ProjectCard({
         'data-[focused=true]:border-[rgba(var(--tint),0.4)]! data-[focused=true]:shadow-[0_0_30px_rgba(var(--tint),0.1),0_0_60px_rgba(var(--tint),0.05)]',
         'group-data-[focus=true]/network:data-[focused=false]:opacity-10 group-data-[focus=true]/network:data-[focused=false]:transition-opacity group-data-[focus=true]/network:data-[focused=false]:duration-300',
       )}
-      style={{ '--tint': p.color, '--card-delay': `${index * 60}ms` } as CSSProperties}
+      style={
+        {
+          '--tint': p.color,
+          '--tint-warm': p.warmColor ?? p.color,
+          '--card-delay': `${index * 60}ms`,
+        } as CSSProperties
+      }
     >
       <div className="flex flex-col gap-[0.1rem] px-[0.85rem] py-[0.65rem]">
         <div className="flex items-center gap-[0.35rem]">
@@ -132,8 +139,13 @@ export function ProjectCard({
             <Badge
               key={project.id}
               variant="note"
-              className="inline-flex items-center gap-1 rounded-xs border-[rgba(var(--tint),0.08)] bg-[rgba(var(--tint),0.06)] px-[0.4rem] py-[0.12rem] text-[0.5rem] tracking-normal"
-              style={{ '--tint': project.color } as CSSProperties}
+              className="warm:[--tint:var(--tint-warm)]! inline-flex items-center gap-1 rounded-xs border-[rgba(var(--tint),0.08)] bg-[rgba(var(--tint),0.06)] px-[0.4rem] py-[0.12rem] text-[0.5rem] tracking-normal"
+              style={
+                {
+                  '--tint': project.color,
+                  '--tint-warm': project.warmColor ?? project.color,
+                } as CSSProperties
+              }
             >
               {project.name}
               <span className="text-[0.42rem] text-fg-faint">{label}</span>
