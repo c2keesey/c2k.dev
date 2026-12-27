@@ -117,6 +117,18 @@ On the zoom, once it was built: "looks good!" And then:
 
 > "Since the swell lines indicate the projects we're working on, I want you to remake the currently building into the map, integrated thematically with that. That's good for now"
 
+On that version (2026-12-26):
+
+> "have the waves slowly move in automatcially. the curretnly biulding looks not great. remove it compeltely cuz swell replaces. have the waves go into the bay a little more. make the map and seafloor more accurate to real world if not arlday. maek proj network smaller and more on my house: ... remove header. move my name and quote on land. make it not flash when hovering a swell line"
+
+(His address is left out here. This repo is public.)
+
+> "And have the waves actually track real swell I guess the individual waves and stuff don't need to be tracking this well because those are my commits, but the direction should be there. It should have a tide and real surf height tracker for Ocean Beach and the other spots that you can see on the map directly"
+
+> "Instead of having it a scroll page, make it a real map with some bounds where you drag around to look around It can just be slightly bigger than this but then you can place the bottom compoetns mroe thoughtfully"
+
+On private repos, which had no names on the swells: "Show the names". The ones he chose are in `src/lib/named.ts`.
+
 ### Copy (2026-12-26)
 > "rewrite all the copy. i hate this claudespeak like "Made-up songs, real rules. My own library stays private." Also, why would anyone need to know this? And I actually do want to share some of my songs"
 
