@@ -70,6 +70,12 @@
   --status-fault: rgba(248, 113, 113, 0.85);
   --optimizer: rgba(192, 132, 252, 0.72);
 
+  /* Swell chart */
+  --swell-mid: #d946ef;
+  --chart-land: #121214;
+  --chart-coast: rgba(255, 255, 255, 0.34);
+  --chart-line: rgba(255, 255, 255, 0.1);
+
   /* Depth comes from contrast on dark, from shadow on warm. */
   --glass-shadow: none;
   --node-shadow: none;
@@ -153,6 +159,11 @@
   --status-deploying: #a16207;
   --status-fault: #dc2626;
   --optimizer: rgba(126, 34, 206, 0.8);
+
+  --swell-mid: #c026d3;
+  --chart-land: #efe6d8;
+  --chart-coast: rgba(44, 37, 32, 0.5);
+  --chart-line: rgba(44, 37, 32, 0.14);
 
   --popover: #f5f0ea;
   --popover-border: #ddd5c9;
@@ -305,4 +316,35 @@
 }
 .scramble-idle {
   opacity: 0.15;
+}
+
+/* The swell chart's clock: a needle over the landing bars */
+.chart-clock {
+  appearance: none;
+  background: none;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  outline: none;
+}
+.chart-clock::-webkit-slider-thumb {
+  appearance: none;
+  width: 3px;
+  height: 36px;
+  border-radius: 2px;
+  background: var(--text);
+  box-shadow: 0 0 0 3px var(--bg);
+}
+.chart-clock::-moz-range-thumb {
+  width: 3px;
+  height: 36px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--text);
+  box-shadow: 0 0 0 3px var(--bg);
+}
+.chart-clock:focus-visible::-webkit-slider-thumb {
+  background: var(--orange);
+}
+.chart-clock:focus-visible::-moz-range-thumb {
+  background: var(--orange);
 }
