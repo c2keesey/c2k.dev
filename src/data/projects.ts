@@ -52,14 +52,14 @@ export const PROJECTS: Project[] = [
     description: '300 LEDs in 16 rings, addressed as a 3D cylinder so effects travel around the arm instead of along a strip. Seven of them: blast, lightning, fire, firework, casimir, twinkle, pew.',
     badge: 'hardware', status: 'STANDBY', pulseRate: 7,
     tech: ['C++', 'FastLED', 'ESP32'],
-    color: '249, 115, 22', hero: 'flux', x: 50, y: 91.5,
+    color: '249, 115, 22', hero: 'flux', x: 50, y: 87.5,
   },
   {
     id: 'corne', name: 'Corne', tagline: '42-key split keyboard',
     description: '42 keys and 7 layers, running ZMK. Combos, home row mods, vim-style arrows. No number row, which sounds worse than it is.',
     badge: 'hardware', status: 'ONLINE', pulseRate: 4,
     tech: ['ZMK', 'C', 'KiCad'],
-    color: '6, 182, 212', x: 50, y: 72,
+    color: '6, 182, 212', x: 50, y: 70.5,
   },
   {
     id: 'spotifydl', name: 'Spotify DL', tagline: 'Offline playlist sync',
@@ -136,7 +136,7 @@ export const PROJECTS: Project[] = [
     badge: 'utility', status: 'ONLINE', pulseRate: 5,
     tech: ['Python', 'BeautifulSoup', 'Telegram', 'cron'],
     link: 'https://github.com/c2keesey/propeller-scrape', linkText: 'github/propeller-scrape',
-    color: '249, 115, 22', x: 92, y: 77.5,
+    color: '249, 115, 22', x: 92, y: 74,
   },
   {
     id: 'panecmd', desktopOnly: true, kind: 'satellite', name: 'Pane Skill', tagline: 'Claude tmux side pane',
