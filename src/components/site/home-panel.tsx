@@ -100,7 +100,7 @@ export function HomePanel() {
           >
             <Forecast />
           </div>
-          <div data-chart-block="ashore" className="min-w-0 self-start rounded-xl bg-(--chart-land) max-xl:mt-[420px] max-xl:w-full">
+          <div data-chart-block="ashore" className="min-w-0 self-start rounded-xl bg-(--chart-land) *:mb-0 max-xl:mt-[420px] max-xl:w-full">
             <MaiaShowcase />
           </div>
         </div>
