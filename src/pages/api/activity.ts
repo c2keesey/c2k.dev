@@ -1,4 +1,5 @@
 import { cached } from '@/lib/cached';
+import { isCompany } from '@/lib/company';
 
 export const prerender = false;
 
@@ -35,9 +36,10 @@ interface PublicRepo {
 
 const MAX_REPOS = 4;
 
-/** Leaves out company repos, and the refs an issue tracker keeps its data on. */
+/** Personal and company repos, without the refs an issue tracker keeps its data on. */
 function isOwnWork(e: GHEvent) {
-  return e.repo.name.startsWith(`${GITHUB_USERNAME}/`) && !/maia/i.test(e.repo.name) && !e.payload?.ref?.includes('__dolt');
+  const [owner] = e.repo.name.split('/');
+  return (owner === GITHUB_USERNAME || isCompany(owner)) && !e.payload?.ref?.includes('__dolt');
 }
 
 async function readActivity() {
@@ -85,12 +87,20 @@ async function readActivity() {
   }
 
   // Collect unique repos from push events in last week
+  // Company pushes are only ever counted; their repos are not looked up
+  let companyPushes = 0;
+  let companyPushedAt = '';
   const seen = new Set<string>();
   const repoNames: Array<{ fullName: string; name: string; head?: string; pushedAt: string }> = [];
 
   for (const e of events) {
     if (e.type !== 'PushEvent') continue;
     if (new Date(e.created_at).getTime() < cutoff) continue;
+    if (isCompany(e.repo.name)) {
+      companyPushes++;
+      if (e.created_at > companyPushedAt) companyPushedAt = e.created_at;
+      continue;
+    }
 
     const name = e.repo.name.includes('/') ? e.repo.name.split('/').pop()! : e.repo.name;
     if (seen.has(name)) continue;
@@ -122,7 +132,7 @@ async function readActivity() {
       privatePushes += pushCount.get(r.fullName) ?? 0;
       continue;
     }
-    if (r.repoData.fork) continue;
+    if (r.repoData.fork || isCompany(r.repoData.description)) continue;
     publicRepos.set(r.name, { fullName: r.fullName, name: r.name, description: r.repoData.description ?? '', head: r.head, pushedAt: r.pushedAt });
   }
 
@@ -131,7 +141,7 @@ async function readActivity() {
     `https://api.github.com/users/${GITHUB_USERNAME}/repos?type=owner&sort=pushed&per_page=30`,
     { headers, signal: AbortSignal.timeout(5000) }
   ).catch(() => null);
-  const listed = listRes?.ok ? (await listRes.json() as GHRepo[]).filter((r) => r.private === false && !r.fork && !r.archived) : [];
+  const listed = listRes?.ok ? (await listRes.json() as GHRepo[]).filter((r) => r.private === false && !r.fork && !r.archived && !isCompany(r.name, r.description)) : [];
   for (const r of listed) {
     if (publicRepos.has(r.name)) continue;
     if (new Date(r.pushed_at).getTime() >= cutoff) {
@@ -165,18 +175,25 @@ async function readActivity() {
     };
   }));
 
-  return { repos, private: { repos: privateRepos, pushes: privatePushes }, totalPushes, pushesByDay };
+  return {
+    repos,
+    company: { pushes: companyPushes, pushedAt: companyPushedAt },
+    private: { repos: privateRepos, pushes: privatePushes },
+    totalPushes,
+    pushesByDay,
+  };
 }
 
 const NOTHING: Awaited<ReturnType<typeof readActivity>> = {
   repos: [],
+  company: { pushes: 0, pushedAt: '' },
   private: { repos: 0, pushes: 0 },
   totalPushes: 0,
   pushesByDay: [0, 0, 0, 0, 0, 0, 0],
 };
 
 // One reading is some twenty requests, so everyone shares it
-const activity = cached('activity', { ttl: 10 * 60_000 }, readActivity);
+const activity = cached('activity-v2', { ttl: 10 * 60_000 }, readActivity);
 
 export async function GET() {
   const answer = await activity();

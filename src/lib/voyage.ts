@@ -1,10 +1,10 @@
-/** One swell: 1 to 10 commits made in one sitting, to one public repo or to private ones. */
+/** One swell: 1 to 10 commits made in one sitting, to one public repo, to MAIA or to private repos. */
 export interface Swell {
   /** First and last commit, ms. The last one sets the swell off. */
   from: number;
   at: number;
   commits: number;
-  /** Null for private repos: those are never named */
+  /** A public repo's name, or MAIA for company work. Null for private repos, never named. */
   repo: string | null;
 }
 

@@ -3,12 +3,15 @@ import { readField } from './field';
 import type { Rect } from './frame';
 import { overlaps, type Layout } from './swell-chart';
 
+/** Labels for any one name */
+const MOST = 3;
+
 /** Room a label needs along its line, either side of the middle */
 const REACH = 50;
 
 /**
- * Names the public repos' swells, each set along its own line. A label keeps its place on
- * the line as the line comes in, and moves only when something gets in the way.
+ * Names the public repos' and MAIA's swells, each along its own line. A label keeps its
+ * place on the line as the line comes in, and moves only when something gets in the way.
  */
 export function createLabels(g: SVGGElement, { frame, field, blocks, print }: Layout, swells: Swell[]) {
   const named = swells.filter((s) => s.repo !== null);
@@ -50,11 +53,13 @@ export function createLabels(g: SVGGElement, { frame, field, blocks, print }: La
     if (Math.abs(now - drawn) < 10 * 60_000) return;
     drawn = now;
     const placed: Rect[] = [];
+    const count = new Map<string | null, number>();
     named.forEach((s, i) => {
       const time = (now - s.at) / TRAVEL;
       const text = texts[i];
       text.style.display = 'none';
-      if (time < 0.04 || time > 0.96) return;
+      const shown = count.get(s.repo) ?? 0;
+      if (time < 0.04 || time > 0.96 || shown >= MOST) return;
       const known = lane.get(s);
       for (const across of known === undefined ? lanes : [known, ...lanes]) {
         const [x, y] = cross(time, across);
@@ -72,6 +77,7 @@ export function createLabels(g: SVGGElement, { frame, field, blocks, print }: La
         if ([...taken, ...placed].some((r) => overlaps(r, box))) continue;
         if (box.x < 0 || box.y < 0 || box.x + box.w > frame.w || box.y + box.h > frame.h) continue;
         placed.push(box);
+        count.set(s.repo, shown + 1);
         lane.set(s, across);
         text.setAttribute('transform', `translate(${x} ${y}) rotate(${turn}) translate(0 -6)`);
         text.style.display = '';
