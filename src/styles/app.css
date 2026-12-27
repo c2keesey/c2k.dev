@@ -317,6 +317,12 @@
 .scramble-idle {
   opacity: 0.15;
 }
+/* They are swapped every frame, and a press on one that is gone by the time it is let go is
+   lost. So presses land on what holds them. */
+.scramble-glyph,
+.scramble-idle {
+  pointer-events: none;
+}
 
 /* Fixed to a place on the map: `--e` and `--n`, kilometers east and north of Ocean Beach */
 @utility on-map {
