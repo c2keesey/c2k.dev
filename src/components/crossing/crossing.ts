@@ -5,13 +5,14 @@ import type { Runs } from './strokes';
 /**
  * The zoom between the water and the project web, as sums: no drawing and no page here.
  *
- * Everything sits on one chart. The web is already on it, a hundred pixels wide, and the
- * zoom only moves closer. On the way in, a ripple runs out from the mark, and each swell
+ * Everything sits on one chart. The web is already on it, at home and a thumb wide, and
+ * the zoom only moves closer. On the way in, a ripple runs out from home, and each swell
  * line it reaches leaves the swell and is pulled straight between two projects. On the way
  * out the lines are let go and settle back.
  *
  * Every point on every line carries one number, how much of it belongs to the web, and that
- * number is on a spring. So the zoom can turn round at any moment and nothing jumps.
+ * number is on a spring. So the zoom can turn round at any moment and nothing jumps, and a
+ * hand can take hold of it: a scroll or a pinch moves the camera for as long as it lasts.
  */
 
 interface Spot {
@@ -53,8 +54,10 @@ export interface Plan {
 /** Seconds the camera takes each way */
 const IN = 1.7;
 const OUT = 1.45;
-/** How fast the ripple runs out from the mark, px a second */
+/** How fast the ripple runs out from home, px a second */
 const RIPPLE = 1500;
+/** How much of the way a hand can take it, before it goes the rest by itself */
+const GRIP = 0.3;
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -106,6 +109,12 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
   /** Seconds since it last turned, and how many the camera needs */
   let t = 0;
   let span = 1;
+  /** Where a hand wants the camera, while it has hold of it */
+  let hand: number | null = null;
+  /** How far the lines have been let go: seconds, or as much as the hand has earned */
+  let slip = 0;
+  /** Whether it set off from a standstill, so the lines go one after another */
+  let fresh = true;
   /** The camera: 0 on the water, 1 in the web. Equal steps look like equal zooms. */
   let e: number = start;
   let eSpeed = 0;
@@ -119,10 +128,10 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
   /** The most any point still has to go */
   let unrest = 1;
   /** When each project is as good as in place, seconds into the way in */
-  let arrivals: Record<string, number> = {};
+  let arrivals: Record<string, number> = Object.fromEntries(nodes.map((node) => [node.id, 0]));
 
   // For each point: how much of it belongs to the web, how fast that is changing, how far it
-  // is from the mark, and when it is let go
+  // is from home, and when it is let go
   const count = strands.length * POINTS;
   const part = new Float32Array(count).fill(start);
   const speed = new Float32Array(count);
@@ -138,6 +147,15 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
     return least;
   });
   const farthest = away.reduce((a, b) => Math.max(a, b), 1);
+  strands.forEach((_, n) => {
+    const lag = 0.05 * ((n * 0.618) % 1);
+    for (let i = n * POINTS; i < (n + 1) * POINTS; i++) {
+      // The ripple reaches a line at its nearest point, which gives the rest of it a tug
+      release[i] =
+        lag + (start ? 0.22 * (1 - away[i] / farthest) : (0.7 * nearest[n] + 0.3 * away[i]) / RIPPLE);
+    }
+  });
+  const longest = release.reduce((a, b) => Math.max(a, b), 0.01);
 
   /** From wherever the camera was, at whatever speed, to a standstill */
   const camera = (time: number) => {
@@ -151,7 +169,7 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
 
   /** Where a spot on the web is on the stage, with the camera at `e` */
   const place = ({ at, to }: Spot, e: number): [number, number] => {
-    const settled = smooth(0.35, 1, e);
+    const settled = smooth(0.35, 0.95, e);
     const z = zoom ** e;
     return [
       fx + (cx - fx) * z + (lerp(at[0] * w, to[0], settled) - w / 2) * (mark.w / w) ** (1 - e),
@@ -159,26 +177,21 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
     ];
   };
 
+  /** Send it on to one side, by itself */
   function turn(next: 0 | 1) {
-    // Turning round halfway, everything is loose already
-    const resting = e === 0 || e === 1;
+    // Turning round halfway, or taking over from a hand, everything is loose already
+    fresh = e === start && next !== start;
     goal = next;
+    hand = null;
     t = 0;
-    span = (next ? IN : OUT) * Math.max(0.45, Math.abs(next - e));
+    const way = next - e;
+    span = (next ? IN : OUT) * Math.max(0.45, Math.abs(way));
     eFrom = e;
-    eFromSpeed = eSpeed;
-    if (resting) loose = next;
-
-    strands.forEach((s, n) => {
-      s.struck = next === 0;
-      const lag = 0.05 * ((n * 0.618) % 1);
-      for (let i = n * POINTS; i < (n + 1) * POINTS; i++) {
-        if (!resting) release[i] = 0;
-        // The ripple reaches a line at its nearest point, which gives the rest of it a tug
-        else if (next) release[i] = lag + (0.7 * nearest[n] + 0.3 * away[i]) / RIPPLE;
-        else release[i] = lag + 0.22 * (1 - away[i] / farthest);
-      }
-    });
+    // No faster than it can stop without running past
+    const most = (3 * Math.abs(way)) / span;
+    eFromSpeed = Math.max(-most, Math.min(most, eSpeed));
+    if (fresh) loose = next;
+    for (const s of strands) s.struck = next === 0;
 
     if (!next) return;
     arrivals = Object.fromEntries(
@@ -194,13 +207,26 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
     );
   }
 
+  /** A hand has hold of the camera, and wants it here. 0 to 1, as `e` is. */
+  function hold(to: number) {
+    goal = start ? 0 : 1;
+    hand = clamp(to);
+  }
+
+  /** How much of its grip a hand has used: at 1 it is time to let the zoom go on by itself */
+  const pulled = () => Math.abs(e - start) / GRIP;
+  /** The same, for where it is going and not where it has got to */
+  const reached = () => (hand === null ? 0 : Math.abs(hand - start) / GRIP);
+
   function step(dt: number) {
     t += dt;
     const before = e;
-    e = camera(t);
+    e = hand === null ? camera(t) : e + (hand - e) * (1 - Math.exp(-dt * 20));
     eSpeed = dt > 0 ? (e - before) / dt : 0;
+    slip = hand === null ? t : pulled() * longest;
     loose = toward(loose, goal, dt / 0.3);
-    if (!goal || t > span * 0.9) dye = toward(dye, goal, dt / 0.5);
+    if (hand !== null) dye = toward(dye, start ? 1 - clamp(pulled()) : 0, dt / 0.5);
+    else if (!goal || t > span * 0.9) dye = toward(dye, goal, dt / 0.5);
 
     unrest = 0;
     const steps: Record<number, Step[]> = {};
@@ -211,16 +237,22 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
       let sum = 0;
       for (let j = 0; j < POINTS; j++) {
         const i = n * POINTS + j;
-        const free = t - release[i];
-        if (free > 0) {
-          const k = Math.min(j, POINTS - 1 - j);
+        const k = Math.min(j, POINTS - 1 - j);
+        let to: number = goal;
+        let m = all[k];
+        if (hand !== null) {
+          // By hand a line comes loose along its length, and what is given back goes back
+          to = lerp(start, goal, smooth(0.7 * release[i], 0.7 * release[i] + 0.3 * longest, slip));
+        } else if (fresh) {
+          const free = t - release[i];
+          if (free <= 0) to = start;
           // Let go partway through this frame: only that much of it counts
-          const m = free < dt ? rope(free, k, s.weight, goal) : all[k];
-          const off = part[i] - goal;
-          const v = speed[i];
-          part[i] = goal + off * m[0] + v * m[1];
-          speed[i] = off * m[2] + v * m[3];
+          else if (free < dt) m = rope(free, k, s.weight, goal);
         }
+        const off = part[i] - to;
+        const v = speed[i];
+        part[i] = to + off * m[0] + v * m[1];
+        speed[i] = off * m[2] + v * m[3];
         sum += part[i];
         unrest = Math.max(unrest, Math.abs(part[i] - goal), Math.abs(speed[i]) * 0.1);
       }
@@ -261,8 +293,8 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
     const ironed = smooth(0, 0.35, e);
     const arced = smooth(lerp(0.75, 0.3, loose), lerp(1, 0.75, loose), e);
     // The ripple itself, seen as the bulge it makes in the lines
-    const front = t * RIPPLE;
-    const swell = goal ? 13 * Math.max(0, 1 - t / 0.7) : 0;
+    const front = slip * RIPPLE;
+    const swell = goal && !start ? 13 * Math.max(0, 1 - slip / 0.7) : 0;
 
     strands.forEach((s, n) => {
       const edge = edges[s.edge];
@@ -324,7 +356,7 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
       dots.shape.set([x, y, node.size * (1 + 0.9 * e), 0.35 * smooth(0, 0.3, e)], i * 4);
       // Each gives way to its project as that lands, and is back the moment it folds
       const landed = arrivals[node.id];
-      const shown = goal ? 1 - smooth(landed, landed + 0.2, t) : smooth(0, 0.1, t);
+      const shown = goal && hand === null ? 1 - smooth(landed, landed + 0.2, t) : 1 - smooth(0.95, 1, e);
       dots.color.set([...node.color, 255 * shown * left], i * 4);
     });
 
@@ -333,10 +365,29 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
 
   return {
     turn,
+    hold,
+    pulled,
+    reached,
     step,
     render,
+    /** The side it set off from */
+    start,
+    /** How much larger the web is up close than on the chart */
+    zoom,
     /** Where the chart is: scaled by `zoom` about a fixed point */
     camera: () => ({ x: fx, y: fy, zoom: zoom ** e, e }),
+    /** Where the web is, as a matrix from its place up close */
+    web: () => {
+      const [sx, sy] = [(mark.w / w) ** (1 - e), (mark.h / h) ** (1 - e)];
+      const z = zoom ** e;
+      return [sx, 0, 0, sy, fx + (cx - fx) * z - (w / 2) * sx, fy + (cy - fy) * z - (h / 2) * sy];
+    },
+    get goal() {
+      return goal;
+    },
+    get held() {
+      return hand !== null;
+    },
     /** Whether the camera and every line have stopped */
     atRest: () => t >= span && unrest < 0.0015,
     get arrivals() {

@@ -1,16 +1,10 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
 import { reducedMotion, useChart } from '@/components/chart/chart-state';
 import { PROJECTS } from '@/data/projects';
 import { useView, type View } from '@/hooks/use-view';
 import { createCrossing, type Crossing } from './crossing';
+import { watchHand } from './hand';
 import { drawPlan } from './plan';
 import { createStrokes, type Strokes } from './strokes';
 
@@ -27,41 +21,57 @@ export interface Timing {
 /** Seconds a connection takes to cool from a swell line into its resting look */
 const COOL = 0.8;
 
+/** Let go this far into its grip or farther, and the zoom goes on. Short of it, it springs back. */
+const ENOUGH = 0.45;
+
 /** A link straight to the web skips the zoom, and the projects show one after another */
 const DIRECT: Timing = {
   arrivals: Object.fromEntries(PROJECTS.map((p, i) => [p.id, i * 60])),
   settle: 0,
 };
+/** and its connections after them, ms */
+const DIRECT_LINES = 1700;
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
 
+const other = (side: View): View => (side === 'web' ? 'water' : 'web');
+
 /** The web's own connections, on the map and between the cards */
 const linesOf = (web: HTMLElement) =>
   web.querySelectorAll<HTMLElement>('[data-slot=web-lines]');
 
-/** Follows the view in the URL, and runs the zoom whenever it changes. */
+/** Follows the view in the URL, and runs the zoom whenever it changes or a hand pulls at it. */
 export function useZoom(refs: {
+  stage: RefObject<HTMLDivElement | null>;
   water: RefObject<HTMLDivElement | null>;
   web: RefObject<HTMLDivElement | null>;
   canvas: RefObject<HTMLCanvasElement | null>;
 }) {
-  const { water, web, canvas } = refs;
-  const { view } = useView();
+  const { stage, water, web, canvas } = refs;
+  const { view, go } = useView();
   const { zoom, layout, report } = useChart();
 
   const [phase, setPhase] = useState<Phase | null>(null);
+  const [held, setHeld] = useState(false);
   const [timing, setTiming] = useState(DIRECT);
   /** How often each side has been opened: text decodes again on every visit */
   const [visits, setVisits] = useState({ water: 1, web: 0 });
 
+  /** The side it rests on, or is on its way to */
   const shown = useRef<View | null>(null);
   const strokes = useRef<Strokes | null>(null);
   const crossing = useRef<Crossing | null>(null);
+  /** A hand has let go of the crossing for good, and the view is about to change */
+  const parted = useRef(false);
   /** How far the web's own lines have taken over from the moving ones */
   const cooled = useRef(0);
+  const raf = useRef(0);
+  const ready = layout !== null;
+  const charted = useRef(ready);
+  charted.current = ready;
 
   /**
    * Put the water where the camera says. It grows past the edges of the page and thins out.
@@ -71,11 +81,8 @@ export function useZoom(refs: {
   const move = useCallback(
     (e: number, lens?: { x: number; y: number; zoom: number }) => {
       const layer = water.current!;
-      const [chart, content] = layer.querySelectorAll<HTMLElement>('[data-sheet]');
-      for (const [sheet, opacity] of [
-        [chart, 1 - smooth(0.1, 0.6, e)],
-        [content, 1 - smooth(0, 0.22, e)],
-      ] as const) {
+      for (const sheet of layer.querySelectorAll<HTMLElement>('[data-sheet]')) {
+        const opacity = 1 - (sheet.dataset.sheet === 'chart' ? smooth(0.08, 0.5, e) : smooth(0, 0.2, e));
         const { style } = sheet;
         const seen = opacity > 0;
         style.willChange = lens ? 'transform, opacity' : '';
@@ -88,6 +95,18 @@ export function useZoom(refs: {
       }
     },
     [water],
+  );
+
+  /** On the way out the projects go with the camera, and thin out. Coming in, they land in place. */
+  const trail = useCallback(
+    (run: Crossing | null) => {
+      const { style } = web.current!;
+      const out = run?.start === 1;
+      style.transform = out ? `matrix(${run.web().join()})` : '';
+      style.transformOrigin = out ? '0 0' : '';
+      style.opacity = out ? String(smooth(0.72, 0.97, run.camera().e)) : '';
+    },
+    [web],
   );
 
   /** Take the lines off the chart and work out where each one goes */
@@ -114,10 +133,10 @@ export function useZoom(refs: {
   }, [canvas]);
 
   // A dry run, unseen, so the first press does not wait for everything to be compiled
-  const ready = layout !== null && report !== null;
+  const swell = report !== null;
   useEffect(() => {
-    if (!ready || reducedMotion()) return;
-    let raf = 0;
+    if (!ready || !swell || reducedMotion()) return;
+    let dry = 0;
     const timer = setTimeout(() => {
       if (crossing.current || !water.current?.clientWidth) return;
       strokes.current ??= createStrokes(canvas.current!);
@@ -125,52 +144,99 @@ export function useZoom(refs: {
       const run = prepare(0);
       run.turn(1);
       let left = 40;
-      raf = requestAnimationFrame(function frame() {
+      dry = requestAnimationFrame(function frame() {
         if (crossing.current) return;
         run.step(1 / 60);
         // Fully cooled, so there is nothing to see
         strokes.current?.draw(run.render(1));
-        if (--left > 0) raf = requestAnimationFrame(frame);
+        if (--left > 0) dry = requestAnimationFrame(frame);
         else strokes.current?.clear();
       });
     }, 1200);
     return () => {
       clearTimeout(timer);
-      cancelAnimationFrame(raf);
+      cancelAnimationFrame(dry);
     };
-  }, [ready, water, canvas, prepare]);
+  }, [ready, swell, water, canvas, prepare]);
 
   /** Come to rest on one side */
   const rest = useCallback(
     (side: View) => {
       const goal = side === 'web' ? 1 : 0;
+      cancelAnimationFrame(raf.current);
       crossing.current = null;
-      cooled.current = goal;
+      parted.current = false;
       zoom.lent = zoom.away = goal === 1;
       linesOf(web.current!).forEach((el) => (el.style.opacity = ''));
       move(goal);
+      trail(null);
+      setHeld(false);
       setPhase(side);
+      // The chart needs a frame to pick its lines back up
+      requestAnimationFrame(() => !crossing.current && strokes.current?.clear());
     },
-    [web, move, zoom],
+    [web, move, trail, zoom],
   );
+
+  /** Leave the side it is resting on. Null where there can be no zoom, only a cut. */
+  const leave = useCallback(
+    (side: View) => {
+      strokes.current ??= createStrokes(canvas.current!);
+      if (reducedMotion() || !strokes.current || !charted.current) return null;
+      zoom.near = false;
+      zoom.away = false;
+      if (side === 'water') web.current!.scrollTop = 0;
+      const run = (crossing.current = prepare(side === 'web' ? 1 : 0));
+      // From the next frame on, the chart leaves its lines to us
+      zoom.lent = true;
+
+      const lines = linesOf(web.current!);
+      cooled.current = run.start;
+      const cool = () => lines.forEach((el) => (el.style.opacity = String(cooled.current)));
+      cool();
+      const { clientWidth, clientHeight } = water.current!;
+      let last: number | null = null;
+      let greeted = false;
+      raf.current = requestAnimationFrame(function frame(now) {
+        const dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
+        last = now;
+        run.step(dt);
+
+        const want = run.held
+          ? run.start * (1 - smooth(0, 0.4, run.pulled()))
+          : run.goal * Math.max(cooled.current, smooth(run.span - 0.1, run.span + COOL, run.time));
+        cooled.current += Math.max(-dt / 0.16, Math.min(dt / 0.3, want - cooled.current));
+        cool();
+
+        const resized =
+          water.current!.clientWidth !== clientWidth || water.current!.clientHeight !== clientHeight;
+        const done = run.goal ? run.time > run.span + COOL + 0.1 : run.atRest();
+        if (resized || (done && !run.held)) return rest(shown.current!);
+
+        const camera = run.camera();
+        move(camera.e, camera);
+        trail(run);
+        strokes.current?.draw(run.render(cooled.current));
+        if (!run.goal && !run.held && !greeted && camera.e < 0.3) {
+          greeted = true;
+          setVisits((v) => ({ ...v, water: v.water + 1 }));
+        }
+        raf.current = requestAnimationFrame(frame);
+      });
+      return run;
+    },
+    [water, web, canvas, move, trail, prepare, rest, zoom],
+  );
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
 
   const start = useCallback(
     (next: View) => {
       const goal = next === 'web' ? 1 : 0;
-      zoom.near = false;
-      zoom.away = false;
-      strokes.current ??= createStrokes(canvas.current!);
-      if (reducedMotion() || !strokes.current) return rest(next);
-
-      let run = crossing.current;
-      if (!run) {
-        if (goal) web.current!.scrollTop = 0;
-        run = crossing.current = prepare(goal ? 0 : 1);
-        cooled.current = goal ? 0 : 1;
-      }
-      // From the next frame on, the chart leaves its lines to us
-      zoom.lent = true;
+      const run = crossing.current ?? leave(other(next));
+      if (!run) return rest(next);
       run.turn(goal);
+      parted.current = false;
+      setHeld(false);
       if (goal) {
         const ms = (s: number) => Math.round(s * 1000);
         setTiming({
@@ -180,7 +246,7 @@ export function useZoom(refs: {
       }
       setPhase(goal ? 'in' : 'out');
     },
-    [web, canvas, prepare, rest, zoom],
+    [leave, rest],
   );
 
   useEffect(() => {
@@ -189,59 +255,53 @@ export function useZoom(refs: {
     shown.current = view;
     if (view === 'web') setVisits((v) => ({ ...v, web: v.web + 1 }));
     if (!first) return start(view);
+    delete document.documentElement.dataset.view;
     zoom.away = view === 'web';
     move(view === 'web' ? 1 : 0);
-    delete document.documentElement.dataset.view;
-    setPhase(view === 'web' && !reducedMotion() ? 'in' : view);
-  }, [view, start, move, zoom]);
+    if (view === 'water' || reducedMotion()) return setPhase(view);
+    setPhase('in');
+    for (const el of linesOf(web.current!)) {
+      el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], DIRECT_LINES);
+    }
+    const timer = setTimeout(() => setPhase((p) => (p === 'in' ? 'web' : p)), DIRECT_LINES);
+    return () => clearTimeout(timer);
+  }, [view, start, move, web, zoom]);
 
-  // One frame at a time, starting before the web first shows
-  useLayoutEffect(() => {
-    if (phase !== 'in' && phase !== 'out') return;
-    const goal = phase === 'in' ? 1 : 0;
-    const lines = linesOf(web.current!);
-    const cool = () => lines.forEach((el) => (el.style.opacity = String(cooled.current)));
-    cool();
-    const { clientWidth, clientHeight } = water.current!;
-    let last: number | null = null;
-    let waited = 0;
-    let greeted = false;
-    let raf = requestAnimationFrame(function frame(now) {
-      const run = crossing.current;
-      const dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
-      last = now;
-      waited += dt;
-      run?.step(dt);
+  // Scroll or pinch, and the zoom goes with the hand: a little way and it springs back, far
+  // enough and it goes on by itself
+  const now = useRef(phase);
+  now.current = phase;
+  useEffect(
+    () =>
+      watchHand(stage.current!, {
+        way: () => (parted.current ? null : now.current === 'web' ? 'out' : now.current === 'water' ? 'in' : null),
+        scroller: () => web.current!,
+        pull(amount) {
+          const side = shown.current!;
+          if (parted.current || (now.current !== 'web' && now.current !== 'water')) return;
+          const run = crossing.current ?? leave(side);
+          const far = run ? run.pulled() >= 1 : Math.abs(amount) > 0.6;
+          if (far) {
+            parted.current = true;
+            return go(other(side));
+          }
+          if (!run) return;
+          run.hold(run.start + amount / Math.log(run.zoom));
+          setHeld(true);
+        },
+        drop() {
+          const run = crossing.current;
+          if (!run?.held || parted.current) return;
+          if (run.reached() > ENOUGH) {
+            parted.current = true;
+            return go(other(shown.current!));
+          }
+          run.turn(run.start);
+          setHeld(false);
+        },
+      }),
+    [stage, web, leave, go],
+  );
 
-      const span = run?.span ?? 0.9;
-      const time = run?.time ?? waited;
-      const want = goal ? smooth(span - 0.1, span + COOL, time) : 0;
-      cooled.current += Math.max(-dt / 0.16, Math.min(dt / 0.3, want - cooled.current));
-      cool();
-
-      const resized =
-        water.current!.clientWidth !== clientWidth || water.current!.clientHeight !== clientHeight;
-      const done = goal ? time > span + COOL + 0.1 : !run || run.atRest();
-      if (done || (run && resized)) {
-        rest(goal ? 'web' : 'water');
-        // The chart needs a frame to pick its lines back up
-        requestAnimationFrame(() => strokes.current?.clear());
-        return;
-      }
-
-      if (run) {
-        const camera = run.camera();
-        move(camera.e, camera);
-        strokes.current?.draw(run.render(cooled.current));
-        if (!goal && !greeted && camera.e < 0.3) {
-          greeted = true;
-          setVisits((v) => ({ ...v, water: v.water + 1 }));
-        }
-      }
-      raf = requestAnimationFrame(frame);
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [phase, water, web, move, rest]);
-
-  return { phase: phase ?? 'water', timing, visits };
+  return { phase: phase ?? 'water', held, timing, visits };
 }

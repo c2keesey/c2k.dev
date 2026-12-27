@@ -1,7 +1,7 @@
 import { TRAVEL, type Swell } from '@/lib/voyage';
 import { readTime, type Field } from './field';
 import type { Rect } from './frame';
-import { parting, type Knot, type Ripple } from './knot';
+import { rippled, type Ripple } from './ripple';
 
 /** Every traced line has this many points, evenly spaced along it */
 export const POINTS = 96;
@@ -32,7 +32,6 @@ export interface Water {
   now: number;
   /** Seconds, for the drift */
   clock: number;
-  knot: Knot;
   ripple: Ripple;
 }
 
@@ -47,7 +46,7 @@ const ramp = (a: number, b: number, x: number) => {
  * walk the grid for each swell's own travel time, then join up the pieces.
  */
 export function traceLines(water: Water, view: Rect): Line[] {
-  const { field, swells, now, clock, period, clear, knot, ripple } = water;
+  const { field, swells, now, clock, period, clear, ripple } = water;
   const { cell, origin, data } = field;
   const c0 = Math.max(0, Math.floor((view.x - origin) / cell) - 6);
   const r0 = Math.max(0, Math.floor((view.y - origin) / cell) - 6);
@@ -55,9 +54,8 @@ export function traceLines(water: Water, view: Rect): Line[] {
   const rows = Math.min(field.rows, Math.ceil((view.y + view.h - origin) / cell) + 6) - r0;
   if (cols < 3 || rows < 3) return [];
 
-  // Travel time as drawn: parted around the mark, and drifting
+  // Travel time as drawn: rippled, and drifting
   const time = new Float32Array(cols * rows);
-  const middle = readTime(field, knot.x, knot.y);
   const drift = (x: number, y: number) =>
     Math.sin(x * 0.013 + y * 0.021 + clock * 0.5) + Math.sin(y * 0.034 - x * 0.008 - clock * 0.37);
   for (let r = 0; r < rows; r++) {
@@ -69,12 +67,8 @@ export function traceLines(water: Water, view: Rect): Line[] {
         time[r * cols + c] = NaN; // land
         continue;
       }
-      const [dx, dy] = [x - knot.x, y - knot.y];
-      const k = parting(knot, ripple, dx, dy);
-      const t = readTime(field, knot.x + dx * k, knot.y + dy * k);
-      // Dead still inside the mark, so lines run round its edge and never through it
-      const calm = (dx / knot.rx) ** 2 + (dy / knot.ry) ** 2 < 1;
-      time[r * cols + c] = calm ? middle : t + drift(x, y) * 0.55 * data[from + 2];
+      const t = readTime(field, ...rippled(ripple, x, y));
+      time[r * cols + c] = t + drift(x, y) * 0.55 * data[from + 2];
     }
   }
 
@@ -179,7 +173,7 @@ export function traceLines(water: Water, view: Rect): Line[] {
         (0.3 + 1.35 * weight) * stand,
         Math.max(0.3 + 0.35 * weight, (gap / Math.max(1e-5, data[i + 2])) * 0.5 - 0.5),
       );
-      let quiet = ramp(1, 1.06, Math.hypot((x - knot.x) / knot.rx, (y - knot.y) / knot.ry));
+      let quiet = 1;
       for (const b of clear) {
         const away = Math.hypot(Math.max(b.x - x, x - b.x - b.w, 0), Math.max(b.y - y, y - b.y - b.h, 0));
         quiet = Math.min(quiet, 0.12 + 0.88 * ramp(0, 64, away));

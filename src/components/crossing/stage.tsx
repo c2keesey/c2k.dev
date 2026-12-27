@@ -11,7 +11,6 @@ import {
 import { PanelContext } from '@/components/site/scramble';
 import { useView } from '@/hooks/use-view';
 import { cn } from '@/lib/utils';
-import { ChartMark } from './chart-mark';
 import { useZoom, type Phase, type Timing } from './use-zoom';
 
 export interface WebState extends Timing {
@@ -20,7 +19,7 @@ export interface WebState extends Timing {
 
 /** For what surrounds the projects: comes up as they land, goes first */
 export const RISE =
-  'transition-opacity duration-700 ease-out group-data-[phase=water]/stage:opacity-0 group-data-[phase=in]/stage:delay-(--rise) group-data-[phase=out]/stage:opacity-0 group-data-[phase=out]/stage:duration-200';
+  'transition-opacity duration-700 ease-out group-data-[phase=water]/stage:opacity-0 group-data-[phase=in]/stage:delay-(--rise) group-data-[phase=out]/stage:opacity-0 group-data-[phase=out]/stage:duration-200 group-data-[held]/stage:opacity-0 group-data-[held]/stage:duration-200';
 
 const LAYER =
   'absolute inset-0 overflow-x-hidden overflow-y-auto [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]';
@@ -42,10 +41,11 @@ export function Stage({
 }) {
   const { go } = useView();
   const panel = useContext(PanelContext);
+  const stage = useRef<HTMLDivElement>(null);
   const waterLayer = useRef<HTMLDivElement>(null);
   const webLayer = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const { phase, timing, visits } = useZoom({ water: waterLayer, web: webLayer, canvas });
+  const { phase, held, timing, visits } = useZoom({ stage, water: waterLayer, web: webLayer, canvas });
   const inWeb = phase === 'in' || phase === 'web';
   const moving = phase === 'in' || phase === 'out';
 
@@ -91,7 +91,7 @@ export function Stage({
     const from = last.current;
     last.current = phase;
     if (from === phase || moving || timing.settle === 0) return;
-    const [here, there] = phase === 'web' ? ['chart-mark', 'web-mark'] : ['web-mark', 'chart-mark'];
+    const [here, there] = phase === 'web' ? ['way-out', 'web-mark'] : ['web-mark', 'way-out'];
     const on = document.activeElement;
     if (on && on !== document.body && !on.matches(`[data-slot=${there}]`)) return;
     document.querySelector<HTMLElement>(`[data-slot=${here}]`)?.focus({ preventScroll: true });
@@ -99,7 +99,9 @@ export function Stage({
 
   return (
     <div
+      ref={stage}
       data-phase={phase}
+      data-held={held || undefined}
       style={{ '--rise': `${Math.round(timing.settle * 0.6)}ms` } as CSSProperties}
       className="group/stage relative h-full overflow-hidden"
     >
@@ -126,18 +128,43 @@ export function Stage({
           className={cn(
             LAYER,
             'group-data-[phase=water]/stage:invisible lg:overflow-hidden',
-            !awake && 'pointer-events-none',
+            (!awake || held) && 'pointer-events-none',
           )}
         >
           {web({ phase, ...timing })}
         </div>
-        <ChartMark
+        <WayOut
           className={cn(
-            'absolute top-2.5 left-8 z-12 group-data-[phase=water]/stage:invisible max-lg:top-auto max-lg:bottom-[calc(1.5rem+var(--dock,0px))] max-lg:left-1/2 max-lg:-translate-x-1/2',
+            'absolute bottom-[calc(1rem+var(--dock,0px))] left-1/2 z-12 -translate-x-1/2 group-data-[phase=water]/stage:invisible',
             RISE,
           )}
         />
       </PanelContext>
     </div>
+  );
+}
+
+/** Says how to get back to the water, and does it when pressed */
+function WayOut({ className }: { className?: string }) {
+  const { go } = useView();
+  return (
+    <button
+      type="button"
+      data-slot="way-out"
+      aria-label="Zoom out, back to the water"
+      onClick={() => go('water')}
+      className={cn(
+        'group/out flex cursor-zoom-out items-center gap-2 rounded-full border border-transparent px-3 py-1.5 font-mono text-[0.625rem] whitespace-nowrap text-fg-tertiary outline-none [-webkit-tap-highlight-color:transparent] hover:text-foreground focus-visible:border-purple max-lg:border-glass-border max-lg:bg-glass-heavy max-lg:py-2.5 max-lg:text-[0.7rem] max-lg:backdrop-blur-[12px]',
+        className,
+      )}
+    >
+      <svg aria-hidden="true" viewBox="0 0 22 12" className="h-3 w-5.5 fill-none stroke-(--swell-mid)" strokeLinecap="round">
+        <path d="M1 10Q8 7 11 9T21 8" className="stroke-orange" />
+        <path d="M1 6Q7 3 11 5T21 4" />
+        <path d="M1 2.5Q7 0 11 1.7T21 1" className="stroke-purple" />
+      </svg>
+      <span className="[@media(hover:none)]:hidden">scroll to zoom out</span>
+      <span className="[@media(hover:hover)]:hidden">pinch to zoom out</span>
+    </button>
   );
 }

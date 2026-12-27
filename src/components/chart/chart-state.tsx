@@ -26,11 +26,13 @@ export interface ChartState {
   /** Where everything on the chart is, once it has been solved */
   layout: Layout | null;
   setLayout: (layout: Layout) => void;
+  /** The space taken by names riding in on the swells */
+  riders: { current: Rect[] };
   /** Called after the offset or focus changes */
   subscribe: (listener: () => void) => () => void;
   /** For the zoom into the project web */
   zoom: {
-    /** The pointer is on the web's mark */
+    /** The pointer is on the little web at home */
     near: boolean;
     /** The lines have left the chart: draw the water without them */
     lent: boolean;
@@ -54,6 +56,7 @@ export function ChartProvider({ children }: { children: ReactNode }) {
   const [layout, setLayout] = useState<Layout | null>(null);
   const offset = useRef(0);
   const focus = useRef<Focus>(undefined);
+  const riders = useRef<Rect[]>([]);
   const listeners = useRef(new Set<() => void>());
   const zoom = useRef<ChartState['zoom']>({
     near: false, lent: false, away: false, trace: () => [],
@@ -127,7 +130,7 @@ export function ChartProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     () => ({
-      report, swells: report?.swells ?? NONE, offset, focus, layout, setLayout, zoom, ...controls,
+      report, swells: report?.swells ?? NONE, offset, focus, riders, layout, setLayout, zoom, ...controls,
     }),
     [report, layout, zoom, controls],
   );

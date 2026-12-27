@@ -9,8 +9,9 @@ import {
   coast, fathoms, fromLatLon, loadDepths, soundings, toMatrix, toPage, toPath,
   type Frame, type Rect,
 } from './frame';
-import { CALM, createKnot, part, type Knot } from './knot';
 import { createLabels } from './labels';
+import { BUOY, HOME, OFFICE, PLACES, type Place } from './places';
+import { CALM, createRipples } from './ripple';
 import { traceLines } from './trace';
 import { createWater, type Water } from './water';
 
@@ -18,33 +19,8 @@ import { createWater, type Water } from './water';
 const COAST = toPath(coast, true);
 const FATHOMS = Object.entries(fathoms).map(([fm, lines]) => ({ fm: Number(fm), d: toPath(lines) }));
 
-const BUOY = fromLatLon(37.788, -122.634);
-const HOME = fromLatLon(37.7555, -122.4985);
-
 /** Typical for this coast, when the buoy is silent */
 const USUAL = { from: 290, period: 13 };
-
-interface Place {
-  name: string;
-  lat: number;
-  lon: number;
-  water?: boolean;
-  anchor?: 'start' | 'middle' | 'end';
-}
-
-const PLACES: Place[] = [
-  { name: 'Farallon Islands', lat: 37.672, lon: -123.0, water: true },
-  { name: 'Fourfathom Bank', lat: 37.822, lon: -122.6, water: true },
-  { name: 'San Francisco Bar', lat: 37.742, lon: -122.605, water: true },
-  { name: 'Golden Gate', lat: 37.8135, lon: -122.497, water: true },
-  { name: 'Point Reyes', lat: 38.02, lon: -122.96 },
-  { name: 'Bolinas', lat: 37.918, lon: -122.69, anchor: 'start' },
-  { name: 'Marin Headlands', lat: 37.842, lon: -122.53, anchor: 'start' },
-  { name: 'Ocean Beach', lat: 37.728, lon: -122.501, anchor: 'start' },
-  { name: 'Pacifica', lat: 37.61, lon: -122.488, anchor: 'start' },
-  { name: 'Montara', lat: 37.54, lon: -122.505, anchor: 'start' },
-  { name: 'Mavericks', lat: 37.492, lon: -122.512, water: true, anchor: 'end' },
-];
 
 export interface Layout {
   frame: Frame;
@@ -55,9 +31,17 @@ export interface Layout {
   print: Rect[];
   /** What sits on open water, for the swell lines to keep out of */
   clear: Rect[];
-  /** The project web's mark, which they part around */
-  knot: Knot;
+  /** The open water that the week's work is named on */
+  sea: Rect;
+  /** Where the project web and the company sit */
+  home: Point;
+  office: Point;
   field: Field;
+}
+
+interface Point {
+  x: number;
+  y: number;
 }
 
 function measure(root: HTMLElement): Omit<Layout, 'field'> {
@@ -70,39 +54,40 @@ function measure(root: HTMLElement): Omit<Layout, 'field'> {
   const w = root.offsetWidth;
   const h = root.offsetHeight;
   const blocks = rects('[data-chart-block]');
-  const ashore = rects('[data-chart-block="ashore"]')[0];
   // Wide pages read west to east. Narrow ones turn the chart, so scrolling heads for shore.
   const wide = w >= 1280;
-  const y = wide ? Math.min(h, 860) * 0.42 : ashore.y - 96;
+  const y = wide ? Math.min(h, 860) * 0.42 : rects('[data-chart-part="city"]')[0].y;
   const frame: Frame = wide
     ? { w, h, scale: 6400 / w, x: w * 0.615, y, up: 'north' }
     : // The Farallones are 43 km out: off the edge of a phone, but behind the name on a tablet
       { w, h, scale: w < 640 ? Math.max(4600 / y, 1900 / w) : 4000 / y, x: w * 0.42, y, up: 'west' };
-  const [mark] = rects('[data-chart-block="mark"]');
+  const spot = (place: [number, number]): Point => {
+    const [px, py] = toPage(frame, ...place);
+    return { x: px, y: py };
+  };
+  const home = spot(HOME);
+  const office = spot(OFFICE);
   return {
-    frame,
-    blocks,
+    frame, blocks, home, office,
+    sea: rects('[data-chart-part="sea"]')[0],
     clear: rects('[data-chart-block="afloat"]'),
-    knot: { x: mark.x + mark.w / 2, y: mark.y + mark.h / 2, rx: mark.w / 2, ry: mark.h / 2 },
-    ...setType(frame, blocks),
+    ...setType(frame, blocks, home, office),
   };
 }
-
-/** Travel time, depth and |∇T| under a point on the page, as the lines are drawn */
-export const readChart = ({ field, knot }: Layout, x: number, y: number) =>
-  readField(field, ...part(knot, CALM, x, y));
 
 /** Whether a point is on the page and off the cards */
 const isOpen = (f: Frame, blocks: Rect[], x: number, y: number) =>
   x > 8 && y > 14 && x < f.w - 8 && y < f.h - 8 && !blocks.some((b) => inside(b, x, y, 3));
 
-function setType(frame: Frame, blocks: Rect[]): Pick<Layout, 'names' | 'print'> {
+function setType(
+  frame: Frame, blocks: Rect[], home: Point, office: Point,
+): Pick<Layout, 'names' | 'print'> {
   const names: Layout['names'] = [];
   const [bx, by] = toPage(frame, ...BUOY);
-  const [hx, hy] = toPage(frame, ...HOME);
   const print: Rect[] = [
     { x: bx - 8, y: by - 10, w: 84, h: 20 },
-    { x: hx - 8, y: hy - 10, w: 92, h: 20 },
+    { x: home.x - 26, y: home.y - 32, w: 150, h: 66 },
+    { x: office.x - 10, y: office.y - 48, w: 120, h: 58 },
   ];
   for (const place of PLACES) {
     const [x, y] = toPage(frame, ...fromLatLon(place.lat, place.lon));
@@ -157,7 +142,7 @@ interface Tag {
 }
 
 export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | null> }) {
-  const { swells, report, offset, focus, layout, setLayout, zoom, subscribe } = useChart();
+  const { swells, report, offset, focus, riders, layout, setLayout, zoom, subscribe } = useChart();
   const { active } = useContext(PanelContext);
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef<SVGGElement>(null);
@@ -204,9 +189,9 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
   // Hand everything to the water, then draw while the page is on screen
   useEffect(() => {
     if (!layout) return;
-    const { frame, field, clear, knot: rest } = layout;
+    const { frame, field, clear, home } = layout;
     const still = reducedMotion();
-    const knot = createKnot(rest);
+    const ripples = createRipples(home);
     const el = canvas.current!;
     const load = () => {
       const w = (water.current ??= createWater(el));
@@ -224,14 +209,14 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
         return age > 0 ? sum + (0.25 + s.commits / 14) * Math.exp(-age / (0.35 * DAY)) : sum;
       }, 0);
 
-    const label = createLabels(labels.current!, layout, swells);
+    const label = createLabels(labels.current!, layout, swells, riders);
     /** What the water is doing this instant, for drawing it and for tracing it */
     const read = () => {
       const clock = still ? 0 : performance.now() / 1000;
       return {
         now: Date.now() + offset.current,
         clock,
-        ...(still ? { knot: rest, ripple: CALM } : knot.at(clock, zoom.near)),
+        ripple: still ? CALM : ripples.at(clock, zoom.near),
       };
     };
     const draw = () => {
@@ -254,7 +239,7 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
     // The drift is slow, so half the frames do unless the lines are moving too. During the
     // zoom they are not ours, and the frames are better spent on it.
     const loop = (time = 0) => {
-      const lively = !zoom.lent && (offset.current !== shown || knot.lively);
+      const lively = !zoom.lent && (offset.current !== shown || ripples.lively);
       const due = lively || zoom.lent !== lent || time - last > 30;
       if (due && !zoom.away) {
         last = time;
@@ -297,7 +282,7 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       el.removeEventListener('webglcontextlost', lost);
       el.removeEventListener('webglcontextrestored', restored);
     };
-  }, [layout, swells, groups, period, active, offset, focus, zoom, subscribe]);
+  }, [layout, swells, groups, period, active, offset, focus, riders, zoom, subscribe]);
 
   /** The swell whose line runs under the pointer */
   const pick = (e: PointerEvent) => {
@@ -305,7 +290,7 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
     const box = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - box.left;
     const y = e.clientY - box.top;
-    const [t, depth, grad] = readChart(layout, x, y);
+    const [t, depth, grad] = readField(layout.field, x, y);
     const sent = Date.now() + offset.current - t * TRAVEL;
     const reach = (e.pointerType === 'touch' ? 22 : 12) * grad * TRAVEL;
     let best = -1;
@@ -392,7 +377,6 @@ function Ashore({ layout: { frame, blocks, names } }: { layout: Layout }) {
   const { report } = useChart();
   const buoy = report?.buoy;
   const [bx, by] = toPage(frame, ...BUOY);
-  const [hx, hy] = toPage(frame, ...HOME);
   return (
     <svg aria-hidden="true" className="absolute inset-0 size-full">
       <path
@@ -418,17 +402,6 @@ function Ashore({ layout: { frame, blocks, names } }: { layout: Layout }) {
             {name}
           </text>
       ))}
-      {isOpen(frame, blocks, hx, hy) && (
-        <g transform={`translate(${hx} ${hy})`}>
-          <circle r="2.5" fill="var(--orange)" />
-          <circle r="6" fill="none" stroke="var(--orange)" strokeOpacity="0.5" />
-          {isOpen(frame, blocks, hx + 84, hy) && (
-            <text x="12" y="4" className="fill-fg-secondary text-[11px]" stroke="var(--chart-land)" {...HALO}>
-              Outer Sunset
-            </text>
-          )}
-        </g>
-      )}
       {isOpen(frame, blocks, bx, by) && (
         <g transform={`translate(${bx} ${by})`} className="text-[10px]">
           <circle r="3" fill="var(--background)" stroke="var(--orange)" strokeWidth="1.5" />

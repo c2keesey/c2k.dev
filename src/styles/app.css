@@ -318,6 +318,16 @@
   opacity: 0.15;
 }
 
+/* Type on a chart breaks the lines it crosses */
+@utility halo {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 4px var(--background);
+}
+@utility halo-land {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 4px var(--chart-land);
+}
+
 /* The swell chart's clock: a needle over the landing bars */
 .chart-clock {
   appearance: none;

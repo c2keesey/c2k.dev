@@ -45,4 +45,25 @@ function DialogContent({
   );
 }
 
-export { Dialog, DialogTrigger, DialogClose, DialogTitle, DialogContent };
+/** Content that opens in place inside `container`, with nothing behind it. For `modal={false}`. */
+function DialogPanel({
+  className,
+  container,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Content> & { container: HTMLElement }) {
+  return (
+    <DialogPrimitive.Portal container={container}>
+      <DialogPrimitive.Content
+        data-slot="dialog-panel"
+        aria-describedby={undefined}
+        className={cn(
+          'absolute outline-none duration-300 ease-snap data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-5 data-[state=closed]:duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-5 motion-reduce:animate-none!',
+          className,
+        )}
+        {...props}
+      />
+    </DialogPrimitive.Portal>
+  );
+}
+
+export { Dialog, DialogTrigger, DialogClose, DialogTitle, DialogContent, DialogPanel };

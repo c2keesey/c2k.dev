@@ -1,16 +1,16 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { Building } from '@/components/chart/building';
 import { ChartProvider } from '@/components/chart/chart-state';
+import { Company } from '@/components/chart/company';
 import { Forecast } from '@/components/chart/forecast';
 import { SwellChart } from '@/components/chart/swell-chart';
 import { Stage } from '@/components/crossing/stage';
 import { WebMark } from '@/components/crossing/web-mark';
 import { DesktopNetwork } from '@/components/network/desktop-network';
 import { MobileNetwork } from '@/components/network/mobile-network';
-import { MaiaShowcase } from '@/components/showcases/maia';
 import { Button } from '@/components/ui/button';
 import { idleText, scramble } from '@/lib/scramble';
-import { BuildingCard } from './building-card';
 import { RotatingQuote } from './rotating-quote';
 import { PanelContext, Scramble } from './scramble';
 import { SystemsCard } from './systems-card';
@@ -83,41 +83,38 @@ function Hero() {
 }
 
 /**
- * The home page, laid out on a chart of the water off San Francisco. What is under way
- * floats offshore; MAIA, whose map is of the same city, stands on the land.
+ * The home page, laid out on a chart of the water off San Francisco. The week's work rides
+ * in on the swells. Ashore, the project web is at home and the company at its office.
  */
 function Water() {
   const root = useRef<HTMLDivElement>(null);
   return (
-    <div ref={root} className="relative min-h-full overflow-hidden">
+    <div ref={root} className="relative grid min-h-full overflow-hidden">
       <SwellChart root={root} />
       <div
         data-sheet="content"
-        className="pointer-events-none relative mx-auto flex min-h-[inherit] max-w-[720px] flex-col gap-6 px-6 pt-12 pb-10 *:pointer-events-none xl:grid xl:max-w-none xl:grid-cols-[400px_minmax(0,1fr)_400px] xl:gap-10 xl:px-10 xl:pt-10 xl:pb-6 **:data-chart-block:pointer-events-auto"
+        className="pointer-events-none relative mx-auto flex w-full max-w-[720px] min-w-0 flex-col px-6 pt-8 *:pointer-events-none xl:grid xl:max-w-none xl:grid-cols-[400px_330px] xl:grid-rows-[auto_minmax(200px,1fr)_auto_auto] xl:gap-x-10 xl:px-10 xl:pt-10 xl:pb-6 **:data-chart-block:pointer-events-auto"
       >
-        <div className="flex min-w-0 flex-col gap-6">
-          <section data-chart-block="afloat">
-            <Hero />
-          </section>
-          <div className="self-center xl:absolute xl:top-[54%] xl:left-[42.5%]">
-            <WebMark />
+        <section data-chart-block="afloat" className="xl:col-span-full xl:w-[400px]">
+          <Hero />
+        </section>
+        {/* Open water for the week's work. Narrow pages come to the coast and the city below it. */}
+        <div data-chart-part="sea" className="h-[300px] xl:col-start-1 xl:row-span-2 xl:mb-6 xl:h-auto" />
+        <div data-chart-part="city" className="h-[250px] xl:hidden" />
+        {/* and there the chart runs out */}
+        <div className="flex flex-1 flex-col gap-8 max-xl:-mx-[50vw] max-xl:bg-[linear-gradient(transparent,var(--background)_64px)] max-xl:px-[50vw] max-xl:pt-14 max-xl:pb-10 xl:contents">
+          <div data-chart-block="afloat" className="xl:col-start-2 xl:row-span-2 xl:row-start-3 xl:self-end">
+            <Forecast />
           </div>
-          <div data-chart-block="afloat">
-            <BuildingCard />
-          </div>
-          <div data-chart-block="afloat">
+          <div data-chart-block="afloat" className="xl:col-start-1 xl:row-start-4">
             <SystemsCard />
           </div>
         </div>
-        <div data-chart-block="afloat" className="w-full xl:max-w-[330px] xl:self-end">
-          <Forecast />
-        </div>
-        <div
-          data-chart-block="ashore"
-          className="min-w-0 self-start rounded-xl bg-(--chart-land) *:mb-0 max-xl:mt-[420px] max-xl:w-full"
-        >
-          <MaiaShowcase />
-        </div>
+      </div>
+      <div data-sheet="marks" className="pointer-events-none absolute inset-0">
+        <Building />
+        <WebMark />
+        <Company />
       </div>
     </div>
   );

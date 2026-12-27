@@ -1,7 +1,7 @@
 import { DAY, type Swell } from '@/lib/voyage';
 import type { Field } from './field';
 import type { Rect } from './frame';
-import { KNOT_GLSL, type Knot, type Ripple } from './knot';
+import { RIPPLE_GLSL, type Ripple } from './ripple';
 
 const BINS = 1024;
 
@@ -36,7 +36,7 @@ uniform float period;      // seconds between waves
 uniform float swash;       // how much has just landed
 uniform float lines;       // 0 once something else is drawing them
 out vec4 color;
-${KNOT_GLSL}
+${RIPPLE_GLSL}
 // \`way\` is the direction the swell runs here
 vec4 sampleField(vec2 p, out vec2 way) {
   vec2 g = (p - grid.x) / grid.y;
@@ -58,10 +58,10 @@ vec3 ramp(float t) {
 void main() {
   vec2 p = vec2(gl_FragCoord.x, size.y * dpr - gl_FragCoord.y) / dpr;
   vec2 way, unused;
-  vec4 f = sampleField(part(p), way);
+  vec4 f = sampleField(rippled(p), way);
   float t = f.r;
   float grad = max(f.b, 1e-5) * squeeze(p, way);
-  // The lines move aside for the mark. The bottom stays where it is.
+  // A ripple moves the lines. The bottom stays where it is.
   float depth = sampleField(p, unused).g;
 
   // The sea is never quite still
@@ -75,7 +75,6 @@ void main() {
     vec2 d = max(max(c.xy - p, p - c.xy - c.zw), 0.0);
     quiet = min(quiet, mix(0.12, 1.0, smoothstep(0.0, 64.0, length(d))));
   }
-  quiet *= smoothstep(1.0, 1.06, length((p - knot.xy) / knot.zw));
 
   // Seven days, then a last run into the Gate before the line gives out
   float reach = smoothstep(-0.03, 0.05, t) * (1.0 - smoothstep(1.0, 1.22, t));
@@ -151,7 +150,6 @@ export interface Moment {
   focus: number;
   picked: number;
   swash: number;
-  knot: Knot;
   ripple: Ripple;
   /** Whether to draw the lines, or only what the water does around them */
   lines: boolean;
@@ -182,7 +180,7 @@ export function createWater(canvas: HTMLCanvasElement) {
 
   const at = (name: string) => gl.getUniformLocation(program, name);
   const u = Object.fromEntries(
-    'size dpr grid now clock range count focus picked far mid near shallows ink tint clear swash period knot ripple lines'
+    'size dpr grid now clock range count focus picked far mid near shallows ink tint clear swash period home ripple lines'
       .split(' ')
       .map((name) => [name, at(name)]),
   );
@@ -251,14 +249,14 @@ export function createWater(canvas: HTMLCanvasElement) {
       gl.uniform1f(u.ink, ink);
       gl.uniform1f(u.tint, tint);
     },
-    draw({ now, clock, focus, picked, swash, knot, ripple, lines }: Moment) {
+    draw({ now, clock, focus, picked, swash, ripple, lines }: Moment) {
       if (!ready) return;
       gl.uniform1f(u.now, (now - epoch) / DAY);
       gl.uniform1f(u.clock, clock);
       gl.uniform1f(u.focus, focus);
       gl.uniform1f(u.picked, picked);
       gl.uniform1f(u.swash, swash);
-      gl.uniform4f(u.knot, knot.x, knot.y, knot.rx, knot.ry);
+      gl.uniform2f(u.home, ripple.x, ripple.y);
       gl.uniform3f(u.ripple, ripple.radius, ripple.width, ripple.height);
       gl.uniform1f(u.lines, lines ? 1 : 0);
       gl.clearColor(0, 0, 0, 0);
