@@ -78,6 +78,8 @@ function StatusLabel({ status, delay }: { status: ProjectStatus; delay: number }
 }
 
 const EDGE_GAP = 14;
+/** Below the title and the way back to the water, with room for the status over the card */
+const HEADER_GAP = 24;
 
 /**
  * Open a node without letting it hang off the map. Nodes sit at fixed percent
@@ -102,17 +104,20 @@ function openInside(el: HTMLElement, resting: string) {
   // top left corner in view.
   const left = area.left + EDGE_GAP - box.left;
   const right = box.right - (area.right - EDGE_GAP);
-  const top = area.top + EDGE_GAP - box.top;
+  const x = left > 0 ? left : right > 0 ? -right : 0;
+  let ceiling = area.top + EDGE_GAP;
+  for (const bar of el.closest('[data-phase]')!.querySelectorAll('[data-header]')) {
+    const { right: end, bottom: low } = bar.getBoundingClientRect();
+    if (box.left + x < end) ceiling = Math.max(ceiling, low + HEADER_GAP);
+  }
+  const top = ceiling - box.top;
   const bottom = box.bottom - (area.bottom - EDGE_GAP);
 
   el.dataset.view = resting;
   void el.offsetWidth;
   el.toggleAttribute('data-measuring', false);
 
-  shift(
-    Math.round(left > 0 ? left : right > 0 ? -right : 0),
-    Math.round(top > 0 ? top : bottom > 0 ? -bottom : 0),
-  );
+  shift(Math.round(x), Math.round(top > 0 ? top : bottom > 0 ? -bottom : 0));
   el.dataset.view = 'expanded';
 }
 

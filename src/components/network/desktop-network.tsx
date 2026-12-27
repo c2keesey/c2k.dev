@@ -218,7 +218,7 @@ export function DesktopNetwork({ phase, arrivals, settle }: WebState) {
         <div className={cn('pointer-events-none absolute inset-0 bg-[radial-gradient(circle,var(--dash-dot-grid)_1px,transparent_1px)] bg-size-[40px_40px]', RISE)} />
 
         {/* Leaves room for the way back out */}
-        <div className={cn('absolute top-4 left-34 z-12 flex items-center gap-3', RISE)}>
+        <div data-header className={cn('absolute top-4 left-34 z-12 flex items-center gap-3', RISE)}>
           <span className="font-mono text-[0.85rem] font-medium tracking-[0.14em] text-fg-tertiary [text-shadow:0_0_12px_var(--purple-glow)]">
             PROJECT NETWORK
           </span>

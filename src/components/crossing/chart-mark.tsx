@@ -160,6 +160,7 @@ export function ChartMark({ className }: { className?: string }) {
     <button
       type="button"
       data-slot="chart-mark"
+      data-header
       onClick={() => go('water')}
       onPointerEnter={() => (near.current = true)}
       onPointerLeave={() => (near.current = false)}
