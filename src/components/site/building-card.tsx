@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { useChart } from '@/components/chart/chart-state';
 import { useSiteData } from '@/hooks/use-site-data';
+import { COMPANY } from '@/lib/company';
 import { timeAgo } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
@@ -42,17 +43,19 @@ const stagger = (i: number): CSSProperties => ({ animationDelay: `${i * 120}ms` 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * Repos pushed this week, live from GitHub. Private work shows as counts, never names.
+ * Repos pushed this week, live from GitHub. Company work shows as MAIA and private work as
+ * counts, never names.
  * Pointing at a row lights its swells on the chart.
  */
 export function BuildingCard() {
   const { activity } = useSiteData();
   const { setFocus } = useChart();
   const repos = activity?.repos ?? [];
+  const company = activity?.company ?? { pushes: 0, pushedAt: '' };
   const hidden = activity?.private ?? { repos: 0, pushes: 0 };
 
   const loaded = activity !== undefined;
-  if (loaded && repos.length === 0 && hidden.repos === 0) return null;
+  if (loaded && repos.length === 0 && company.pushes === 0 && hidden.repos === 0) return null;
 
   return (
     <Card className="relative overflow-hidden bg-glass-heavy border-l-2 border-l-purple before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-[linear-gradient(90deg,var(--purple),transparent_60%)] before:opacity-50">
@@ -84,10 +87,30 @@ export function BuildingCard() {
             <span className={TIME}>{repo.pushedAt ? timeAgo(repo.pushedAt) : ''}</span>
           </a>
         ))}
-        {hidden.repos > 0 && (
+        {company.pushes > 0 && (
           <div
             className={cn(ROW, 'cursor-default')}
             style={stagger(repos.length)}
+            onPointerEnter={() => setFocus(COMPANY)}
+            onPointerLeave={() => setFocus(undefined)}
+          >
+            <span
+              className={cn(
+                DOT,
+                'bg-purple opacity-60 group-hover/row:opacity-100 group-hover/row:shadow-[0_0_6px_var(--purple-dim)]',
+              )}
+            />
+            <RowInfo
+              name={COMPANY}
+              detail={`${plural(company.pushes, 'push', 'pushes')} this week`}
+            />
+            <span className={TIME}>{timeAgo(company.pushedAt)}</span>
+          </div>
+        )}
+        {hidden.repos > 0 && (
+          <div
+            className={cn(ROW, 'cursor-default')}
+            style={stagger(repos.length + 1)}
             onPointerEnter={() => setFocus(null)}
             onPointerLeave={() => setFocus(undefined)}
           >
@@ -99,7 +122,7 @@ export function BuildingCard() {
             />
             <RowInfo
               quiet
-              name={`${repos.length > 0 ? '+ ' : ''}${plural(hidden.repos, 'private repo', 'private repos')}`}
+              name={`${repos.length + company.pushes > 0 ? '+ ' : ''}${plural(hidden.repos, 'private repo', 'private repos')}`}
               detail={`${plural(hidden.pushes, 'push', 'pushes')} this week · names redacted`}
             />
             <span className={TIME} />
