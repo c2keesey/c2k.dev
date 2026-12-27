@@ -46,7 +46,7 @@ export function StatusFooter() {
   let mood: Mood = 'offline';
   let text = 'AWAITING TELEMETRY';
   if (link === 'connecting') mood = 'connecting';
-  else if (link === 'offline') text = 'OPTIPLEX OFFLINE';
+  else if (link === 'offline') text = 'AGENT CONSOLE OFFLINE';
   else if (link === 'lost') text = 'SIGNAL LOST';
   else if (status) {
     mood = MOOD[status.overall].mood;

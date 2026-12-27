@@ -71,7 +71,7 @@ function Stat({ label, value, idle, delay }: { label: string; value?: string; id
 
 const percent = (n: number | null) => (n !== null ? `${n}%` : '--');
 
-/** Live readings from the box this site reports on. */
+/** Agent Console's live readings of the machine serving this page. */
 export function SystemsCard() {
   const { status } = useSiteData();
 

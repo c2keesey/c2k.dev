@@ -18,7 +18,7 @@ const DOT = { fill: 'currentColor', stroke: 'none' } as const;
 const PAGES: { name: string; desc: string; icon: ReactNode }[] = [
   {
     name: 'Home',
-    desc: 'My name decodes in on load, then a quote, whatever I pushed most recently, how the OptiPlex is holding up, and a piece of MAIA.',
+    desc: 'My name decodes in on load, then a quote, whatever I pushed most recently, how the machine serving this page is holding up, and a piece of MAIA.',
     icon: (
       <>
         <circle cx="8" cy="8" r="2" {...DOT} />
@@ -65,12 +65,12 @@ const HOSTING: { name: string; desc: string }[] = [
     desc: 'Astro on Bun in a Linux container I run, listening on loopback only. systemd brings it back if it falls over.',
   },
   {
-    name: 'OptiPlex',
-    desc: 'A separate box at home. The site asks its dashboard for readings over Tailscale. If the box is off, the page still loads and says so.',
+    name: 'Agent Console',
+    desc: 'Runs in the same container and writes its readings to a file once a minute. The site only ever reads that file. If the readings stop, the page still loads and says so.',
   },
 ];
 
-const OPTIPLEX = 'OptiPlex Dashboard';
+const CONSOLE = 'Agent Console';
 
 const CONNECTIONS: { name: string; route: string; desc: string }[] = [
   {
@@ -89,9 +89,9 @@ const CONNECTIONS: { name: string; route: string; desc: string }[] = [
     desc: 'Git-backed issue tracker. Tasks, bugs, and features for this site are tracked as beads with dependency chains.',
   },
   {
-    name: OPTIPLEX,
-    route: 'HARDWARE',
-    desc: 'Watches a different box from the one serving this page. CPU, memory and service counts in the status bar come from its API.',
+    name: CONSOLE,
+    route: 'AUTOMATION',
+    desc: 'Watches the container this page is served from. The CPU, memory, service and cron numbers here are its readings.',
   },
   {
     name: 'Dotfiles',
@@ -189,11 +189,11 @@ function BuildingRow() {
   );
 }
 
-/** The OptiPlex as /api/status last reported it. */
+/** The machine serving this page, as /api/status last reported it. */
 function BoxRow() {
   const { link, status } = useSiteData();
-  const parts = ['optiplex'];
-  if (link === 'offline') parts.push('offline');
+  const parts = ['this server'];
+  if (link === 'offline') parts.push('no readings');
   else if (link === 'lost') parts.push('no answer');
   else if (status) {
     const { running, total } = status.services;
@@ -301,7 +301,7 @@ export function C2kShowcase() {
               <span
                 className={cn(
                   'size-[5px] shrink-0 rounded-full',
-                  name === OPTIPLEX && link !== 'online'
+                  name === CONSOLE && link !== 'online'
                     ? 'bg-orange shadow-[0_0_4px_rgba(249,115,22,0.4)]'
                     : 'bg-green shadow-[0_0_4px_var(--green-glow)]',
                 )}

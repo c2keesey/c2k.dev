@@ -137,10 +137,11 @@ Use operational language, not generic labels:
   Proportional fonts only for paragraph descriptions in expanded cards.
 
 **Real data integration**
-- Pull from `/api/status` for uptime counter and system health
+- Pull from `/api/status` for uptime counter and system health. It reads the numbers Agent Console
+  writes to `data/public-status.json`; the site never gets that app's token, and nothing about any
+  other machine may reach the site
 - Pull from `/api/activity` for "last commit Xm ago" per project node
 - Show "LAST SYNC Xs AGO" timestamp near the dashboard title
-- Future: per-project service status from the OptiPlex dashboard
 
 **Layout zones**
 - Top row: PLATFORM (MAIA, c2k.page, Dotfiles)
