@@ -103,6 +103,8 @@ Three were built: A Horizon (wt/swell-horizon), B Chart (wt/swell-chart), C Ridg
 
 Status: B, the chart of the water off Ocean Beach (wt/swell-chart), is the base. A and C are rejected.
 
+> "we should allow my company repo pushes, just have it say MAIA but no other identifying info"
+
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
 
