@@ -72,7 +72,8 @@ function measure(root: HTMLElement): Omit<Layout, 'field'> {
   const y = wide ? Math.min(h, 860) * 0.42 : ashore.y - 96;
   const frame: Frame = wide
     ? { w, h, scale: 6400 / w, x: w * 0.615, y, up: 'north' }
-    : { w, h, scale: Math.max(4600 / y, 1900 / w), x: w * 0.42, y, up: 'west' };
+    : // The Farallones are 43 km out: off the edge of a phone, but behind the name on a tablet
+      { w, h, scale: w < 640 ? Math.max(4600 / y, 1900 / w) : 4000 / y, x: w * 0.42, y, up: 'west' };
   return { frame, blocks, clear: rects('[data-chart-block="afloat"]'), ...setType(frame, blocks) };
 }
 
@@ -418,11 +419,17 @@ function Ashore({ layout: { frame, blocks, names } }: { layout: Layout }) {
 }
 
 function SwellTag({ tag: { x, y, swell }, width }: { tag: Tag; width: number }) {
-  const left = x > width - 230;
+  // Beside the pointer, or above the finger where there is no room beside it
+  const place =
+    width < 640
+      ? { left: Math.max(8, Math.min(width - 212, x - 102)), top: y - 24, transform: 'translateY(-100%)' }
+      : x > width - 230
+        ? { left: x - 14, top: y, transform: 'translate(-100%, -50%)' }
+        : { left: x + 14, top: y, transform: 'translateY(-50%)' };
   return (
     <div
       className="pointer-events-none absolute z-10 rounded-md border border-popover-border bg-popover px-2.5 py-1.5 font-mono text-[0.7rem] leading-[1.5] whitespace-nowrap text-fg-tertiary"
-      style={{ left: x, top: y, transform: `translate(${left ? 'calc(-100% - 14px)' : '14px'}, -50%)` }}
+      style={place}
     >
       <div className="text-fg-secondary">
         {swell.repo ?? 'private repos'}, {plural(swell.commits)}

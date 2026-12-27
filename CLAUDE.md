@@ -162,6 +162,7 @@ Astro serves one page, and the page is one React app (`src/components/site/site-
 
 - `src/components/ui/`: shadcn primitives. They carry the site's own look, so restyle a primitive here rather than at each use.
 - `src/components/site/`: page shell, home, about. `network/`: the desktop map and the mobile card stack. `showcases/`: one file per project, built from `kit.tsx`. `lab/`: Feature Lab.
+- `src/components/chart/`: the home page's swell chart. `field.ts` solves how the swell bends over the real depths, `water.ts` draws the lines, `forecast.tsx` is the clock. Commits and the buoy come from `/api/swells`; anything fetched from GitHub goes through `src/lib/cached.ts`. `scripts/chart/seafloor.py` rebuilds the coast and depths from NOAA.
 - `src/data/projects.ts`: every project and connection, for both the desktop map and the mobile stack. Edit project text only here.
 - `src/styles/app.css`: colors, fonts and radii. The theme is dark by default, and `data-theme="warm"` on `<html>` is the light one (`warm:` variant).
 - `scripts/parity/`: compares a build with the pre-shadcn site, element by element. Useful until the swap, then it can go.
