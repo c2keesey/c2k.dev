@@ -1,10 +1,7 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { Pause, Play } from 'lucide-react';
+import { useState, type CSSProperties } from 'react';
 
-import { Button } from '@/components/ui/button';
-import { useCanvas } from '@/hooks/use-canvas';
-import { scramble, setIdle } from '@/lib/scramble';
 import { cn } from '@/lib/utils';
+import { Decoded, PauseToggle, useDemoCanvas, useStepLoop } from './demo-kit';
 import {
   ShowcaseFooter,
   ShowcaseHeader,
@@ -12,7 +9,7 @@ import {
   ShowcaseTagline,
   ShowcaseText,
 } from './kit';
-import { culture, readInks } from './spotify-macro-culture';
+import { culture, INK_NAMES } from './spotify-macro-culture';
 import {
   FOLDER_IDS,
   FOLDER_NAMES,
@@ -21,16 +18,14 @@ import {
   type FolderId,
   type Song,
 } from './spotify-macro-library';
-import { SorterLoop, type Snapshot } from './spotify-macro-loop';
+import { lineFor, SorterLoop, type Line } from './spotify-macro-loop';
 
 // One stain per folder, "r, g, b", shared by the canvas and the meters
 const INKS =
   '[--night:192,132,252] [--dance:244,114,182] [--guitars:251,146,60] [--outdoors:74,222,128] [--focus:56,189,248] [--ink:240,240,244] [--ground:14,14,16] warm:[--night:126,34,206] warm:[--dance:190,24,93] warm:[--guitars:180,70,10] warm:[--outdoors:21,128,61] warm:[--focus:3,105,161] warm:[--ink:44,37,32] warm:[--ground:242,237,231]';
 
-const stillness = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 /** What is happening, in a sentence. */
-const NOW: Record<Snapshot['line'], string> = {
+const NOW: Record<Line, string> = {
   arrive: 'Every morning, the songs I liked land in New.',
   listen: 'It reads the label, the tags and 30 seconds of sound.',
   score: 'Every folder scores it. Getting in takes 75%.',
@@ -43,30 +38,9 @@ const NOW: Record<Snapshot['line'], string> = {
 
 export function SpotifyMacroShowcase() {
   const [loop] = useState(() => new SorterLoop());
-  const { step, line, paused } = useSyncExternalStore(
-    loop.subscribe,
-    loop.getSnapshot,
-    loop.getSnapshot,
-  );
+  const { step, paused } = useStepLoop(loop);
   const { kind, song } = step;
-
-  const canvas = useCanvas((view, el) => {
-    const draw = culture(view, loop, stillness());
-    let inks = readInks(el);
-    const theme = new MutationObserver(() => (inks = readInks(el)));
-    theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
-    let last: number | undefined;
-    return {
-      draw: (time) => {
-        // A long gap means the page was in the background
-        const seconds = Math.min((time - (last ?? time)) / 1000, 0.1);
-        last = time;
-        loop.tick(seconds);
-        draw(seconds, inks);
-      },
-      cleanup: () => theme.disconnect(),
-    };
-  });
+  const canvas = useDemoCanvas(loop, INK_NAMES, (view, still) => culture(view, loop, still));
 
   const scored = kind === 'score' || kind === 'settle' || kind === 'hand';
 
@@ -75,23 +49,10 @@ export function SpotifyMacroShowcase() {
       <ShowcaseHeader name="Spotify Macro" badge="automation" />
       <div className="mb-1 flex items-center justify-between gap-4">
         <ShowcaseTagline className="mb-0">My library sorts itself.</ShowcaseTagline>
-        <Button
-          variant="ghost"
-          size="none"
-          type="button"
-          onClick={() => loop.togglePause()}
-          aria-label={paused ? 'Play' : 'Pause'}
-          className="grid size-[1.9rem] shrink-0 place-items-center rounded-full border border-[rgba(var(--ink),0.2)] text-fg-tertiary transition-[background,color] hover:bg-[rgba(var(--ink),0.08)] hover:text-fg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--tint))]"
-        >
-          {paused ? (
-            <Play className="size-3.5" aria-hidden="true" />
-          ) : (
-            <Pause className="size-3.5" aria-hidden="true" />
-          )}
-        </Button>
+        <PauseToggle paused={paused} onClick={loop.togglePause} />
       </div>
       <ShowcaseText aria-hidden="true" className="mb-2 min-h-[1.5em] max-md:min-h-[3em]">
-        {NOW[line]}
+        {NOW[lineFor(step)]}
       </ShowcaseText>
       <p className="sr-only">
         A demo on a loop. Songs arrive in a playlist called New. For each one the sorter reads its
@@ -158,21 +119,6 @@ function NowSorting({ song, heard }: { song: Song | null; heard: boolean }) {
       )}
     </div>
   );
-}
-
-function Decoded({ text, className }: { text: string; className?: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  // The text is written by the decode, so React leaves the span empty
-  useEffect(() => {
-    const el = ref.current!;
-    if (stillness()) {
-      el.textContent = text;
-      return;
-    }
-    setIdle(el, text);
-    return scramble(el, text, { duration: 700 });
-  }, [text]);
-  return <span ref={ref} className={className} />;
 }
 
 /** One folder's score, against the gate. */

@@ -1,8 +1,7 @@
 import { MORNINGS, nearest, passing, type FolderId, type Song } from './spotify-macro-library';
+import { StepLoop } from './step-loop';
 
-// The clock behind the demo: one morning's sort, step by step, then the next
-// morning's. The canvas reads `step` and `at` every frame; React reads the
-// snapshot, which changes once a step.
+// One morning's sort, step by step, then the next morning's.
 
 export type StepKind =
   /** The day's likes land in New */
@@ -37,7 +36,7 @@ export interface Filing {
 
 const HELD = 2;
 
-const STEPS: Step[][] = MORNINGS.map((songs) => {
+const STEPS: Step[] = MORNINGS.flatMap((songs) => {
   const steps: Step[] = [{ kind: 'arrive', seconds: 2.8, index: 0, song: songs[0], into: [] }];
   songs.forEach((song, index) => {
     const at = { index, song };
@@ -54,14 +53,18 @@ const STEPS: Step[][] = MORNINGS.map((songs) => {
   return steps;
 });
 
-export interface Snapshot {
-  step: Step;
-  /** What the step says about itself, for the line above the canvas */
-  line: 'arrive' | 'listen' | 'score' | 'filed' | 'both' | 'held' | 'hand' | 'learned';
-  paused: boolean;
-}
+/** What a step says about itself, for the line above the canvas. */
+export type Line =
+  | 'arrive'
+  | 'listen'
+  | 'score'
+  | 'filed'
+  | 'both'
+  | 'held'
+  | 'hand'
+  | 'learned';
 
-function lineFor({ kind, index, into }: Step): Snapshot['line'] {
+export function lineFor({ kind, index, into }: Step): Line {
   if (kind === 'rest') return 'learned';
   if (kind !== 'settle') return kind;
   if (into.length === 0) return 'held';
@@ -72,65 +75,16 @@ function lineFor({ kind, index, into }: Step): Snapshot['line'] {
 /** The folders fill up as the demo runs, so start them over now and then. */
 const FULL = 90;
 
-export class SorterLoop {
-  /** Seconds into the current step */
-  at = 0;
+export class SorterLoop extends StepLoop<Step> {
   /** Everything filed so far, oldest first */
   filed: Filing[] = [];
 
-  private morning = 0;
-  private position = 0;
-  private paused = false;
-  private listeners = new Set<() => void>();
-  private snapshot: Snapshot = this.read();
-
-  get step(): Step {
-    return STEPS[this.morning][this.position];
-  }
-
-  /** How far through the current step, 0 to 1 */
-  get progress(): number {
-    return Math.min(1, this.at / this.step.seconds);
-  }
-
-  tick(seconds: number) {
-    if (this.paused) return;
-    this.at += seconds;
-    if (this.at < this.step.seconds) return;
-    this.at -= this.step.seconds;
-    this.advance();
-    this.emit();
-  }
-
-  togglePause() {
-    this.paused = !this.paused;
-    this.emit();
-  }
-
-  subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
-
-  getSnapshot = () => this.snapshot;
-
-  private advance() {
-    const { kind, into } = this.step;
-    for (const folder of into) {
-      this.filed.push({ folder, byHand: kind === 'hand', also: into.find((f) => f !== folder) });
-    }
-    if (++this.position < STEPS[this.morning].length) return;
-    this.position = 0;
-    this.morning = (this.morning + 1) % STEPS.length;
-    if (this.filed.length > FULL) this.filed = [];
-  }
-
-  private read(): Snapshot {
-    return { step: this.step, line: lineFor(this.step), paused: this.paused };
-  }
-
-  private emit() {
-    this.snapshot = this.read();
-    for (const listener of this.listeners) listener();
+  constructor() {
+    super(STEPS, ({ kind, into }) => {
+      for (const folder of into) {
+        this.filed.push({ folder, byHand: kind === 'hand', also: into.find((f) => f !== folder) });
+      }
+      if (kind === 'rest' && this.filed.length > FULL) this.filed = [];
+    });
   }
 }

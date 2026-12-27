@@ -9,6 +9,7 @@ import { FluxGauntletShowcase } from './flux-gauntlet';
 import { LightningCloudShowcase } from './lightning-cloud';
 import { MaiaShowcase } from './maia';
 import { ParleyShowcase } from './parley';
+import { SpotifyDlShowcase } from './spotify-dl';
 import { SpotifyMacroShowcase } from './spotify-macro';
 import { StatuslineShowcase } from './statusline';
 
@@ -19,6 +20,7 @@ export const SHOWCASES: Partial<Record<string, ComponentType>> = {
   dotfiles: DotfilesShowcase,
   statusline: StatuslineShowcase,
   spotify: SpotifyMacroShowcase,
+  spotifydl: SpotifyDlShowcase,
   flux: FluxGauntletShowcase,
   corne: CorneShowcase,
   lightning: LightningCloudShowcase,
