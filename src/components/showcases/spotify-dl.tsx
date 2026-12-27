@@ -19,11 +19,11 @@ const INKS =
 
 /** What is happening, in a sentence. */
 function lineFor({ kind, search, index }: Step) {
-  if (kind === 'want') return 'I want the same recording on my laptop that I liked on Spotify.';
+  if (kind === 'want') return `I saved ${search.wanted.title} by ${search.wanted.artist} on Spotify.`;
   if (kind === 'try') return 'Checking the YouTube Music results against Spotify…';
   if (kind === 'verdict') return search.found[index].line;
-  if (kind === 'cut') return 'Downloading the match for offline use.';
-  return `Saved in ${search.playlist}. I can play it offline.`;
+  if (kind === 'cut') return `Spotify DL downloads the matching recording of ${search.wanted.title}.`;
+  return `I can now play ${search.wanted.title} offline from my ${search.playlist} folder.`;
 }
 
 export function SpotifyDlShowcase() {

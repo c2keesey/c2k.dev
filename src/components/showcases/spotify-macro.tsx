@@ -53,7 +53,7 @@ export function SpotifyMacroShowcase() {
     <ShowcaseShell tint="34, 197, 94" className={INKS}>
       <ShowcaseHeader name="Spotify Macro" badge="automation" />
       <div className="mb-1 flex items-center justify-between gap-4">
-        <ShowcaseTagline className="mb-0">Five songs from my likes</ShowcaseTagline>
+        <ShowcaseTagline className="mb-0">Five songs from my Spotify library</ShowcaseTagline>
         <PauseToggle paused={paused} onClick={loop.togglePause} />
       </div>
       <ShowcaseText aria-hidden="true" className="mb-2 min-h-[1.5em] max-md:min-h-[3em]">

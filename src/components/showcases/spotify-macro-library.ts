@@ -30,7 +30,7 @@ export const SOLACE: Song = {
   spotifyId: '0hCjFmHUi6BtJO6FjYgDYf',
   label: 'Rose Avenue/Reprise',
   tag: 'indie dance',
-  caption: 'I’ve got RÜFÜS DU SOL tagged as indie dance.',
+  caption: 'The artist tag for RÜFÜS DU SOL is indie dance.',
   scores: { alive: 0.059974, electronic: 0.958607, house: 0.002372, funk: 0.00094, rock: 0.002586, vibes: 0.083083 },
 };
 
@@ -40,7 +40,7 @@ export const STARLIGHT: Song = {
   spotifyId: '3skn2lauGk7Dx6bVIt5DVj',
   label: 'Warner Records',
   tag: 'alternative rock',
-  caption: 'I have a Rock folder and a much less specific one called Vibes.',
+  caption: 'I keep a folder called Vibes alongside genres like Rock.',
   scores: { alive: 0.000433, electronic: 0.001886, house: 0.000176, funk: 0.000048, rock: 1, vibes: 1 },
 };
 
@@ -60,7 +60,7 @@ export const SONGS: Song[] = [
     spotifyId: '6MKTyjA17rucsvpN4yK9Uj',
     label: 'AOC Records',
     tag: 'jazz house',
-    caption: 'What if a track fits two folders? I keep it in both.',
+    caption: 'A song can go in more than one folder.',
     scores: { alive: 0.011697, electronic: 0.073037, house: 0.952659, funk: 0.956392, rock: 0.001578, vibes: 0.013905 },
   },
   SOLACE,
@@ -71,7 +71,7 @@ export const SONGS: Song[] = [
     spotifyId: '7sgHtLlsrOSRUPlYhGkPDD',
     label: 'Genesis',
     tag: 'french house',
-    caption: 'Justice has a French house tag. How well does that predict the folder?',
+    caption: 'Justice is tagged as French house.',
     scores: { alive: 0.12571, electronic: 0.16484, house: 0.546863, funk: 0.555464, rock: 0.007746, vibes: 0.018934 },
   },
 ];

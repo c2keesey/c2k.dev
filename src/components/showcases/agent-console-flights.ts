@@ -149,5 +149,6 @@ export function report(flights: Flight[]) {
     return n > 0 ? [`${count(n).toLowerCase()} ${doing}`] : [];
   });
   const detail = list(stages);
-  return `${detail[0].toUpperCase()}${detail.slice(1)}. ${count(live)} live so far.`;
+  const pending = `${detail[0].toUpperCase()}${detail.slice(1)}.`;
+  return live ? `${pending} ${count(live)} live.` : pending;
 }

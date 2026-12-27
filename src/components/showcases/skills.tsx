@@ -10,9 +10,9 @@ const COMMAND = 'show me your skills';
 const SKILLS = [
   {
     cmd: '/issue-to-pr',
-    desc: 'take an issue to PR',
+    desc: 'open a pull request',
     category: 'workflow',
-    detail: 'Give each branch its own ports while Claude writes and tests a fix.',
+    detail: 'Have Claude write and test a fix in a separate worktree, then open a pull request.',
   },
   {
     cmd: '/sync',

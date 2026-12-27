@@ -122,7 +122,7 @@ export function Stage({
         inert={inWeb}
         tabIndex={0}
         role="region"
-        aria-label="Map"
+        aria-label="Surf and git activity off San Francisco"
         className={cn(MAP_LAYER, 'group-data-[phase=web]/stage:invisible')}
       >
         <PanelContext value={waterPanel}>{water}</PanelContext>

@@ -83,12 +83,12 @@ function Buoy({ swell, style }: { swell: Swell; style: React.CSSProperties }) {
     <div style={style} className="on-map size-0">
       <span className="absolute -top-1 -left-1 size-2 rounded-full border-[1.5px] border-orange bg-background" />
       <span data-chart-print className="absolute -top-2 right-2.5 flex items-center gap-1.5 text-fg-secondary halo">
-        {Math.round(swell.height)} ft {Math.round(swell.period)} s
+        {Math.round(swell.height)} ft · {Math.round(swell.period)} s
         {/* The way it is heading. On this map north is a quarter turn to the right. */}
         <svg
           viewBox="-6 -6 12 12"
           role="img"
-          aria-label={`from ${Math.round(swell.from)}°`}
+          aria-label={`Swell from ${Math.round(swell.from)}°`}
           style={{ rotate: `${swell.from + 180 + NORTH}deg` }}
           className="size-3 overflow-visible"
         >
@@ -141,7 +141,7 @@ function TideLine({ tide: { turns } }: { tide: Tide }) {
     <div className="text-fg-tertiary">
       Tide <span className="text-fg-secondary">{feet(height)} ft</span>
       <br />
-      {rising ? 'high' : 'low'} {feet(next.height)} at {clock(next.at)}
+      {rising ? 'High' : 'Low'} {feet(next.height)} ft at {clock(next.at)}
       <svg aria-hidden="true" width={W} height={H} className="mt-2 block overflow-visible">
         <path d={`M${points.join('L')}`} fill="none" stroke="var(--chart-coast)" strokeWidth="1.25" />
         <circle cx={x(now)} cy={y(height)} r="2.5" fill="var(--orange)" />

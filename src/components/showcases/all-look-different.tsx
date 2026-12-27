@@ -153,9 +153,9 @@ function readout({ phase, desk, round, index, right, stamp }: Game) {
   const message = {
     intro:
       'Pick a nationality for each photo. You’ll see the person’s name after you guess.',
-    asking: 'What’s your guess?',
+    asking: 'Pick a nationality.',
     stamped: '',
-    done: right === ROUND ? 'Perfect score. Try all 18?' : `You got ${right} of ${ROUND} right. Want another round?`,
+    done: right === ROUND ? 'You got all five right.' : `You got ${right} of ${ROUND} right.`,
   }[phase];
   return { count, score, message, tone: undefined };
 }

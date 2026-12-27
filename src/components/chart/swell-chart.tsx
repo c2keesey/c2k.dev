@@ -374,7 +374,7 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       >
         {named && (
           <>
-            {named.repo ?? 'private'} <span className="text-fg-tertiary">{commits(named.commits)}, {when(named.at)}</span>
+            {named.repo ?? 'Private project'} <span className="text-fg-tertiary">{commits(named.commits)}, {when(named.at)}</span>
           </>
         )}
       </div>

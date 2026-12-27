@@ -14,7 +14,7 @@ const label = (ms: number) =>
  * weeks. The bars are when each line reaches the beach, tall for ten commits.
  */
 export function Clock() {
-  const { swells, report, offset, running, setOffset, setRunning, subscribe } = useChart();
+  const { swells, report, loadFailed, offset, running, setOffset, setRunning, subscribe } = useChart();
   const slider = useRef<HTMLInputElement>(null);
   const time = useRef<HTMLSpanElement>(null);
   const [going, setGoing] = useState(true);
@@ -53,11 +53,11 @@ export function Clock() {
   }, [report, swells]);
 
   return (
-    <section aria-label="Commits" className="font-mono text-[0.7rem] text-fg-tertiary">
+    <section aria-label="My git commits. Each wave takes a week to reach Ocean Beach." className="font-mono text-[0.7rem] text-fg-tertiary">
       <div className="flex h-6 items-center justify-between gap-3">
         <span ref={time} className="text-fg-secondary" />
         <Button variant="link" size="none" className="text-[0.7rem]" onClick={() => setRunning(!running.current)}>
-          {going ? 'pause' : 'play'}
+          {going ? 'Pause' : 'Play'}
         </Button>
       </div>
       <div className="relative mt-1 h-11">
@@ -89,7 +89,7 @@ export function Clock() {
         <input
           ref={slider}
           type="range"
-          aria-label="Time on the chart"
+          aria-label="Date and time on the map"
           min={-TRAVEL}
           max={TRAVEL}
           step={STEP}
@@ -99,9 +99,17 @@ export function Clock() {
         />
       </div>
       <div className="mt-2 flex items-center gap-3 text-fg-quaternary">
-        <Key width={0.6} label="1" />
-        <Key width={1.6} label="5" />
-        <Key width={3} label="10 commits" />
+        {swells.length ? (
+          <>
+            <Key width={0.6} label="1" />
+            <Key width={1.6} label="5" />
+            <Key width={3} label="10 commits per wave" />
+          </>
+        ) : (
+          <span role="status">
+            {loadFailed ? 'Couldn’t load commits.' : report?.swells ? 'No recent commits.' : 'Loading commits…'}
+          </span>
+        )}
         <span className="ml-auto flex items-center gap-1.5" aria-label="North is to the right">
           N
           <svg width="14" height="8" aria-hidden="true">

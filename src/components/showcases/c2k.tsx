@@ -28,7 +28,7 @@ const PAGES: { name: string; desc: string; icon: ReactNode }[] = [
   },
   {
     name: 'Projects',
-    desc: 'Zoom in on the Outer Sunset and the lines connect projects. I soldered both the keyboard and the gauntlet, so they get a line.',
+    desc: 'Zoom in to see how my projects are related. I connected the keyboard to the gauntlet because I soldered both by hand.',
     icon: (
       <>
         <line x1="8" y1="4" x2="4" y2="10" />
@@ -44,7 +44,7 @@ const PAGES: { name: string; desc: string; icon: ReactNode }[] = [
 
 const FEATURES = [
   'I group up to ten commits on the same project into a wave. More commits make a thicker line.',
-  'The San Francisco Bar buoy gives me the swell direction and the time between waves.',
+  'I use readings from buoys off San Francisco for the swell direction and the time between waves.',
   'The shallow parts slow a wave down first. That’s why the lines bend as they get closer to shore.',
 ];
 
@@ -154,10 +154,10 @@ export function C2kShowcase() {
         badge="this site"
         badgeClassName="bg-purple-bg text-purple"
       />
-      <ShowcaseTagline>A week of work off Ocean Beach</ShowcaseTagline>
+      <ShowcaseTagline>My git history on a surf map</ShowcaseTagline>
       <ShowcaseText className="mb-4">
-        I live in the Outer Sunset. I wanted to see what it would look like if the code I
-        wrote came rolling in from the Pacific a week later.
+        I live in the Outer Sunset. Each wave on the map
+        starts when I commit code and takes a week to reach the beach.
       </ShowcaseText>
 
       <MiniNav active={page} onSelect={setPage} />

@@ -237,10 +237,10 @@ export function AgentConsoleShowcase() {
   return (
     <ShowcaseShell tint="129, 140, 248">
       <ShowcaseHeader name="Agent Console" badge="agents" />
-      <ShowcaseTagline>I can ask the app to change itself</ShowcaseTagline>
+      <ShowcaseTagline>Requesting a feature from my phone</ShowcaseTagline>
       <ShowcaseText className="mb-4">
-        Try sending a request in Tower. An agent edits the code, runs the tests and updates
-        the app on my phone. I sped things up here so you can watch the buttons appear.
+        Send a request in Tower. You can follow the change from
+        the first edit through testing to the update on my phone.
       </ShowcaseText>
 
       <Demo />

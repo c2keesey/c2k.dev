@@ -328,13 +328,13 @@ export function CorneShowcase() {
   return (
     <ShowcaseShell tint="6, 182, 212">
       <ShowcaseHeader name="C2K-Corne" badge="keyboard" />
-      <ShowcaseTagline>Where did the numbers go?</ShowcaseTagline>
+      <ShowcaseTagline>My split keyboard layout</ShowcaseTagline>
       <ShowcaseText>
         I hold Backspace with my right thumb and the left half turns into a number pad.
         Pick NUM to see it, or try COMBOS to see what happens when I press two keys at once.
       </ShowcaseText>
 
-      <ShowcasePhoto src="/corne.gif" alt="C2K-Corne keyboard" />
+      <ShowcasePhoto src="/corne.gif" alt="My Corne split keyboard" />
 
       <Keymap />
 

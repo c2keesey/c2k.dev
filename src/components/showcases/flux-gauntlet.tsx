@@ -57,10 +57,10 @@ export function FluxGauntletShowcase() {
         badge="wearable"
         badgeClassName="text-[rgba(var(--ember-text),0.9)] warm:bg-[rgba(var(--tint),0.1)] warm:text-[rgba(var(--ember-text),0.85)]"
       />
-      <ShowcaseTagline>A light show I can wear</ShowcaseTagline>
+      <ShowcaseTagline>300 LEDs in 16 rings</ShowcaseTagline>
       <ShowcaseText>
-        I gave each LED two coordinates. Which ring is it on, and how far around my arm is it?
-        That lets me send a pulse down my arm or wrap a bolt of lightning around it.
+        I address each LED by ring number and position around the ring.
+        Try Blast to send a pulse down my arm or Lightning to wrap a bolt around it.
       </ShowcaseText>
 
       <ShowcasePhoto

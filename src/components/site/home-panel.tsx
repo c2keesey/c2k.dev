@@ -21,9 +21,9 @@ import { ThemeToggle } from './theme-toggle';
 const NAME = 'CHRISTOPHER CARSON KEESEY';
 
 const LINKS = [
-  { text: 'github', href: 'https://github.com/c2keesey' },
-  { text: 'x', href: 'https://x.com/c2keesey' },
-  { text: 'linkedin', href: 'https://linkedin.com/in/c2keesey' },
+  { text: 'GitHub', href: 'https://github.com/c2keesey' },
+  { text: 'X', href: 'https://x.com/c2keesey' },
+  { text: 'LinkedIn', href: 'https://linkedin.com/in/c2keesey' },
 ];
 
 /** The name decodes on every load and on every way back out of the web. */

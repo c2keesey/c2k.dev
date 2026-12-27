@@ -35,7 +35,7 @@ const SEARCHES: Search[] = [
         seconds: 402,
         stops: 'version',
         verdict: 'remix',
-        line: 'The TERR remix runs nearly three minutes longer.',
+        line: 'The TERR remix runs 3 minutes and 5 seconds longer.',
       },
       {
         title: 'Lastlings Remix',
@@ -95,7 +95,7 @@ const SEARCHES: Search[] = [
         artist: STARLIGHT.artist,
         seconds: 244,
         verdict: 'match',
-        line: 'Four seconds apart. The title, artist and version match.',
+        line: 'The right version is four seconds longer than Spotify lists.',
       },
     ],
   },

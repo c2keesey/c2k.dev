@@ -15,6 +15,7 @@ export type Focus = string | undefined;
  */
 export interface ChartState {
   report: SwellReport | null;
+  loadFailed: boolean;
   swells: Swell[];
   /** ms between the time on the chart and the time now, half a loop either way */
   offset: { current: number };
@@ -64,6 +65,7 @@ const wrap = (ms: number) => ((((ms + TRAVEL) % LOOP) + LOOP) % LOOP) - TRAVEL;
 
 export function ChartProvider({ children }: { children: ReactNode }) {
   const [report, setReport] = useState<SwellReport | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [layout, setLayout] = useState<Layout | null>(null);
   const offset = useRef(0);
   const focus = useRef<Focus>(undefined);
@@ -127,6 +129,7 @@ export function ChartProvider({ children }: { children: ReactNode }) {
         // An answer a browser kept from an older version of the site is no use either
         if (!res.ok || !body.surf) throw new Error(`swells ${res.status}`);
         if (!live) return;
+        setLoadFailed(false);
         setReport(body);
         if (!body.swells) next = 5_000;
         else if (!arrived) {
@@ -134,6 +137,7 @@ export function ChartProvider({ children }: { children: ReactNode }) {
           if (!reducedMotion()) controls.arrive();
         }
       } catch {
+        if (live) setLoadFailed(true);
         next = 60_000;
       }
       if (live) timer = setTimeout(load, next);
@@ -147,9 +151,9 @@ export function ChartProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     () => ({
-      report, swells: report?.swells ?? NONE, offset, focus, running, layout, setLayout, zoom, ...controls,
+      report, loadFailed, swells: report?.swells ?? NONE, offset, focus, running, layout, setLayout, zoom, ...controls,
     }),
-    [report, layout, zoom, controls],
+    [report, loadFailed, layout, zoom, controls],
   );
   return <ChartContext.Provider value={value}>{children}</ChartContext.Provider>;
 }
