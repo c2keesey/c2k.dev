@@ -200,7 +200,7 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
     e = camera(t);
     eSpeed = dt > 0 ? (e - before) / dt : 0;
     loose = toward(loose, goal, dt / 0.3);
-    if (!goal || t > span * 0.9) dye = toward(dye, goal, dt / (goal ? 0.5 : 0.24));
+    if (!goal || t > span * 0.9) dye = toward(dye, goal, dt / 0.5);
 
     unrest = 0;
     const steps: Record<number, Step[]> = {};
