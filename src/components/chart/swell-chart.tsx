@@ -133,6 +133,9 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
   const water = useRef<Water | null>(null);
   /** Where the pointer is in the window, and when it last moved */
   const pointer = useRef<{ x: number; y: number; at: number; touch: boolean } | null>(null);
+  /** Seconds the sea has been moving. It holds still while its lines are away, so they come
+      back to where they left. */
+  const sea = useRef(0);
   const tag = useRef<HTMLDivElement>(null);
   const [named, setNamed] = useState<Swell | null>(null);
 
@@ -248,9 +251,13 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
     };
 
     const label = createLabels(labels.current!, layout, swells);
+    let before = performance.now();
     /** What the water is doing this instant, for drawing it and for tracing it */
     const read = () => {
-      const clock = still ? 0 : performance.now() / 1000;
+      const now = performance.now();
+      if (!still && !zoom.lent) sea.current += (now - before) / 1000;
+      before = now;
+      const clock = sea.current;
       return {
         now: Date.now() + offset.current,
         clock,
