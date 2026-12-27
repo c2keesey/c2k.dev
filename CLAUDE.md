@@ -161,8 +161,9 @@ Use operational language, not generic labels:
 Astro serves one page, and the page is one React app (`src/components/site/site-app.tsx`), styled with Tailwind v4 and shadcn/ui.
 
 - `src/components/ui/`: shadcn primitives. They carry the site's own look, so restyle a primitive here rather than at each use.
-- `src/components/site/`: page shell, home, about. `network/`: the desktop map and the mobile card stack. `showcases/`: one file per project, built from `kit.tsx`. `lab/`: Feature Lab.
-- `src/components/chart/`: the home page's swell chart. `field.ts` solves how the swell bends over the real depths, `water.ts` draws the lines, `forecast.tsx` is the clock. Commits and the buoy come from `/api/swells`; anything fetched from GitHub goes through `src/lib/cached.ts`. `scripts/chart/seafloor.py` rebuilds the coast and depths from NOAA.
+- `src/components/site/`: page shell, home, about. `network/`: the project web, as a map on desktop and a card stack on mobile. `showcases/`: one file per project, built from `kit.tsx`. `lab/`: Feature Lab.
+- `src/components/chart/`: the home page's swell chart. `field.ts` solves how the swell bends over the real depths, `water.ts` draws the lines, `knot.ts` parts them around the project web's mark, `trace.ts` turns them into points so they can move, `forecast.tsx` is the clock. Commits and the buoy come from `/api/swells`; anything fetched from GitHub goes through `src/lib/cached.ts`. `scripts/chart/seafloor.py` rebuilds the coast and depths from NOAA.
+- `src/components/crossing/`: the zoom between the water and the project web. There is no projects page: `/` and `/projects` are the two views of the home page (`src/hooks/use-view.tsx`), and a link to `/projects` opens on the web. `stage.tsx` holds both layers, `web-mark.tsx` and `chart-mark.tsx` are the way in and the way back, `use-zoom.ts` runs it, `crossing.ts` is the motion, `strokes.ts` draws it.
 - `src/data/projects.ts`: every project and connection, for both the desktop map and the mobile stack. Edit project text only here.
 - `src/styles/app.css`: colors, fonts and radii. The theme is dark by default, and `data-theme="warm"` on `<html>` is the light one (`warm:` variant).
 - `scripts/parity/`: compares a build with the pre-shadcn site, element by element. Useful until the swap, then it can go.

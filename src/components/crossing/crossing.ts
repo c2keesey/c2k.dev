@@ -6,12 +6,12 @@ import type { Runs } from './strokes';
  * The zoom between the water and the project web, as sums: no drawing and no page here.
  *
  * Everything sits on one chart. The web is already on it, a hundred pixels wide, and the
- * zoom only moves closer. On the way in each swell line leaves the swell as a ripple from
- * the mark reaches it, and is pulled straight between two projects. On the way out it is
- * let go and settles back into the swell.
+ * zoom only moves closer. On the way in, a ripple runs out from the mark, and each swell
+ * line it reaches leaves the swell and is pulled straight between two projects. On the way
+ * out the lines are let go and settle back.
  *
- * Every point carries one number, how much it belongs to the web, on its own spring. So the
- * zoom can turn round at any moment and nothing jumps.
+ * Every point on every line carries one number, how much of it belongs to the web, and that
+ * number is on a spring. So the zoom can turn round at any moment and nothing jumps.
  */
 
 export interface Spot {
@@ -57,15 +57,18 @@ const OUT = 1.45;
 const RIPPLE = 1500;
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a));
   return t * t * (3 - 2 * t);
 };
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+/** Move toward a goal by at most this much */
+const toward = (x: number, goal: number, most: number) =>
+  x + Math.max(-most, Math.min(most, goal - x));
 
 type Step = [number, number, number, number];
 
-/** One step of a spring toward zero, exact for any step length */
+/** One step of a spring toward zero, exact for a step of any length */
 function spring(dt: number, omega: number, damping: number): Step {
   const z = Math.min(0.9999, damping);
   const wd = omega * Math.sqrt(1 - z * z);
@@ -76,8 +79,8 @@ function spring(dt: number, omega: number, damping: number): Step {
 }
 
 /**
- * One step for a point `k` from a line's end. The ends lead and the middle follows, as when
- * a slack rope is pulled tight, and heavier swells are slower to turn.
+ * One step for the point `k` places from a line's end. The ends lead and the middle follows,
+ * as when a slack rope is pulled tight, and heavier swells are slower to turn.
  */
 function rope(dt: number, k: number, heavy: number, goal: 0 | 1): Step {
   const end = (1 - (2 * k) / (POINTS - 1)) ** 2;
@@ -86,132 +89,125 @@ function rope(dt: number, k: number, heavy: number, goal: 0 | 1): Step {
     : spring(dt, lerp(7, 8.5, end) - 1.4 * heavy, 0.76);
 }
 
-interface Strand extends Line {
-  /** The same line with its small bends ironed out, then down to one curve: close up, bends
-      that were part of the swell would look like kinks in a rope */
-  soft: Float32Array;
-  arc: Float32Array;
-  edge: number;
-  /** Runs from the connection's far end to its near one */
-  flip: boolean;
-  /** How it rings once it is pulled tight, px */
-  ring: number;
-  ringSpeed: number;
-  struck: boolean;
-  phase: number;
-}
-
 export type Crossing = ReturnType<typeof createCrossing>;
 
 export function createCrossing(plan: Plan, start: 0 | 1) {
   const { w, h, mark, nodes, edges, ink } = plan;
   const strands = share(plan);
-  const count = strands.length * POINTS;
-  const reach = edges.map(({ a, b }) => Math.hypot(a.to[0] - b.to[0], a.to[1] - b.to[1]));
+
+  // The zoom is about the one point that carries the mark to the middle of the stage
   const zoom = Math.sqrt((w / mark.w) * (h / mark.h));
   const cx = mark.x + mark.w / 2;
   const cy = mark.y + mark.h / 2;
-  // Zooming about this one point carries the mark to the middle of the stage
   const fx = (w / 2 - cx * zoom) / (1 - zoom);
   const fy = (h / 2 - cy * zoom) / (1 - zoom);
 
-  const part = new Float32Array(count).fill(start);
-  const speed = new Float32Array(count);
-  const release = new Float32Array(count);
-  const away = new Float32Array(count);
-  const nearest = strands.map(() => Infinity);
-  let farthest = 1;
-  strands.forEach((s, n) => {
-    for (let i = 0; i < POINTS; i++) {
-      const d = Math.hypot(s.points[i * 2] - cx, s.points[i * 2 + 1] - cy);
-      away[n * POINTS + i] = d;
-      nearest[n] = Math.min(nearest[n], d);
-      farthest = Math.max(farthest, d);
-    }
-  });
-
   let goal = start;
+  /** Seconds since it last turned, and how many the camera needs */
   let t = 0;
-  /** The most any point still has to move, as a share of its way */
-  let unrest = 1;
-  /** 0 on the water, 1 in the web. Eased zoom, so equal steps look equal. */
+  let span = 1;
+  /** The camera: 0 on the water, 1 in the web. Equal steps look like equal zooms. */
   let e: number = start;
   let eSpeed = 0;
   let eFrom: number = start;
   let eFromSpeed = 0;
-  let span = 1;
-
-  const shape = new Float32Array(count * 4);
-  const color = new Uint8ClampedArray(count * 4);
+  /** Lines round off into ropes early on the way in. On the way out they keep the swell's
+      shape until late, so they can be seen closing round the web again. */
+  let loose: number = start;
+  /** 0 while lines have the swell's colors, 1 once they have the projects' */
+  let dye: number = start;
+  /** The most any point still has to go */
+  let unrest = 1;
   /** When each project is as good as in place, seconds into the way in */
   let arrivals: Record<string, number> = {};
 
-  const bones = { shape: new Float32Array(edges.length * 8), color: new Uint8ClampedArray(edges.length * 8), run: 2 };
-  const dots = { shape: new Float32Array(nodes.length * 4), color: new Uint8ClampedArray(nodes.length * 4), run: 1 };
-
-  /** Where a spot on the web is now, on the stage */
-  const place = ({ at, to }: Spot): [number, number] => {
-    const settle = smooth(0.35, 1, e);
-    const sx = (mark.w / w) ** (1 - e);
-    const sy = (mark.h / h) ** (1 - e);
-    const z = zoom ** e;
-    return [
-      fx + (cx - fx) * z + (lerp(at[0] * w, to[0], settle) - w / 2) * sx,
-      fy + (cy - fy) * z + (lerp(at[1] * h, to[1], settle) - h / 2) * sy,
-    ];
-  };
-
-  function turn(next: 0 | 1) {
-    goal = next;
-    t = 0;
-    eFrom = e;
-    eFromSpeed = eSpeed;
-    span = (next ? IN : OUT) * Math.max(0.45, Math.abs(next - e));
-    // Turning round halfway, everything is loose already
-    const resting = e === 0 || e === 1;
-    strands.forEach((s, n) => {
-      const jitter = 0.05 * ((n * 0.618) % 1);
-      s.struck = next === 0;
-      for (let i = n * POINTS; i < (n + 1) * POINTS; i++) {
-        // The ripple reaches a line at its nearest point, which gives the rest of it a tug
-        release[i] = !resting
-          ? 0
-          : jitter + (next ? (0.7 * nearest[n] + 0.3 * away[i]) / RIPPLE : 0.22 * (1 - away[i] / farthest));
-      }
-    });
-    if (resting) slack = next;
-    if (!next) return;
-    const now = e;
-    arrivals = Object.fromEntries(nodes.map((node) => [node.id, span]));
-    for (let at = span; at > 0; at -= 1 / 60) {
-      e = camera(at);
-      for (const node of nodes) {
-        const [x, y] = place(node);
-        if (Math.hypot(x - node.to[0], y - node.to[1]) < 26) arrivals[node.id] = Math.min(arrivals[node.id], at);
-      }
+  // For each point: how much of it belongs to the web, how fast that is changing, how far it
+  // is from the mark, and when it is let go
+  const count = strands.length * POINTS;
+  const part = new Float32Array(count).fill(start);
+  const speed = new Float32Array(count);
+  const away = new Float32Array(count);
+  const release = new Float32Array(count);
+  const nearest = strands.map((s, n) => {
+    let least = Infinity;
+    for (let i = 0; i < POINTS; i++) {
+      const d = Math.hypot(s.points[i * 2] - cx, s.points[i * 2 + 1] - cy);
+      away[n * POINTS + i] = d;
+      least = Math.min(least, d);
     }
-    e = now;
-  }
+    return least;
+  });
+  const farthest = away.reduce((a, b) => Math.max(a, b), 1);
 
   /** From wherever the camera was, at whatever speed, to a standstill */
   const camera = (time: number) => {
     const s = clamp(time / span);
-    return eFrom * (1 - s) ** 2 * (1 + 2 * s) + goal * s * s * (3 - 2 * s) + eFromSpeed * span * s * (1 - s) ** 2;
+    return (
+      eFrom * (1 - s) ** 2 * (1 + 2 * s) +
+      goal * s * s * (3 - 2 * s) +
+      eFromSpeed * span * s * (1 - s) ** 2
+    );
   };
+
+  /** Where a spot on the web is on the stage, with the camera at `e` */
+  const place = ({ at, to }: Spot, e: number): [number, number] => {
+    const settled = smooth(0.35, 1, e);
+    const z = zoom ** e;
+    return [
+      fx + (cx - fx) * z + (lerp(at[0] * w, to[0], settled) - w / 2) * (mark.w / w) ** (1 - e),
+      fy + (cy - fy) * z + (lerp(at[1] * h, to[1], settled) - h / 2) * (mark.h / h) ** (1 - e),
+    ];
+  };
+
+  function turn(next: 0 | 1) {
+    // Turning round halfway, everything is loose already
+    const resting = e === 0 || e === 1;
+    goal = next;
+    t = 0;
+    span = (next ? IN : OUT) * Math.max(0.45, Math.abs(next - e));
+    eFrom = e;
+    eFromSpeed = eSpeed;
+    if (resting) loose = next;
+
+    strands.forEach((s, n) => {
+      s.struck = next === 0;
+      const lag = 0.05 * ((n * 0.618) % 1);
+      for (let i = n * POINTS; i < (n + 1) * POINTS; i++) {
+        if (!resting) release[i] = 0;
+        // The ripple reaches a line at its nearest point, which gives the rest of it a tug
+        else if (next) release[i] = lag + (0.7 * nearest[n] + 0.3 * away[i]) / RIPPLE;
+        else release[i] = lag + 0.22 * (1 - away[i] / farthest);
+      }
+    });
+
+    if (!next) return;
+    arrivals = Object.fromEntries(
+      nodes.map((node) => {
+        let at = span;
+        while (at > 0) {
+          const [x, y] = place(node, camera(at - 1 / 60));
+          if (Math.hypot(x - node.to[0], y - node.to[1]) > 26) break;
+          at -= 1 / 60;
+        }
+        return [node.id, Math.max(0, at)];
+      }),
+    );
+  }
 
   function step(dt: number) {
     t += dt;
-    slack += Math.max(-dt / 0.3, Math.min(dt / 0.3, goal - slack));
-    dyed = goal ? Math.max(dyed, 0) + dt : Math.min(dyed, IN + 0.6) - dt * 3;
     const before = e;
     e = camera(t);
     eSpeed = dt > 0 ? (e - before) / dt : 0;
+    loose = toward(loose, goal, dt / 0.3);
+    if (!goal || t > span * 0.9) dye = toward(dye, goal, dt / (goal ? 0.5 : 0.24));
 
     unrest = 0;
-    const springs: Record<number, Step[]> = {};
-    strands.forEach((strand, n) => {
-      const heavy = strand.weight;
-      const steps = (springs[heavy] ??= Array.from({ length: POINTS / 2 }, (_, k) => rope(dt, k, heavy, goal)));
+    const steps: Record<number, Step[]> = {};
+    strands.forEach((s, n) => {
+      const all = (steps[s.weight] ??= Array.from({ length: POINTS / 2 }, (_, k) =>
+        rope(dt, k, s.weight, goal),
+      ));
       let sum = 0;
       for (let j = 0; j < POINTS; j++) {
         const i = n * POINTS + j;
@@ -219,7 +215,7 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
         if (free > 0) {
           const k = Math.min(j, POINTS - 1 - j);
           // Let go partway through this frame: only that much of it counts
-          const m = free < dt ? rope(free, k, heavy, goal) : steps[k];
+          const m = free < dt ? rope(free, k, s.weight, goal) : all[k];
           const off = part[i] - goal;
           const v = speed[i];
           part[i] = goal + off * m[0] + v * m[1];
@@ -228,106 +224,123 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
         sum += part[i];
         unrest = Math.max(unrest, Math.abs(part[i] - goal), Math.abs(speed[i]) * 0.1);
       }
-      if (!strand.struck && goal && e > 0.97 && sum / POINTS > 0.99) {
-        strand.struck = true;
-        strand.ringSpeed += (150 + 170 * heavy) * (n % 2 ? 1 : -1);
+      // Pulled tight, it hums for a moment
+      if (!s.struck && e > 0.97 && sum / POINTS > 0.99) {
+        s.struck = true;
+        s.humSpeed += (150 + 170 * s.weight) * (n % 2 ? 1 : -1);
       }
-      const r = spring(dt, 2 * Math.PI * (6.4 - 1.6 * heavy), 0.1);
-      const { ring, ringSpeed } = strand;
-      strand.ring = ring * r[0] + ringSpeed * r[1];
-      strand.ringSpeed = ring * r[2] + ringSpeed * r[3];
+      const m = spring(dt, 2 * Math.PI * (6.4 - 1.6 * s.weight), 0.1);
+      const { hum, humSpeed } = s;
+      s.hum = hum * m[0] + humSpeed * m[1];
+      s.humSpeed = hum * m[2] + humSpeed * m[3];
     });
   }
 
-  /** 1 on the way in, 0 on the way out: lines round off into ropes early, but keep the
-      swell's shape until late, so it can be seen closing round the web again */
-  let slack: number = start;
+  const ropes: Runs = {
+    shape: new Float32Array(count * 4),
+    color: new Uint8ClampedArray(count * 4),
+    run: POINTS,
+  };
+  const bones: Runs = {
+    shape: new Float32Array(edges.length * 8),
+    color: new Uint8ClampedArray(edges.length * 8),
+    run: 2,
+  };
+  const dots: Runs = {
+    shape: new Float32Array(nodes.length * 4),
+    color: new Uint8ClampedArray(nodes.length * 4),
+    run: 1,
+  };
 
-  /** Seconds of way in the colors have seen. Runs back fast on the way out. */
-  let dyed = start * (IN + 1);
-
-  /** Everything as it stands. `ebb` is how far the web's own lines have taken over. */
-  function render(ebb: number): Runs[] {
+  /** Everything as it stands: the lines, the web's own fine ones, and its dots. `cooled` is
+      how far the web on the page has taken over from this one. */
+  function render(cooled: number): Runs[] {
     const z = zoom ** e;
-    const ends = edges.map(({ a, b }) => [place(a), place(b)] as const);
-    const hush = 1 - ebb;
+    const left = 1 - cooled;
+    const ends = edges.map(({ a, b }) => [place(a, e), place(b, e)] as const);
     const ironed = smooth(0, 0.35, e);
-    const arced = smooth(lerp(0.75, 0.3, slack), lerp(1, 0.75, slack), e);
-    // The ripple that sets the lines free, seen as the bulge it makes in them
+    const arced = smooth(lerp(0.75, 0.3, loose), lerp(1, 0.75, loose), e);
+    // The ripple itself, seen as the bulge it makes in the lines
     const front = t * RIPPLE;
-    const lift = goal ? 13 * Math.max(0, 1 - t / 0.7) : 0;
+    const swell = goal ? 13 * Math.max(0, 1 - t / 0.7) : 0;
 
     strands.forEach((s, n) => {
       const edge = edges[s.edge];
       const [[ax, ay], [bx, by]] = ends[s.edge];
-      // Between two cards that touch there is no room for a line to show
-      const seen = hush * (reach[s.edge] < 48 ? 1 - smooth(0.4, 0.8, e) : 1);
       const long = Math.max(1, Math.hypot(bx - ax, by - ay));
-      const nx = -(by - ay) / long;
-      const ny = (bx - ax) / long;
-      const own = s.time < 0.6 ? mixRgb(ink.far, ink.mid, smooth(0, 0.6, s.time)) : mixRgb(ink.mid, ink.near, smooth(0.6, 1, s.time));
+      const own =
+        s.time < 0.6
+          ? mix(ink.far, ink.mid, smooth(0, 0.6, s.time))
+          : mix(ink.mid, ink.near, smooth(0.6, 1, s.time));
+      // Between two cards that touch there is no room for a line to show
+      const seen = left * (s.short ? 1 - smooth(0.4, 0.8, e) : 1);
+
       for (let i = 0; i < POINTS; i++) {
         const k = n * POINTS + i;
-        const m = part[k];
         const u = s.flip ? 1 - i / (POINTS - 1) : i / (POINTS - 1);
-        const hum = s.ring * (Math.sin(Math.PI * u) * 0.75 + Math.sin(2 * Math.PI * u) * 0.35 * Math.cos(s.phase));
-        const wx = ax + (bx - ax) * u + nx * hum;
-        const wy = ay + (by - ay) * u + ny * hum;
-        let px = lerp(lerp(s.points[i * 2], s.soft[i * 2], ironed), s.arc[i * 2], arced);
-        let py = lerp(lerp(s.points[i * 2 + 1], s.soft[i * 2 + 1], ironed), s.arc[i * 2 + 1], arced);
-        if (lift > 0) {
-          const push = (lift / Math.max(24, away[k])) * Math.exp(-(((away[k] - front) / 58) ** 2));
-          px += (px - cx) * push;
-          py += (py - cy) * push;
+        const inner = 1 - Math.abs(2 * u - 1);
+
+        // In the web: along its connection
+        const off = s.hum * (Math.sin(Math.PI * u) * 0.75 + Math.sin(2 * Math.PI * u) * s.wobble);
+        const wx = ax + (bx - ax) * u - ((by - ay) / long) * off;
+        const wy = ay + (by - ay) * u + ((bx - ax) / long) * off;
+
+        // In the swell, smoother the closer the camera
+        let sx = lerp(lerp(s.points[i * 2], s.soft[i * 2], ironed), s.arc[i * 2], arced);
+        let sy = lerp(lerp(s.points[i * 2 + 1], s.soft[i * 2 + 1], ironed), s.arc[i * 2 + 1], arced);
+        if (swell > 0) {
+          const push = (swell / Math.max(24, away[k])) * Math.exp(-(((away[k] - front) / 58) ** 2));
+          sx += (sx - cx) * push;
+          sy += (sy - cy) * push;
         }
-        const sx = fx + (px - fx) * z;
-        const sy = fy + (py - fy) * z;
-        shape[k * 4] = sx + (wx - sx) * m;
-        shape[k * 4 + 1] = sy + (wy - sy) * m;
+        sx = fx + (sx - fx) * z;
+        sy = fy + (sy - fy) * z;
+
+        const m = part[k];
         const p = clamp(m);
-        shape[k * 4 + 2] = lerp(s.look[i * 2], 0.55 + 0.75 * s.weight, p);
-        shape[k * 4 + 3] = 0.3 * p * (1 - 0.5 * p);
-        // It keeps the swell's color until it lands, then takes the projects' from each end in
-        const dye = smooth(0, 0.45, (dyed - span * 0.9) / 0.5 - (1 - Math.abs(2 * u - 1)) * 0.55);
+        ropes.shape[k * 4] = sx + (wx - sx) * m;
+        ropes.shape[k * 4 + 1] = sy + (wy - sy) * m;
+        ropes.shape[k * 4 + 2] = lerp(s.look[i * 2], 0.55 + 0.75 * s.weight, p);
+        ropes.shape[k * 4 + 3] = 0.3 * p * (1 - 0.5 * p);
+        // Color soaks in from the projects at either end
+        const soaked = smooth(0, 0.45, dye - inner * 0.55);
         for (let c = 0; c < 3; c++) {
-          color[k * 4 + c] = lerp(own[c], lerp(edge.from[c], edge.to[c], u), dye);
+          ropes.color[k * 4 + c] = lerp(own[c], lerp(edge.from[c], edge.to[c], u), soaked);
         }
-        color[k * 4 + 3] = 255 * lerp(s.look[i * 2 + 1], 0.9, clamp(p * 1.6)) * seen;
+        ropes.color[k * 4 + 3] = 255 * lerp(s.look[i * 2 + 1], 0.9, clamp(p * 1.6)) * seen;
       }
     });
 
-    edges.forEach((edge, n) => {
+    edges.forEach((edge, n) =>
       ends[n].forEach(([x, y], k) => {
-        const i = n * 2 + k;
-        bones.shape.set([x, y, lerp(0.32, 0.7, e), 0], i * 4);
-        const [r, g, b] = k ? edge.to : edge.from;
-        bones.color.set([r, g, b, 255 * 0.34 * hush], i * 4);
-      });
-    });
+        const i = (n * 2 + k) * 4;
+        bones.shape.set([x, y, lerp(0.32, 0.7, e), 0], i);
+        bones.color.set([...(k ? edge.to : edge.from), 255 * 0.34 * left], i);
+      }),
+    );
 
     nodes.forEach((node, i) => {
-      const [x, y] = place(node);
-      dots.shape.set([x, y, lerp(node.size, node.size * 1.9, e), 0.35 * smooth(0, 0.3, e)], i * 4);
-      const shown = goal ? 1 - smooth(arrivals[node.id], arrivals[node.id] + 0.2, t) : smooth(0, 0.1, t);
-      dots.color.set([...node.color, 255 * shown * hush], i * 4);
+      const [x, y] = place(node, e);
+      dots.shape.set([x, y, node.size * (1 + 0.9 * e), 0.35 * smooth(0, 0.3, e)], i * 4);
+      // Each gives way to its project as that lands, and is back the moment it folds
+      const landed = arrivals[node.id];
+      const shown = goal ? 1 - smooth(landed, landed + 0.2, t) : smooth(0, 0.1, t);
+      dots.color.set([...node.color, 255 * shown * left], i * 4);
     });
 
-    return [{ shape, color, run: POINTS }, bones, dots];
+    return [ropes, bones, dots];
   }
 
   return {
     turn,
     step,
     render,
-    get arrivals() {
-      return arrivals;
-    },
+    /** Where the chart is: scaled by `zoom` about a fixed point */
+    camera: () => ({ x: fx, y: fy, zoom: zoom ** e, e }),
     /** Whether the camera and every line have stopped */
     atRest: () => t >= span && unrest < 0.0015,
-    /** The chart's transform: scale by `zoom` about a fixed point */
-    camera: () => ({ x: fx, y: fy, zoom: zoom ** e, e }),
-    get goal() {
-      return goal;
+    get arrivals() {
+      return arrivals;
     },
     get time() {
       return t;
@@ -338,54 +351,91 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
   };
 }
 
-function mixRgb(a: Rgb, b: Rgb, t: number): Rgb {
-  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const mix = (a: Rgb, b: Rgb, t: number): Rgb => [
+  lerp(a[0], b[0], t),
+  lerp(a[1], b[1], t),
+  lerp(a[2], b[2], t),
+];
+
+/** A swell line, and the connection it becomes */
+interface Strand extends Line {
+  /** The same line with its small bends ironed out, and then as one curve: close up, bends
+      that belonged to the swell would look like kinks in a rope */
+  soft: Float32Array;
+  arc: Float32Array;
+  edge: number;
+  /** Its first point goes to the connection's far end */
+  flip: boolean;
+  /** The connection is barely longer than the gap between two cards */
+  short: boolean;
+  hum: number;
+  humSpeed: number;
+  wobble: number;
+  struck: boolean;
 }
 
 /**
  * Give every line a connection. Swells from a project's own repo go to that project. The
- * rest are dealt out left to right, so neighbours in the swell stay neighbours in the web.
+ * rest are dealt out in order, so neighbours in the swell stay neighbours in the web.
  */
-function share({ lines, edges, w }: Plan): Strand[] {
+function share({ lines, edges }: Plan): Strand[] {
   const pieces = [...lines];
   // A quiet week has fewer lines than the web has connections, so long ones serve several
   while (pieces.length > 0 && pieces.length < edges.length * 1.25) {
-    const [longest] = pieces.splice(pieces.reduce((best, l, i) => (extent(l) > extent(pieces[best]) ? i : best), 0), 1);
-    pieces.push(half(longest, 0), half(longest, 1));
+    const longest = pieces.reduce((best, line, i) => (extent(line) > extent(pieces[best]) ? i : best), 0);
+    const [line] = pieces.splice(longest, 1);
+    pieces.push(half(line, 0), half(line, 1));
   }
 
-  const middle = edges.map(({ a, b }) => [(a.to[0] + b.to[0]) / 2, (a.to[1] + b.to[1]) / 2] as const);
+  // The order runs across the lines: west to east, or down the page where the chart is turned
+  const mid = (line: Line, axis: number) => line.points[POINTS + axis];
+  const spread = (axis: number) => {
+    const all = pieces.map((line) => mid(line, axis));
+    return Math.max(...all) - Math.min(...all);
+  };
+  const axis = spread(0) >= spread(1) ? 0 : 1;
+  const order = edges
+    .map((_, i) => i)
+    .sort((i, j) => edges[i].a.to[axis] + edges[i].b.to[axis] - edges[j].a.to[axis] - edges[j].b.to[axis]);
+
   const load = edges.map(() => 0);
-  const most = Math.ceil(pieces.length / edges.length) + 1;
   const strands: Strand[] = [];
   const give = (line: Line, edge: number) => {
     load[edge]++;
-    const { a, b } = edges[edge];
-    const last = POINTS * 2 - 2;
-    const [x0, y0, x1, y1] = [line.points[0], line.points[1], line.points[last], line.points[last + 1]];
-    const straight = Math.hypot(x0 - a.to[0], y0 - a.to[1]) + Math.hypot(x1 - b.to[0], y1 - b.to[1]);
-    const crossed = Math.hypot(x0 - b.to[0], y0 - b.to[1]) + Math.hypot(x1 - a.to[0], y1 - a.to[1]);
+    const [a, b] = [edges[edge].a.to, edges[edge].b.to];
+    const first = line.points.subarray(0, 2);
+    const last = line.points.subarray(-2);
     strands.push({
-      ...line, soft: iron(line.points), arc: arc(line.points), edge, flip: crossed < straight,
-      ring: 0, ringSpeed: 0, struck: false, phase: strands.length * 1.7,
+      ...line,
+      soft: iron(line.points),
+      arc: arc(line.points),
+      edge,
+      flip: apart(first, b) + apart(last, a) < apart(first, a) + apart(last, b),
+      short: apart(a, b) < 48,
+      hum: 0,
+      humSpeed: 0,
+      wobble: 0.35 * Math.cos(strands.length * 1.7),
+      struck: false,
     });
   };
 
-  const rest: Line[] = [];
-  for (const line of pieces) {
-    const own = edges.flatMap((e, i) => (line.repo && e.repos.includes(line.repo) && load[i] < most ? [i] : []));
-    if (own.length === 0) rest.push(line);
-    else give(line, own.reduce((best, i) => (load[i] < load[best] ? i : best)));
-  }
-  const waiting = edges
-    .map((_, i) => i)
-    .filter((i) => load[i] < 1)
-    .sort((i, j) => middle[i][0] - middle[j][0]);
-  const open = waiting.length ? waiting : edges.map((_, i) => i).sort((i, j) => middle[i][0] - middle[j][0]);
-  rest.sort((a, b) => a.points[POINTS] - b.points[POINTS]);
-  rest.forEach((line, i) => give(line, open[Math.floor((i * open.length) / rest.length)]));
+  const most = Math.ceil(pieces.length / edges.length) + 1;
+  const rest = pieces.filter((line) => {
+    const own = order.filter((i) => line.repo && edges[i].repos.includes(line.repo) && load[i] < most);
+    if (own.length === 0) return true;
+    give(line, own.reduce((best, i) => (load[i] < load[best] ? i : best)));
+    return false;
+  });
+  const bare = order.filter((i) => load[i] === 0);
+  const open = bare.length > 0 ? bare : order;
+  rest
+    .sort((a, b) => mid(a, axis) - mid(b, axis))
+    .forEach((line, i) => give(line, open[Math.floor((i * open.length) / rest.length)]));
   return strands;
 }
+
+const apart = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const extent = ({ points }: Line) => apart(points, points.subarray(-2));
 
 function iron(points: Float32Array): Float32Array {
   let from = points.slice();
@@ -404,22 +454,18 @@ function arc(points: Float32Array): Float32Array {
     const c = i % 2;
     const u = (i - c) / last;
     const middle = (points[POINTS - 2 + c] + points[POINTS + c]) / 2;
-    return points[c] * (1 - u) * (1 - 2 * u) + 4 * middle * u * (1 - u) + points[last + c] * u * (2 * u - 1);
+    return (
+      points[c] * (1 - u) * (1 - 2 * u) + 4 * middle * u * (1 - u) + points[last + c] * u * (2 * u - 1)
+    );
   });
 }
 
-const extent = ({ points: p }: Line) => Math.hypot(p[POINTS * 2 - 2] - p[0], p[POINTS * 2 - 1] - p[1]);
-
 function half(line: Line, which: 0 | 1): Line {
-  const points = new Float32Array(POINTS * 2);
-  const look = new Float32Array(POINTS * 2);
-  for (let i = 0; i < POINTS; i++) {
-    const at = ((which + i / (POINTS - 1)) * (POINTS - 1)) / 2;
-    const k = Math.min(POINTS - 2, Math.floor(at));
-    for (let c = 0; c < 2; c++) {
-      points[i * 2 + c] = lerp(line.points[k * 2 + c], line.points[k * 2 + 2 + c], at - k);
-      look[i * 2 + c] = lerp(line.look[k * 2 + c], line.look[k * 2 + 2 + c], at - k);
-    }
-  }
-  return { ...line, points, look };
+  const cut = (all: Float32Array) =>
+    all.map((_, i) => {
+      const at = ((which + Math.floor(i / 2) / (POINTS - 1)) * (POINTS - 1)) / 2;
+      const k = Math.min(POINTS - 2, Math.floor(at)) * 2 + (i % 2);
+      return lerp(all[k], all[k + 2], at - Math.floor(k / 2));
+    });
+  return { ...line, points: cut(line.points), look: cut(line.look) };
 }

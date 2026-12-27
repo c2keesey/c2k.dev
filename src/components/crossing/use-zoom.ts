@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 
 import { reducedMotion, useChart } from '@/components/chart/chart-state';
 import { PROJECTS } from '@/data/projects';
@@ -30,6 +37,10 @@ const smooth = (a: number, b: number, x: number) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+
+/** The web's own connections, on the map and between the cards */
+const linesOf = (web: HTMLElement) =>
+  web.querySelectorAll<HTMLElement>('[data-slot=web-lines]');
 
 /** Follows the view in the URL, and runs the zoom whenever it changes. */
 export function useZoom(refs: {
@@ -90,6 +101,18 @@ export function useZoom(refs: {
     [water, web, zoom],
   );
 
+  // A phone can take the canvas away while the page is in the background. The next zoom
+  // starts it afresh.
+  useEffect(() => {
+    const el = canvas.current!;
+    const lost = (e: Event) => {
+      e.preventDefault();
+      strokes.current = null;
+    };
+    el.addEventListener('webglcontextlost', lost);
+    return () => el.removeEventListener('webglcontextlost', lost);
+  }, [canvas]);
+
   // A dry run, unseen, so the first press does not wait for everything to be compiled
   const ready = layout !== null && report !== null;
   useEffect(() => {
@@ -106,9 +129,9 @@ export function useZoom(refs: {
         if (crossing.current) return;
         run.step(1 / 60);
         // Fully cooled, so there is nothing to see
-        strokes.current!.draw(run.render(1));
+        strokes.current?.draw(run.render(1));
         if (--left > 0) raf = requestAnimationFrame(frame);
-        else strokes.current!.clear();
+        else strokes.current?.clear();
       });
     }, 1200);
     return () => {
@@ -117,25 +140,36 @@ export function useZoom(refs: {
     };
   }, [ready, water, canvas, prepare]);
 
+  /** Come to rest on one side */
+  const rest = useCallback(
+    (side: View) => {
+      const goal = side === 'web' ? 1 : 0;
+      crossing.current = null;
+      cooled.current = goal;
+      zoom.lent = zoom.away = goal === 1;
+      linesOf(web.current!).forEach((el) => (el.style.opacity = ''));
+      move(goal);
+      setPhase(side);
+    },
+    [web, move, zoom],
+  );
+
   const start = useCallback(
     (next: View) => {
       const goal = next === 'web' ? 1 : 0;
-      const layer = water.current!;
       zoom.near = false;
       zoom.away = false;
       strokes.current ??= createStrokes(canvas.current!);
-      if (reducedMotion() || !strokes.current) {
-        zoom.away = goal === 1;
-        move(goal);
-        setPhase(next);
-        return;
-      }
+      if (reducedMotion() || !strokes.current) return rest(next);
 
       let run = crossing.current;
       if (!run) {
+        if (goal) web.current!.scrollTop = 0;
         run = crossing.current = prepare(goal ? 0 : 1);
         cooled.current = goal ? 0 : 1;
       }
+      // From the next frame on, the chart leaves its lines to us
+      zoom.lent = true;
       run.turn(goal);
       if (goal) {
         const ms = (s: number) => Math.round(s * 1000);
@@ -146,7 +180,7 @@ export function useZoom(refs: {
       }
       setPhase(goal ? 'in' : 'out');
     },
-    [water, canvas, move, prepare, zoom],
+    [web, canvas, prepare, rest, zoom],
   );
 
   useEffect(() => {
@@ -161,11 +195,13 @@ export function useZoom(refs: {
     setPhase(view === 'web' && !reducedMotion() ? 'in' : view);
   }, [view, start, move, zoom]);
 
-  // One frame at a time
-  useEffect(() => {
+  // One frame at a time, starting before the web first shows
+  useLayoutEffect(() => {
     if (phase !== 'in' && phase !== 'out') return;
     const goal = phase === 'in' ? 1 : 0;
-    const lines = web.current!.querySelectorAll<HTMLElement>('[data-slot=web-lines]');
+    const lines = linesOf(web.current!);
+    const cool = () => lines.forEach((el) => (el.style.opacity = String(cooled.current)));
+    cool();
     const { clientWidth, clientHeight } = water.current!;
     let last: number | null = null;
     let waited = 0;
@@ -181,18 +217,13 @@ export function useZoom(refs: {
       const time = run?.time ?? waited;
       const want = goal ? smooth(span - 0.1, span + COOL, time) : 0;
       cooled.current += Math.max(-dt / 0.16, Math.min(dt / 0.3, want - cooled.current));
-      for (const el of lines) el.style.opacity = String(cooled.current);
+      cool();
 
       const resized =
         water.current!.clientWidth !== clientWidth || water.current!.clientHeight !== clientHeight;
       const done = goal ? time > span + COOL + 0.1 : !run || run.atRest();
       if (done || (run && resized)) {
-        crossing.current = null;
-        zoom.lent = zoom.away = goal === 1;
-        cooled.current = goal;
-        for (const el of lines) el.style.opacity = String(goal);
-        move(goal);
-        setPhase(goal ? 'web' : 'water');
+        rest(goal ? 'web' : 'water');
         // The chart needs a frame to pick its lines back up
         requestAnimationFrame(() => strokes.current?.clear());
         return;
@@ -200,9 +231,8 @@ export function useZoom(refs: {
 
       if (run) {
         const camera = run.camera();
-        zoom.lent = true;
         move(camera.e, camera);
-        strokes.current!.draw(run.render(cooled.current));
+        strokes.current?.draw(run.render(cooled.current));
         if (!goal && !greeted && camera.e < 0.3) {
           greeted = true;
           setVisits((v) => ({ ...v, water: v.water + 1 }));
@@ -211,7 +241,7 @@ export function useZoom(refs: {
       raf = requestAnimationFrame(frame);
     });
     return () => cancelAnimationFrame(raf);
-  }, [phase, water, web, move, zoom]);
+  }, [phase, water, web, move, rest]);
 
   return { phase: phase ?? 'water', timing, visits };
 }

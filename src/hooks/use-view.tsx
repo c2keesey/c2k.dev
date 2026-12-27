@@ -38,9 +38,11 @@ export function ViewProvider({ children }: { children: ReactNode }) {
 
   const go = useCallback((next: View) => {
     if (next === readPath()) return setView(next);
-    // Leaving the web the way it was entered keeps Back from bouncing between the two
-    if (next === 'water' && history.state?.zoomed) return history.back();
-    history.pushState({ zoomed: next === 'web' }, '', PATHS[next]);
+    // Leaving the web the way it was entered keeps Back from bouncing between the two. Only
+    // this page load's own steps count: past a reload, going back would load the page again.
+    const visit = performance.timeOrigin;
+    if (next === 'water' && history.state?.zoomedBy === visit) return history.back();
+    history.pushState(next === 'web' ? { zoomedBy: visit } : null, '', PATHS[next]);
     setView(next);
   }, []);
 

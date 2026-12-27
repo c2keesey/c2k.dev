@@ -74,7 +74,7 @@ export interface Runs {
 
 export function createStrokes(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false });
-  if (!gl) return null;
+  if (!gl || gl.isContextLost()) return null;
 
   const program = gl.createProgram();
   for (const [type, source] of [

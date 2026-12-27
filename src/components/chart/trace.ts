@@ -57,21 +57,24 @@ export function traceLines(water: Water, view: Rect): Line[] {
 
   // Travel time as drawn: parted around the mark, and drifting
   const time = new Float32Array(cols * rows);
+  const middle = readTime(field, knot.x, knot.y);
   const drift = (x: number, y: number) =>
     Math.sin(x * 0.013 + y * 0.021 + clock * 0.5) + Math.sin(y * 0.034 - x * 0.008 - clock * 0.37);
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const from = ((r + r0) * field.cols + c + c0) * 4;
+      const x = origin + (c + c0) * cell;
+      const y = origin + (r + r0) * cell;
       if (data[from + 1] < 0.2) {
         time[r * cols + c] = NaN; // land
         continue;
       }
-      const x = origin + (c + c0) * cell;
-      const y = origin + (r + r0) * cell;
       const [dx, dy] = [x - knot.x, y - knot.y];
       const k = parting(knot, ripple, dx, dy);
       const t = readTime(field, knot.x + dx * k, knot.y + dy * k);
-      time[r * cols + c] = t + drift(x, y) * 0.55 * data[from + 2];
+      // Dead still inside the mark, so lines run round its edge and never through it
+      const calm = (dx / knot.rx) ** 2 + (dy / knot.ry) ** 2 < 1;
+      time[r * cols + c] = calm ? middle : t + drift(x, y) * 0.55 * data[from + 2];
     }
   }
 
@@ -176,7 +179,7 @@ export function traceLines(water: Water, view: Rect): Line[] {
         (0.3 + 1.35 * weight) * stand,
         Math.max(0.3 + 0.35 * weight, (gap / Math.max(1e-5, data[i + 2])) * 0.5 - 0.5),
       );
-      let quiet = 1;
+      let quiet = ramp(1, 1.06, Math.hypot((x - knot.x) / knot.rx, (y - knot.y) / knot.ry));
       for (const b of clear) {
         const away = Math.hypot(Math.max(b.x - x, x - b.x - b.w, 0), Math.max(b.y - y, y - b.y - b.h, 0));
         quiet = Math.min(quiet, 0.12 + 0.88 * ramp(0, 64, away));
