@@ -52,14 +52,14 @@ export const PROJECTS: Project[] = [
     description: '300 LEDs in 16 rings, addressed as a 3D cylinder so effects travel around the arm instead of along a strip. Seven of them: blast, lightning, fire, firework, casimir, twinkle, pew.',
     badge: 'hardware', status: 'STANDBY', pulseRate: 7,
     tech: ['C++', 'FastLED', 'ESP32'],
-    color: '249, 115, 22', hero: 'flux', x: 37.5, y: 91.5,
+    color: '249, 115, 22', hero: 'flux', x: 50, y: 87.5,
   },
   {
     id: 'corne', name: 'Corne', tagline: '42-key split keyboard',
     description: '42 keys and 7 layers, running ZMK. Combos, home row mods, vim-style arrows. No number row, which sounds worse than it is.',
     badge: 'hardware', status: 'ONLINE', pulseRate: 4,
     tech: ['ZMK', 'C', 'KiCad'],
-    color: '6, 182, 212', x: 50, y: 72,
+    color: '6, 182, 212', x: 50, y: 70.5,
   },
   {
     id: 'spotifydl', name: 'Spotify DL', tagline: 'Offline playlist sync',
@@ -68,6 +68,13 @@ export const PROJECTS: Project[] = [
     tech: ['Python', 'yt-dlp', 'FastAPI', 'React', 'rekordbox'],
     link: 'https://github.com/c2keesey/spotify-dl', linkText: 'github/spotify-dl',
     color: '74, 222, 128', x: 30.5, y: 69.5,
+  },
+  {
+    id: 'selecta', name: 'Selecta', tagline: 'DJ app for the Mac',
+    description: 'My own DJ app, built to replace Rekordbox. It’s made for a DDJ-400 or FLX4 and plays two decks. While a song is on, it sorts all my other songs by how well they would mix with it and says why. It also saves every mix, so I can find a transition I liked and load it up again.',
+    badge: 'mac app', status: 'DEPLOYING', pulseRate: 2, wip: true,
+    tech: ['Swift', 'SwiftUI', 'C++', 'Metal', 'MIDI', 'SQLite'],
+    color: '255, 178, 36', warmColor: '166, 92, 0', x: 30.5, y: 90,
   },
   {
     id: 'spotify', name: 'Spotify Macro', tagline: 'Library auto-sorter',
@@ -129,7 +136,7 @@ export const PROJECTS: Project[] = [
     badge: 'utility', status: 'ONLINE', pulseRate: 5,
     tech: ['Python', 'BeautifulSoup', 'Telegram', 'cron'],
     link: 'https://github.com/c2keesey/propeller-scrape', linkText: 'github/propeller-scrape',
-    color: '249, 115, 22', x: 92, y: 77.5,
+    color: '249, 115, 22', x: 92, y: 74,
   },
   {
     id: 'panecmd', desktopOnly: true, kind: 'satellite', name: 'Pane Skill', tagline: 'Claude tmux side pane',
@@ -255,6 +262,8 @@ export const EDGES: EdgeSpec[] = [
   { from: 'parley', to: 'dotfiles', label: 'agent skills + hooks' },
   { from: 'parley', to: 'panecmd', label: 'terminal agent tools' },
   { from: 'djtrainer', to: 'spotifydl', label: 'dj practice' },
+  { from: 'selecta', to: 'spotifydl', label: 'plays its files' },
+  { from: 'selecta', to: 'spotify', label: 'my playlists' },
 ];
 
 /** Connections only the mobile card stack draws. */
