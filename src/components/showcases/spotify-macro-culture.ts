@@ -47,11 +47,12 @@ const RINGS = [21, 15, 10];
 const SHORTFALL = 110;
 
 const SIZES: Record<FolderId, number[]> = {
-  night: [34, 62, 40, 26],
-  dance: [40, 70, 44, 30],
-  guitars: [30, 58, 34],
-  outdoors: [36, 52, 40, 24],
-  focus: [30, 60, 36],
+  alive: [34, 62, 40, 26],
+  electronic: [40, 70, 44, 30],
+  house: [30, 58, 34],
+  funk: [36, 52, 40, 24],
+  rock: [30, 60, 36],
+  vibes: [30, 50, 32],
 };
 
 type Place = [x: number, y: number];
@@ -62,22 +63,24 @@ interface Layout {
 }
 const WIDE: Layout = {
   folders: {
-    night: [0.13, 0.69],
-    dance: [0.27, 0.29],
-    guitars: [0.5, 0.25],
-    outdoors: [0.73, 0.29],
-    focus: [0.87, 0.69],
+    alive: [0.125, 0.73],
+    electronic: [0.17, 0.28],
+    house: [0.39, 0.24],
+    funk: [0.61, 0.24],
+    rock: [0.83, 0.28],
+    vibes: [0.875, 0.73],
   },
-  stage: [0.5, 0.63],
+  stage: [0.5, 0.61],
   new: [0.5, 0.865],
 };
 const NARROW: Layout = {
   folders: {
-    night: [0.17, 0.66],
-    dance: [0.18, 0.22],
-    guitars: [0.5, 0.19],
-    outdoors: [0.82, 0.22],
-    focus: [0.83, 0.66],
+    alive: [0.18, 0.79],
+    electronic: [0.18, 0.49],
+    house: [0.29, 0.17],
+    funk: [0.71, 0.17],
+    rock: [0.82, 0.49],
+    vibes: [0.82, 0.79],
   },
   stage: [0.5, 0.53],
   new: [0.5, 0.86],
@@ -151,7 +154,7 @@ export function culture(view: CanvasView, loop: SorterLoop, still: boolean) {
   const build = () => {
     const wide = view.w / view.h > 1.5;
     layout = wide ? WIDE : NARROW;
-    u = wide ? Math.min(view.w / 584, view.h / 300) * 0.93 : Math.min(view.w / 330, view.h / 290) * 0.72;
+    u = wide ? Math.min(view.w / 584, view.h / 300) * 0.86 : Math.min(view.w / 330, view.h / 290) * 0.65;
     colonies = FOLDER_IDS.map((id, c) => {
       const middle = at(layout.folders[id]);
       const colony: Colony = {

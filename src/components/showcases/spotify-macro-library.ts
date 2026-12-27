@@ -1,47 +1,79 @@
-// The library the demo sorts. Every folder, song, artist and label here is made
-// up, most of them borrowed from spotify-macro's own demo library, so nothing
-// from the real one is on the page. The gate is the sorter's real one.
-
-/** A song is filed in every folder it scores this or better in. */
+// Five tracks from the December 26 sort. Keep this a hand-picked list.
+// Each score is the recorded value for one of the six folders shown.
 export const GATE = 0.75;
 
-export const FOLDER_IDS = ['night', 'dance', 'guitars', 'outdoors', 'focus'] as const;
+export const FOLDER_IDS = ['alive', 'electronic', 'house', 'funk', 'rock', 'vibes'] as const;
 export type FolderId = (typeof FOLDER_IDS)[number];
 
 export const FOLDER_NAMES: Record<FolderId, string> = {
-  night: 'Late night',
-  dance: 'Dancefloor',
-  guitars: 'Guitars',
-  outdoors: 'Outdoors',
-  focus: 'Head down',
+  alive: 'Alive',
+  electronic: 'Electronic',
+  house: 'House',
+  funk: 'Funk Soul',
+  rock: 'Rock',
+  vibes: 'Vibes',
 };
 
 export interface Song {
   title: string;
   artist: string;
-  /** What the sorter reads, besides the sound */
+  spotifyId: string;
   label: string;
-  tags: string;
+  tag: string;
+  caption: string;
   scores: Record<FolderId, number>;
 }
 
-const song = (
-  title: string,
-  artist: string,
-  label: string,
-  tags: string,
-  [night, dance, guitars, outdoors, focus]: [number, number, number, number, number],
-): Song => ({ title, artist, label, tags, scores: { night, dance, guitars, outdoors, focus } });
+export const SOLACE: Song = {
+  title: 'Solace',
+  artist: 'RÜFÜS DU SOL',
+  spotifyId: '0hCjFmHUi6BtJO6FjYgDYf',
+  label: 'Rose Avenue/Reprise',
+  tag: 'indie dance',
+  caption: 'I’ve got RÜFÜS DU SOL tagged as indie dance.',
+  scores: { alive: 0.059974, electronic: 0.958607, house: 0.002372, funk: 0.00094, rock: 0.002586, vibes: 0.083083 },
+};
+
+export const STARLIGHT: Song = {
+  title: 'Starlight',
+  artist: 'Muse',
+  spotifyId: '3skn2lauGk7Dx6bVIt5DVj',
+  label: 'Warner Records',
+  tag: 'alternative rock',
+  caption: 'I have a Rock folder and a much less specific one called Vibes.',
+  scores: { alive: 0.000433, electronic: 0.001886, house: 0.000176, funk: 0.000048, rock: 1, vibes: 1 },
+};
 
 export const SONGS: Song[] = [
-  song('Slow Fever', 'Mara Okafor', 'Low Tide', 'smoky, downtempo', [0.94, 0.22, 0.05, 0.11, 0.31]),
-  song('Long Horizon', 'The Salt Canyon', 'Fernway', 'folk rock, open road', [0.08, 0.04, 0.84, 0.91, 0.12]),
-  song('Paper Machines', 'Glass Meridian', 'Halfstep', 'minimal, looping', [0.33, 0.41, 0.03, 0.09, 0.62]),
-  song('Empty Rooms II', 'Glass Meridian', 'Halfstep', 'minimal, looping', [0.24, 0.29, 0.02, 0.07, 0.83]),
-  song('Burning Avenue', 'Neon Parade', 'Basement 9', 'house, peak time', [0.27, 0.96, 0.03, 0.06, 0.14]),
-  song('Borrowed Light', 'Iris Lindqvist', 'Low Tide', 'ambient, nocturnal', [0.88, 0.09, 0.04, 0.21, 0.79]),
-  song('Stolen Weather', 'The Rust Foxes', 'Garage Door', 'fuzz, lo-fi', [0.19, 0.12, 0.66, 0.38, 0.05]),
-  song('Heavy Animals', 'The Rust Foxes', 'Garage Door', 'fuzz, lo-fi', [0.11, 0.1, 0.87, 0.29, 0.04]),
+  {
+    title: 'Daya',
+    artist: 'Lane 8',
+    spotifyId: '2BcrezfmcOST76FOrqpwac',
+    label: 'This Never Happened',
+    tag: 'melodic house',
+    caption: 'The model uses the label, artist tags and 30 seconds of audio.',
+    scores: { alive: 1, electronic: 0.032183, house: 0.0028, funk: 0.00222, rock: 0.000153, vibes: 0.00205 },
+  },
+  {
+    title: 'Paris City Jazz',
+    artist: 'Bellaire',
+    spotifyId: '6MKTyjA17rucsvpN4yK9Uj',
+    label: 'AOC Records',
+    tag: 'jazz house',
+    caption: 'What if a track fits two folders? I keep it in both.',
+    scores: { alive: 0.011697, electronic: 0.073037, house: 0.952659, funk: 0.956392, rock: 0.001578, vibes: 0.013905 },
+  },
+  SOLACE,
+  STARLIGHT,
+  {
+    title: 'Dear Alan',
+    artist: 'Justice',
+    spotifyId: '7sgHtLlsrOSRUPlYhGkPDD',
+    label: 'Genesis',
+    tag: 'french house',
+    caption: 'Justice has a French house tag. How well does that predict the folder?',
+    scores: { alive: 0.12571, electronic: 0.16484, house: 0.546863, funk: 0.555464, rock: 0.007746, vibes: 0.018934 },
+  },
 ];
 
 export function passing(scores: Song['scores']): FolderId[] {
