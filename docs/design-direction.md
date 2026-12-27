@@ -133,6 +133,10 @@ The first draft of that map had north at the top:
 
 So west is at the top again, and the swell comes down the page.
 
+> "are the faralons on the map?"
+
+They were not, and he had them added.
+
 On private repos, which had no names on the swells: "Show the names". The ones he chose are in `src/lib/named.ts`.
 
 ### Copy (2026-12-26)

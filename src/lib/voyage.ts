@@ -12,7 +12,7 @@ export const DAY = 86_400_000;
 /** From commit to shore */
 export const TRAVEL = 7 * DAY;
 /** Past the beach, the lines wear down between these, as shares of that trip */
-export const BAY: [number, number] = [1.07, 1.5];
+export const BAY: [number, number] = [1.05, 1.33];
 
 /** The page's clock comes round again after this long, so the sea never runs dry */
 export const LOOP = 2 * TRAVEL;

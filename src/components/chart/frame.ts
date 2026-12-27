@@ -9,9 +9,10 @@ const { cols, rows, west, east, south, north } = seafloor;
 
 /**
  * The part of the world on the map, in kilometers from Ocean Beach. West is at the top, so
- * the swell comes down the page to the beach, and north is to the right.
+ * the swell comes down the page to the beach, and north is to the right. The top edge is just
+ * past the Farallones.
  */
-export const BOUNDS = { west: -31, east: 23, south: -31, north: 25 };
+export const BOUNDS = { west: -48, east: 23, south: -31, north: 25 };
 const WIDE = BOUNDS.north - BOUNDS.south;
 const TALL = BOUNDS.east - BOUNDS.west;
 

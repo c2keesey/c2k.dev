@@ -13,6 +13,7 @@ export interface Place {
 
 /** Printed where there is room */
 export const PLACES: Place[] = [
+  { name: 'Farallon Islands', lat: 37.699, lon: -122.985, offshore: true, anchor: 'start' },
   { name: 'Drakes Bay', lat: 37.965, lon: -122.84, water: true },
   { name: 'Fourfathom Bank', lat: 37.822, lon: -122.6, water: true },
   { name: 'San Francisco Bar', lat: 37.742, lon: -122.612, water: true },
