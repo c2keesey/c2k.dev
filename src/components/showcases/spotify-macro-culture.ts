@@ -3,7 +3,7 @@ import {
   FOLDER_IDS,
   FOLDER_NAMES,
   GATE,
-  MORNINGS,
+  SONGS,
   nearest,
   type FolderId,
   type Song,
@@ -143,9 +143,8 @@ export function culture(view: CanvasView, loop: SorterLoop, still: boolean) {
     });
   };
 
-  const discIndex = (byHand: boolean) => (byHand ? 1 : 0);
   const added = (folder: FolderId, disc: number) =>
-    loop.filed.filter((f) => f.folder === folder && discIndex(f.byHand) === disc);
+    disc === 0 ? loop.filed.filter((f) => f.folder === folder) : [];
   const spacing = () => 3 * u;
   const radius = (songs: number) => spacing() * Math.sqrt(songs) + 2.5 * u;
 
@@ -267,11 +266,10 @@ export function culture(view: CanvasView, loop: SorterLoop, still: boolean) {
   };
 
   /** A song on its way into a folder, and how far through the membrane it is. */
-  const inbound = (id: FolderId, from: Point, byHand: boolean, progress: number) => {
+  const inbound = (id: FolderId, from: Point, progress: number) => {
     const colony = colonyOf(id);
-    const d = discIndex(byHand);
-    const disc = colony.discs[d];
-    const seatAt = seat(disc, disc.dots.length + added(id, d).length, spacing());
+    const disc = colony.discs[0];
+    const seatAt = seat(disc, disc.dots.length + added(id, 0).length, spacing());
     const door = doorway(colony, from);
     const p =
       progress < 0.45
@@ -309,11 +307,7 @@ export function culture(view: CanvasView, loop: SorterLoop, still: boolean) {
       if (growing) for (let i = 0; i < (still ? 60 : 1); i++) settle(colony);
     }
 
-    const origin = kind === 'hand' ? heldSpot(song, stage) : stage;
-    const travelling =
-      kind === 'settle' || kind === 'hand'
-        ? step.into.map((id) => inbound(id, origin, kind === 'hand', progress))
-        : [];
+    const travelling = step.into.map((id) => inbound(id, stage, progress));
 
     ctx.clearRect(0, 0, view.w, view.h);
 
@@ -397,7 +391,7 @@ export function culture(view: CanvasView, loop: SorterLoop, still: boolean) {
     const poolSize = 17 * u;
     ring(pool, poolSize, rgba(inks.ink, 0.3));
     dot(pool, poolSize, rgba(inks.ink, 0.04));
-    for (let i = 0; i < MORNINGS[0].length; i++) {
+    for (let i = 0; i < SONGS.length; i++) {
       const spot = seat(pool, i, 6.5 * u);
       if (kind === 'arrive') {
         const t = ease((progress * step.seconds - i * 0.3) / 1.1);
@@ -463,7 +457,7 @@ export function culture(view: CanvasView, loop: SorterLoop, still: boolean) {
       dot(p, 3.4 * u, rgba(inks.ink, 1 - closed));
       ring(p, 3.4 * u, rgba(inks[id], closed), 1.4 * u);
       if (closed > 0) {
-        const label = song.scores[id].toFixed(2).slice(1);
+        const label = `${Math.round(song.scores[id] * 100)}%`;
         text(label, { x: p.x, y: p.y + 13 }, rgba(inks.ink, 0.8 * closed), ground);
       }
     }
@@ -472,7 +466,6 @@ export function culture(view: CanvasView, loop: SorterLoop, still: boolean) {
       dot(p, 3.4 * u * 2.4, rgba(inks[id], 0.25 * through * (1 - landed)));
       dot(p, mix(3.4, 1.6, landed) * u, rgba(inks.ink, 1));
       dot(p, mix(3.4, 1.6, landed) * u, rgba(inks[id], through));
-      if (kind === 'hand') ring(p, 7.5 * u, rgba(inks.ink, 0.8 * (1 - landed)), 1);
       if (landed > 0) ring(p, (3 + landed * 13) * u, rgba(inks[id], 0.8 * (1 - landed)));
     }
   };

@@ -55,7 +55,7 @@ export function PauseToggle({ paused, onClick }: { paused: boolean; onClick: () 
       size="none"
       type="button"
       onClick={onClick}
-      aria-label={paused ? 'Play' : 'Pause'}
+      aria-label={paused ? 'Resume demo' : 'Pause demo'}
       className="grid size-[1.9rem] shrink-0 place-items-center rounded-full border border-[rgba(var(--ink),0.2)] text-fg-tertiary transition-[background,color] hover:bg-[rgba(var(--ink),0.08)] hover:text-fg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--tint))]"
     >
       <Icon className="size-3.5" aria-hidden="true" />

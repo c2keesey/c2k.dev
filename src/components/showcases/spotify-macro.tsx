@@ -15,26 +15,25 @@ import {
   FOLDER_NAMES,
   GATE,
   nearest,
+  SONGS,
+  passing,
   type FolderId,
   type Song,
 } from './spotify-macro-library';
-import { lineFor, SorterLoop, type Line } from './spotify-macro-loop';
+import { SorterLoop, type Step } from './spotify-macro-loop';
 
 // One stain per folder, "r, g, b", shared by the canvas and the meters
 const INKS =
   '[--night:192,132,252] [--dance:244,114,182] [--guitars:251,146,60] [--outdoors:74,222,128] [--focus:56,189,248] [--ink:240,240,244] [--ground:14,14,16] warm:[--night:126,34,206] warm:[--dance:190,24,93] warm:[--guitars:180,70,10] warm:[--outdoors:21,128,61] warm:[--focus:3,105,161] warm:[--ink:44,37,32] warm:[--ground:242,237,231]';
 
-/** What is happening, in a sentence. */
-const NOW: Record<Line, string> = {
-  arrive: 'Every morning, the songs I liked land in New.',
-  listen: 'It reads the label, the tags and 30 seconds of sound.',
-  score: 'Every folder scores it. Getting in takes 75%.',
-  filed: 'One folder is sure, so in it goes.',
-  both: 'Two folders are sure, so it lives in both.',
-  held: 'Nobody is sure. It waits outside the closest folder.',
-  hand: 'I file that one by hand.',
-  learned: 'The next sort learned from it. Same artist, straight in.',
-};
+function caption({ kind, song, into }: Step) {
+  if (kind === 'arrive') return 'The songs I like on Spotify go into a playlist called New.';
+  if (kind === 'listen') return 'The model uses the label, artist tags and 30 seconds of audio.';
+  if (kind === 'score') return `A song goes into every folder where it scores ${GATE * 100}% or higher.`;
+  if (into.length) return `${song.title} went into ${into.map((id) => FOLDER_NAMES[id]).join(' and ')}.`;
+  const best = nearest(song.scores);
+  return `${FOLDER_NAMES[best]} came closest at ${Math.round(song.scores[best] * 100)}%. This one stayed in New.`;
+}
 
 export function SpotifyMacroShowcase() {
   const [loop] = useState(() => new SorterLoop());
@@ -42,23 +41,24 @@ export function SpotifyMacroShowcase() {
   const { kind, song } = step;
   const canvas = useDemoCanvas(loop, INK_NAMES, (view, still) => culture(view, loop, still));
 
-  const scored = kind === 'score' || kind === 'settle' || kind === 'hand';
+  const scored = kind === 'score' || kind === 'settle';
 
   return (
     <ShowcaseShell tint="34, 197, 94" className={INKS}>
       <ShowcaseHeader name="Spotify Macro" badge="automation" />
       <div className="mb-1 flex items-center justify-between gap-4">
-        <ShowcaseTagline className="mb-0">My library sorts itself.</ShowcaseTagline>
+        <ShowcaseTagline className="mb-0">How I sort my liked songs</ShowcaseTagline>
         <PauseToggle paused={paused} onClick={loop.togglePause} />
       </div>
       <ShowcaseText aria-hidden="true" className="mb-2 min-h-[1.5em] max-md:min-h-[3em]">
-        {NOW[lineFor(step)]}
+        {caption(step)}
       </ShowcaseText>
       <p className="sr-only">
-        A demo on a loop. Songs arrive in a playlist called New. For each one the sorter reads its
-        record label, its artist’s tags and 30 seconds of its sound, then scores it against five
-        folders. It is filed in every folder that scores it {GATE} or better. A song under that in
-        every folder waits to be filed by hand, and the next sort learns from where it was put.
+        The sorter puts each song in every folder that scores at least {GATE * 100}%.
+        {SONGS.map((track) => {
+          const folders = passing(track.scores).map((id) => FOLDER_NAMES[id]);
+          return ` ${track.title} by ${track.artist} ${folders.length ? 'went into ' + folders.join(' and ') : 'stayed in New'}.`;
+        })}
       </p>
 
       <canvas
@@ -71,20 +71,14 @@ export function SpotifyMacroShowcase() {
         <NowSorting song={kind === 'arrive' ? null : song} heard={kind !== 'listen'} />
         <div className="grid grid-cols-5 gap-3 max-md:gap-2">
           {FOLDER_IDS.map((id, i) => (
-            <Meter
-              key={id}
-              id={id}
-              order={i}
-              score={scored ? song.scores[id] : null}
-              byHand={kind === 'hand' && id === nearest(song.scores)}
-            />
+            <Meter key={id} id={id} order={i} score={scored ? song.scores[id] : null} />
           ))}
         </div>
       </div>
 
       <ShowcaseFooter className="mt-4">
         <span className="text-[0.7rem] text-fg-tertiary">
-          Made-up songs, real rules. My own library stays private.
+          I sort the leftovers by hand. The model learns from those picks.
         </span>
       </ShowcaseFooter>
     </ShowcaseShell>
@@ -112,7 +106,7 @@ function NowSorting({ song, heard }: { song: Song | null; heard: boolean }) {
               <span className="opacity-60">label</span> {song.label}
             </span>
             <span className="block truncate">
-              <span className="opacity-60">tags</span> {song.tags}
+              <span className="opacity-60">tag</span> {song.tags}
             </span>
           </div>
         </>
@@ -126,12 +120,10 @@ function Meter({
   id,
   order,
   score,
-  byHand,
 }: {
   id: FolderId;
   order: number;
   score: number | null;
-  byHand: boolean;
 }) {
   const passes = score !== null && score >= GATE;
   return (
@@ -141,8 +133,8 @@ function Meter({
     >
       <div className="flex justify-between gap-1 whitespace-nowrap max-md:flex-col max-md:gap-0">
         <span className="truncate text-[rgb(var(--folder))]">{FOLDER_NAMES[id]}</span>
-        <span className={passes || byHand ? 'text-fg-secondary' : 'text-fg-tertiary'}>
-          {byHand ? 'by me' : (score?.toFixed(2).slice(1) ?? '\u00a0')}
+        <span className={passes ? 'text-fg-secondary' : 'text-fg-tertiary'}>
+          {score === null ? '\u00a0' : `${Math.round(score * 100)}%`}
         </span>
       </div>
       <div className="relative mt-1.5 h-[5px]">

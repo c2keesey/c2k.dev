@@ -19,11 +19,11 @@ const INKS =
 
 /** What is happening, in a sentence. */
 function lineFor({ kind, search, index }: Step) {
-  if (kind === 'want') return 'A song in my playlist needs a file.';
-  if (kind === 'try') return 'Each ring checks one thing.';
+  if (kind === 'want') return 'I want this track on my laptop for a set.';
+  if (kind === 'try') return 'Checking the artist, version, length and title…';
   if (kind === 'verdict') return search.found[index].line;
-  if (kind === 'cut') return 'Only now does it download, and only that one.';
-  return `Filed under ${search.playlist}, ready with no wifi.`;
+  if (kind === 'cut') return 'Downloading the match for offline use.';
+  return `Saved in ${search.playlist}. I can play it offline.`;
 }
 
 export function SpotifyDlShowcase() {
@@ -38,17 +38,15 @@ export function SpotifyDlShowcase() {
     <ShowcaseShell tint="74, 222, 128" className={INKS}>
       <ShowcaseHeader name="Spotify DL" badge="open source" />
       <div className="mb-1 flex items-center justify-between gap-4">
-        <ShowcaseTagline className="mb-0">Only the real one gets in.</ShowcaseTagline>
+        <ShowcaseTagline className="mb-0">Which recording did I save?</ShowcaseTagline>
         <PauseToggle paused={paused} onClick={loop.togglePause} />
       </div>
       <ShowcaseText aria-hidden="true" className="mb-3 min-h-[1.5em] max-md:min-h-[3em]">
         {lineFor(step)}
       </ShowcaseText>
       <p className="sr-only">
-        A demo on a loop. A song from a playlist is searched for, and four results come back. Each is
-        checked for artist, length, version and title. A cover, a sped-up copy, a live take, a
-        preview and a remix are turned away. The one that passes every check is downloaded and filed
-        in its playlist’s folder.
+        I compare the artist, version, length and title with the track on Spotify.
+        The matching recording goes in a local copy of the playlist.
       </p>
 
       <div
@@ -57,7 +55,7 @@ export function SpotifyDlShowcase() {
       >
         <canvas ref={canvas} className="block h-[264px] w-full max-md:h-[212px]" />
         <div className="min-w-0 font-mono text-[0.7rem] leading-[1.5]">
-          <span className="block text-[0.65rem] text-fg-tertiary">looking for</span>
+          <span className="block text-[0.65rem] text-fg-tertiary">On Spotify</span>
           <Decoded text={wanted.title} className="block truncate text-[0.95rem] text-fg-secondary" />
           <span className="flex justify-between gap-2 text-fg-tertiary">
             <span className="truncate">{wanted.artist}</span>
@@ -87,12 +85,11 @@ export function SpotifyDlShowcase() {
       </div>
 
       <ShowcaseFooter className="mt-4">
-        <span className="text-[0.7rem] text-fg-tertiary">Made-up songs, real verdicts.</span>
         <ShowcaseLink
           href="https://github.com/c2keesey/spotify-dl"
           className="text-[0.7rem] text-[rgba(var(--pass),0.85)] hover:text-[rgb(var(--pass))]"
         >
-          github/spotify-dl ↗
+          Source on GitHub ↗
         </ShowcaseLink>
       </ShowcaseFooter>
     </ShowcaseShell>

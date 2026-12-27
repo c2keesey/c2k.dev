@@ -29,7 +29,7 @@ export interface Search {
   found: Candidate[];
 }
 
-const REAL = { verdict: 'match', line: 'Everything lines up. This is the one.' };
+const REAL = { verdict: 'match', line: 'The artist, title, version and length all match.' };
 
 const SEARCHES: Search[] = [
   {
@@ -42,15 +42,15 @@ const SEARCHES: Search[] = [
         seconds: 239,
         stops: 'artist',
         verdict: 'a cover',
-        line: 'Right song, wrong band. That’s a cover.',
+        line: 'A different band recorded this cover.',
       },
       {
         title: 'Long Horizon',
         artist: 'The Salt Canyon',
         seconds: 193,
         stops: 'length',
-        verdict: 'sped up',
-        line: 'Right band, but 48 seconds short. Somebody sped it up.',
+        verdict: 'too short',
+        line: 'This version runs 48 seconds short.',
       },
       {
         title: 'Long Horizon (Live)',
@@ -58,7 +58,7 @@ const SEARCHES: Search[] = [
         seconds: 246,
         stops: 'version',
         verdict: 'live',
-        line: 'Right length, but it’s the live take.',
+        line: 'I saved the studio version.',
       },
       { title: 'Long Horizon', artist: 'The Salt Canyon', seconds: 242, ...REAL },
     ],
@@ -73,7 +73,7 @@ const SEARCHES: Search[] = [
         seconds: 30,
         stops: 'length',
         verdict: 'a preview',
-        line: 'Right band, but it’s only a 30-second preview.',
+        line: 'This clip ends after 30 seconds.',
       },
       {
         title: 'Burning Avenue (Cobalt Remix)',
@@ -81,7 +81,7 @@ const SEARCHES: Search[] = [
         seconds: 315,
         stops: 'version',
         verdict: 'a remix',
-        line: 'Right length, but it’s somebody’s remix.',
+        line: 'My playlist has the original mix.',
       },
       {
         title: 'Burning Evenings',
@@ -89,7 +89,7 @@ const SEARCHES: Search[] = [
         seconds: 309,
         stops: 'title',
         verdict: 'another song',
-        line: 'So close. It’s a different song.',
+        line: 'The titles start with the same word, but this is a different track.',
       },
       { title: 'Burning Avenue', artist: 'Neon Parade', seconds: 312, ...REAL },
     ],
