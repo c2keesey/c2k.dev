@@ -442,21 +442,21 @@ function Border({ frame }: { frame: Frame }) {
     const name = (m: number, side: string) => `${Math.floor(m / 60)}°${String(m % 60).padStart(2, '0')}′${side}`;
     let ticks = '';
     // Every minute the map covers, counted from the whole degree
-    for (let m = 122 * 60; m < 123 * 60; m++) {
-      const [x] = toPage(frame, ...fromLatLon(37.76, -m / 60));
+    for (let m = 37 * 60; m < 38 * 60 + 10; m++) {
+      const [x] = toPage(frame, ...fromLatLon(m / 60, -122.51));
       if (x < 0 || x > w) continue;
       const size = m % 5 ? 5 : 10;
       ticks += `M${x} 0v${size}M${x} ${h}v${-size}`;
       if (m % 5 || x < 40 || x > w - 40) continue;
-      for (const y of [22, h - 15]) words.push({ x, y, text: name(m, 'W'), turned: false });
+      for (const y of [22, h - 15]) words.push({ x, y, text: name(m, 'N'), turned: false });
     }
-    for (let m = 37 * 60; m < 38 * 60 + 10; m++) {
-      const [, y] = toPage(frame, ...fromLatLon(m / 60, -122.51));
+    for (let m = 122 * 60; m < 123 * 60; m++) {
+      const [, y] = toPage(frame, ...fromLatLon(37.76, -m / 60));
       if (y < 0 || y > h) continue;
       const size = m % 5 ? 5 : 10;
       ticks += `M0 ${y}h${size}M${w} ${y}h${-size}`;
       if (m % 5 || y < 40 || y > h - 40) continue;
-      for (const x of [15, w - 15]) words.push({ x, y, text: name(m, 'N'), turned: true });
+      for (const x of [15, w - 15]) words.push({ x, y, text: name(m, 'W'), turned: true });
     }
     return { ticks, words };
   }, [frame, w, h]);

@@ -102,6 +102,12 @@ export function Clock() {
         <Key width={0.6} label="1" />
         <Key width={1.6} label="5" />
         <Key width={3} label="10 commits" />
+        <span className="ml-auto flex items-center gap-1.5" aria-label="North is to the right">
+          N
+          <svg width="14" height="8" aria-hidden="true">
+            <path d="M0 4H13M9.5 1L13 4L9.5 7" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
       </div>
     </section>
   );

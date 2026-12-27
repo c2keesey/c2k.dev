@@ -38,8 +38,7 @@ function HeroTitle() {
   return (
     <h1
       ref={ref}
-      // As wide as Marin has room for
-      className="mb-1.5 w-fit font-heading text-[min(1.5rem,calc(var(--km)*0.86))] leading-[1.25] font-semibold tracking-[0.03em] text-sunset md:whitespace-nowrap"
+      className="mb-1.5 w-fit font-heading text-[1.15rem] leading-[1.25] font-semibold tracking-[0.03em] text-sunset md:text-[min(2rem,calc(var(--km)*0.86))] md:whitespace-nowrap"
     >
       {idleText(NAME)}
     </h1>
@@ -51,7 +50,7 @@ function Hero() {
     <>
       <HeroTitle />
       <div>
-        <p className="font-mono text-[0.9rem] text-muted-foreground">
+        <p className="font-mono text-[0.8rem] text-muted-foreground md:text-[0.9rem]">
           <Scramble text="CTO, context engineer " delay={150} always />{' '}
           <Scramble
             as="a"
@@ -69,7 +68,7 @@ function Hero() {
           text="Outer Sunset, SF · Ridiculous output · Living in agreement with nature"
           delay={250}
           always
-          className="mt-1 font-mono text-[0.8rem] text-fg-quaternary"
+          className="mt-1 font-mono text-[0.72rem] text-fg-quaternary md:text-[0.8rem]"
         />
         <div className="mt-2 flex gap-3">
           {LINKS.map(({ text, href }) => (
@@ -102,17 +101,18 @@ function Water() {
       <div data-sheet="content" className="absolute inset-0 pointer-events-none *:pointer-events-auto">
         <section
           data-chart-block="ashore"
-          className="on-map w-[328px] [--e:-14.4] [--n:23.7] max-md:w-[222px] max-md:[--e:-9.9]"
+          data-chart-part="name"
+          className="on-map w-[180px] [--e:1.9] [--n:-11.2] md:w-[328px] md:[--e:3] md:[--n:-20.5] lg:[--n:-27]"
         >
           <Hero />
         </section>
-        <aside data-chart-block="ashore" className="on-map w-[196px] [--e:19.5] [--n:12.6]">
+        <aside data-chart-block="ashore" className="on-map w-[190px] [--e:-6.4] [--n:11.9]">
           <RotatingQuote />
         </aside>
-        <div data-chart-block="ashore" className="on-map w-[144px] [--e:1.7] [--n:-10.6]">
+        <div data-chart-block="ashore" className="on-map w-[144px] [--e:2.2] [--n:-19.5] md:[--e:8.6] md:[--n:-20.5] lg:[--e:2.2] lg:[--n:-10.8]">
           <SystemsCard />
         </div>
-        <div data-chart-block="afloat" className="on-map w-[290px] [--e:-26.6] [--n:-1.6]">
+        <div data-chart-block="afloat" className="on-map w-[290px] [--e:-26.6] [--n:-11.2] md:[--n:-20.5] lg:[--e:-14.6] lg:[--n:-27]">
           <Clock />
         </div>
       </div>

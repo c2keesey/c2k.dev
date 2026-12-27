@@ -7,20 +7,23 @@ import depthUrl from '@/data/chart/depth.bin?url';
 export const { coast, lakes, fathoms, soundings } = seafloor;
 const { cols, rows, west, east, south, north } = seafloor;
 
-/** The part of the world on the map, in kilometers from Ocean Beach */
-export const BOUNDS = { west: -36, east: 32, south: -31, north: 25 };
-const WIDE = BOUNDS.east - BOUNDS.west;
-const TALL = BOUNDS.north - BOUNDS.south;
+/**
+ * The part of the world on the map, in kilometers from Ocean Beach. West is at the top, so
+ * the swell comes down the page to the beach, and north is to the right.
+ */
+export const BOUNDS = { west: -31, east: 23, south: -31, north: 25 };
+const WIDE = BOUNDS.north - BOUNDS.south;
+const TALL = BOUNDS.east - BOUNDS.west;
 
 /**
  * A little larger than the window whichever way that is shaped, so there is always somewhere
- * to drag to. `--km` is how many pixels a kilometer takes. Any fewer than 20 and what is on
+ * to drag to. `--km` is how many pixels a kilometer takes. Any fewer than 22 and what is on
  * the map no longer fits its places.
  */
 export const MAP = {
-  '--km': `max(20px, 115vw / ${WIDE}, 115dvh / ${TALL})`,
+  '--km': `max(22px, 115vw / ${WIDE}, 115dvh / ${TALL})`,
   '--west': BOUNDS.west,
-  '--north': BOUNDS.north,
+  '--south': BOUNDS.south,
   width: `calc(var(--km) * ${WIDE})`,
   height: `calc(var(--km) * ${TALL})`,
 } as CSSProperties;
@@ -48,21 +51,21 @@ export interface Rect {
 
 export function frameOf(w: number, h: number): Frame {
   const scale = (WIDE * 100) / w;
-  return { w, h, scale, x: (-BOUNDS.west * 100) / scale, y: (BOUNDS.north * 100) / scale };
+  return { w, h, scale, x: (-BOUNDS.south * 100) / scale, y: (-BOUNDS.west * 100) / scale };
 }
 
 export function toPage(f: Frame, e: number, n: number): [number, number] {
-  return [f.x + e / f.scale, f.y - n / f.scale];
+  return [f.x + n / f.scale, f.y + e / f.scale];
 }
 
 export function toGround(f: Frame, x: number, y: number): [number, number] {
-  return [(x - f.x) * f.scale, (f.y - y) * f.scale];
+  return [(y - f.y) * f.scale, (x - f.x) * f.scale];
 }
 
 /** Ground to page, as the six numbers of a 2D matrix */
 export function toMatrix(f: Frame): number[] {
   const k = 1 / f.scale;
-  return [k, 0, 0, -k, f.x, f.y];
+  return [0, k, k, 0, f.x, f.y];
 }
 
 export function fromLatLon(lat: number, lon: number): [number, number] {

@@ -7,23 +7,23 @@ import { overlaps, type Layout } from './swell-chart';
 const MOST = 2;
 const ALL = 14;
 
-/** Rows to put them in, kilometers north of Ocean Beach, best first */
-const ROWS = [4, -6, 10, -2, 7, -10, -16, 14, -22];
+/** Columns to put them in, kilometers north of Ocean Beach, best first */
+const COLUMNS = [-4, 2.5, -10.5, 8.5, -17, 14, -23.5, 19];
 
-/** Where the front that has come this far crosses a row of the map */
-function meet({ frame, field }: Layout, time: number, y: number): number {
+/** How far down a column of the map the front that has come this far is */
+function meet({ frame, field }: Layout, time: number, x: number): number {
   let lo = 0;
-  let hi = frame.x;
+  let hi = frame.y;
   for (let i = 0; i < 18; i++) {
     const mid = (lo + hi) / 2;
-    if (readTime(field, mid, y) < time) lo = mid;
+    if (readTime(field, x, mid) < time) lo = mid;
     else hi = mid;
   }
   return lo;
 }
 
 /**
- * Names the swells, each along its own line. A label rides in on its line, and changes rows
+ * Names the swells, each along its own line. A label rides in on its line, and changes columns
  * only when something gets in the way.
  */
 export function createLabels(g: SVGGElement, layout: Layout, swells: Swell[]) {
@@ -33,7 +33,7 @@ export function createLabels(g: SVGGElement, layout: Layout, swells: Swell[]) {
     ...blocks.map((b) => ({ x: b.x - 14, y: b.y - 8, w: b.w + 28, h: b.h + 16 })),
     ...print,
   ];
-  const rows = ROWS.map((n) => toPage(frame, 0, n * 100)[1]);
+  const columns = COLUMNS.map((n) => toPage(frame, 0, n * 100)[0]);
   // Big swells have first call on the room
   const named = swells
     .filter((s) => s.repo !== null)
@@ -45,13 +45,13 @@ export function createLabels(g: SVGGElement, layout: Layout, swells: Swell[]) {
       text.style.opacity = '0';
       /** Room it needs along its line, either side of the middle */
       const reach = swell.repo!.length * 3 + 8;
-      return { swell, text, reach, row: undefined as number | undefined, shown: false };
+      return { swell, text, reach, column: undefined as number | undefined, shown: false };
     });
   g.replaceChildren(...named.map(({ text }) => text));
 
   // Where a label would go, or null if it does not fit there
-  const fit = (time: number, y: number, reach: number, placed: Rect[]) => {
-    const x = meet(layout, time, y);
+  const fit = (time: number, x: number, reach: number, placed: Rect[]) => {
+    const y = meet(layout, time, x);
     const [t, depth] = read(x, y);
     if (Math.abs(t - time) > 0.01 || depth < 2) return null;
     const e = 24;
@@ -73,17 +73,17 @@ export function createLabels(g: SVGGElement, layout: Layout, swells: Swell[]) {
     const count = new Map<string | null, number>();
     // Labels already up have first call on the room
     for (const label of [...named.filter((l) => l.shown), ...named.filter((l) => !l.shown)]) {
-      const { swell, text, reach, row } = label;
+      const { swell, text, reach, column } = label;
       const time = ageOf(swell.at, now) / TRAVEL;
       const used = count.get(swell.repo) ?? 0;
       let spot: ReturnType<typeof fit> = null;
       if (time > 0.05 && time < 0.95 && used < MOST && placed.length < ALL) {
-        for (const y of row === undefined ? rows : [row, ...rows]) {
-          spot = fit(time, y, reach, placed);
+        for (const x of column === undefined ? columns : [column, ...columns]) {
+          spot = fit(time, x, reach, placed);
           if (!spot) continue;
-          // Only while it is out of sight can it change rows without a jump
-          if (label.shown && y !== row) spot = null;
-          else label.row = y;
+          // Only while it is out of sight can it change columns without a jump
+          if (label.shown && x !== column) spot = null;
+          else label.column = x;
           break;
         }
       }

@@ -13,11 +13,11 @@ export interface Place {
 
 /** Printed where there is room */
 export const PLACES: Place[] = [
-  { name: 'Drakes Bay', lat: 37.965, lon: -122.9, water: true },
+  { name: 'Drakes Bay', lat: 37.965, lon: -122.84, water: true },
   { name: 'Fourfathom Bank', lat: 37.822, lon: -122.6, water: true },
   { name: 'San Francisco Bar', lat: 37.742, lon: -122.612, water: true },
-  { name: 'Golden Gate', lat: 37.807, lon: -122.535, water: true },
-  { name: 'Mavericks', lat: 37.4915, lon: -122.512, water: true, anchor: 'end' },
+  { name: 'Golden Gate', lat: 37.805, lon: -122.502, water: true },
+  { name: 'Mavericks', lat: 37.4915, lon: -122.512, water: true, anchor: 'start' },
   { name: 'Alcatraz', lat: 37.8225, lon: -122.419, anchor: 'start', offshore: true },
   { name: 'Angel Island', lat: 37.861, lon: -122.431, offshore: true },
   { name: 'Treasure Island', lat: 37.836, lon: -122.371, offshore: true },

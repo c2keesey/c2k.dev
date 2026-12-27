@@ -64,9 +64,9 @@ export function StatusFooter({ children }: { children?: ReactNode }) {
   return (
     <footer
       onClick={onClick}
-      className="border-t bg-nav px-6 py-[0.6rem] backdrop-blur-[12px] max-md:hidden"
+      className="border-t bg-nav px-[30px] py-[0.6rem] backdrop-blur-[12px] max-md:hidden"
     >
-      <div className="mx-auto flex max-w-[720px] items-center gap-2 lg:max-w-[92%]">
+      <div className="flex items-center gap-2">
         <span className={cn('size-1.5 shrink-0 rounded-full', DOT[mood])} />
         <span className="min-w-0 truncate font-mono text-[0.7rem] tracking-[0.05em] text-muted-foreground uppercase">
           {text}

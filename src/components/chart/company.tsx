@@ -9,7 +9,7 @@ import { useChart } from './chart-state';
 import { at } from './frame';
 import { OFFICE } from './places';
 
-/** The point, inside its button, px. On a phone the name runs the other way, to stay in view. */
+/** The point, inside its button, px */
 const POINT = { x: 14, y: 42 };
 /** From the point across to the rule, and so to the card's near edge */
 const LEAD = 26;
@@ -82,9 +82,9 @@ export function Company() {
           onPointerEnter={() => setFocus(COMPANY)}
           onPointerLeave={() => !open && setFocus(undefined)}
           style={{ ...at(OFFICE[0] / 100, OFFICE[1] / 100), marginTop: -POINT.y }}
-          className="group/company pointer-events-auto on-map -ml-3.5 h-14 w-32 max-md:-ml-[114px] cursor-pointer rounded-lg font-mono outline-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-1 focus-visible:outline-cyan"
+          className="group/company pointer-events-auto on-map -ml-3.5 h-14 w-32 cursor-pointer rounded-lg font-mono outline-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-1 focus-visible:outline-cyan"
         >
-          <svg aria-hidden="true" className="absolute inset-0 size-full overflow-visible max-md:-scale-x-100">
+          <svg aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
             <g transform={`translate(${POINT.x} ${POINT.y})`}>
               <path
                 d={`M0 0L${LEAD - 4} ${4 - LEAD}H${LEAD + 78}`}
@@ -98,7 +98,7 @@ export function Company() {
           </svg>
           <span
             style={{ bottom: 56 - POINT.y + LEAD }}
-            className="absolute left-[38px] text-[0.7rem] max-md:right-[38px] max-md:left-auto whitespace-nowrap text-fg-secondary transition-[color,opacity] group-hover/company:text-foreground group-data-[state=open]/company:opacity-0 halo-land"
+            className="absolute left-[38px] text-[0.7rem] whitespace-nowrap text-fg-secondary transition-[color,opacity] group-hover/company:text-foreground group-data-[state=open]/company:opacity-0 halo-land"
           >
             My Company
           </span>

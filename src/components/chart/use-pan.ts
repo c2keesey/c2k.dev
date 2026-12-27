@@ -10,11 +10,9 @@ const GLIDE = 0.28;
 /** What a press belongs to, rather than to the map under it */
 const OWN = 'a, button, input, [role=dialog]';
 
-/** Kilometers east of Ocean Beach the left edge of the window is as the map opens */
-const opening = (across: number) =>
-  // A phone: the name, home and the company. Wider: the whole Bay on the right where there is
-  // room for it, and home near the middle where there is not.
-  across < 24 ? -10.4 : Math.min(28.7 - across, 0.6 - 0.48 * across);
+/** As the map opens: how far the name is from the left, px, and how far past the beach it shows, km */
+const INSET = { narrow: 10, wide: 30 };
+const ASHORE = 11.2;
 
 /**
  * Moves the map about. Fingers and trackpads scroll it already; this adds dragging with a
@@ -30,8 +28,10 @@ export function usePan(map: RefObject<HTMLElement | null>) {
     ) => on.addEventListener(type, handler as EventListener, { signal: stop.signal });
 
     // ── Where it is ──
-    const km = sheet.offsetWidth / (BOUNDS.east - BOUNDS.west);
-    port.scrollLeft = (opening(port.clientWidth / km) - BOUNDS.west) * km;
+    const km = sheet.offsetHeight / (BOUNDS.east - BOUNDS.west);
+    const name = sheet.querySelector<HTMLElement>('[data-chart-part=name]')!;
+    port.scrollLeft = name.offsetLeft - (port.clientWidth < 768 ? INSET.narrow : INSET.wide);
+    port.scrollTop = (ASHORE - BOUNDS.west) * km - port.clientHeight;
 
     /** The middle of the view, as shares of the map */
     let middle = [0.5, 0.5];

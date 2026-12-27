@@ -7,16 +7,18 @@ import { useChart } from './chart-state';
 import { placeAt } from './frame';
 
 const HOUR = 3_600_000;
+/** Which way north is on the page, degrees */
+const NORTH = 90;
 
-/** Where each spot's name goes from its point: over the water, except where land is clear */
+/** Where each spot's name goes from its point: ashore, except at Bolinas, which has its lagoon */
 const SIDE: Record<string, string> = {
-  bolinas: 'right-3 -top-1 text-right',
-  stinson: 'right-3 top-1 text-right',
-  rodeo: 'right-3 top-0 text-right',
-  'fort-point': 'left-3 -top-4',
-  'ocean-beach': 'left-[46px] -top-[17px] max-md:left-7',
-  'linda-mar': 'left-3 -top-2',
-  montara: 'left-3 -top-2',
+  bolinas: 'right-3 -top-3.5 text-right halo',
+  stinson: 'left-3 -top-2 halo-land',
+  rodeo: 'left-3 -top-2 halo-land',
+  'fort-point': 'right-2.5 top-1 text-right halo-land',
+  'ocean-beach': 'left-3.5 top-[37px] halo-land',
+  'linda-mar': 'right-3 -top-1 text-right halo-land',
+  montara: 'right-0 top-2 text-right halo-land',
 };
 
 /** Buoys on the map, by the name of their data */
@@ -55,16 +57,16 @@ function SpotMark({ spot, surf, children }: { spot: Spot; surf?: Breakers; child
       <span className="absolute -top-[3px] -left-[3px] size-1.5 rounded-full border border-orange bg-background" />
       {main && (
         <svg aria-hidden="true" className="absolute size-px overflow-visible">
-          <path d="M4 0H164" fill="none" stroke="var(--chart-coast)" />
+          <path d="M0 4V44L10 54H130" fill="none" stroke="var(--chart-coast)" />
         </svg>
       )}
       <div data-chart-print className={cn('absolute', SIDE[spot.id])}>
-        <span className={cn('text-fg-tertiary', main ? 'halo-land' : 'halo')}>{spot.name}</span>
+        <span className="block text-fg-tertiary">{spot.name}</span>
         {surf && (
           <span
             className={cn(
               'text-foreground',
-              main ? 'mt-1.5 block text-[1.05rem] leading-[1.3] font-medium halo-land' : 'ml-1.5 halo',
+              main ? 'mt-1.5 block text-[1.05rem] leading-[1.3] font-medium' : 'block',
             )}
           >
             {range(surf)}
@@ -80,14 +82,14 @@ function Buoy({ swell, style }: { swell: Swell; style: React.CSSProperties }) {
   return (
     <div style={style} className="on-map size-0">
       <span className="absolute -top-1 -left-1 size-2 rounded-full border-[1.5px] border-orange bg-background" />
-      <span data-chart-print className="absolute -top-2 left-2.5 flex items-center gap-1.5 text-fg-secondary halo">
+      <span data-chart-print className="absolute -top-2 right-2.5 flex items-center gap-1.5 text-fg-secondary halo">
         {Math.round(swell.height)} ft {Math.round(swell.period)} s
-        {/* The way it is heading */}
+        {/* The way it is heading. On this map north is a quarter turn to the right. */}
         <svg
           viewBox="-6 -6 12 12"
           role="img"
           aria-label={`from ${Math.round(swell.from)}°`}
-          style={{ rotate: `${swell.from + 180}deg` }}
+          style={{ rotate: `${swell.from + 180 + NORTH}deg` }}
           className="size-3 overflow-visible"
         >
           <path d="M0 5V-5M-3 -2L0 -5L3 -2" fill="none" stroke="var(--orange)" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -112,7 +114,7 @@ function level(turns: Tide['turns'], ms: number): number | null {
 }
 
 const [BACK, AHEAD] = [5 * HOUR, 15 * HOUR];
-const [W, H] = [150, 18];
+const [W, H] = [130, 18];
 
 /** The tide now, and a curve from a few hours back to the next few turns */
 function TideLine({ tide: { turns } }: { tide: Tide }) {
@@ -137,12 +139,9 @@ function TideLine({ tide: { turns } }: { tide: Tide }) {
   });
   return (
     <div className="text-fg-tertiary">
-      <span className="halo-land">
-        Tide <span className="text-fg-secondary">{feet(height)} ft</span>
-        <span className="max-md:hidden">, </span>
-        <br className="md:hidden" />
-        {rising ? 'high' : 'low'} {feet(next.height)} at {clock(next.at)}
-      </span>
+      Tide <span className="text-fg-secondary">{feet(height)} ft</span>
+      <br />
+      {rising ? 'high' : 'low'} {feet(next.height)} at {clock(next.at)}
       <svg aria-hidden="true" width={W} height={H} className="mt-2 block overflow-visible">
         <path d={`M${points.join('L')}`} fill="none" stroke="var(--chart-coast)" strokeWidth="1.25" />
         <circle cx={x(now)} cy={y(height)} r="2.5" fill="var(--orange)" />

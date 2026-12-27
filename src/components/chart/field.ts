@@ -83,7 +83,7 @@ export function solveField(
     }
   }
 
-  // The front enters as a straight line, from the west and whichever side it leans to
+  // The front enters as a straight line, over the top and whichever side it leans to
   const rad = (from * Math.PI) / 180;
   const [ax, ay] = toPage(f, 0, 0);
   const [bx, by] = toPage(f, -Math.sin(rad) * f.scale, -Math.cos(rad) * f.scale);
@@ -97,11 +97,11 @@ export function solveField(
     T[i] = (c * dx + r * dy) * deepSlow;
     fixed[i] = 1;
   };
-  for (let r = 0; r < rows; r++) enter(0, r);
-  // Along the top or the bottom only as far as the coast. The Bay reaches the edge of the map
-  // too, and nothing comes in there.
-  const edge = dy > 0.02 ? 0 : dy < -0.02 ? rows - 1 : null;
-  if (edge !== null) for (let c = 1; c < cols && code[edge * cols + c] >= 1; c++) enter(c, edge);
+  for (let c = 0; c < cols; c++) enter(c, 0);
+  // Along the side only as far as the coast. The Bay reaches the edge of the map too, and
+  // nothing comes in there.
+  const edge = dx > 0.02 ? 0 : dx < -0.02 ? cols - 1 : null;
+  if (edge !== null) for (let r = 1; r < rows && code[r * cols + edge] >= 1; r++) enter(edge, r);
 
   // Fast sweeping: pass over the grid from each corner until nothing changes
   for (let pass = 0; pass < 24; pass++) {

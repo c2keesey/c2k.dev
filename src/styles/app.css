@@ -321,8 +321,8 @@
 /* Fixed to a place on the map: `--e` and `--n`, kilometers east and north of Ocean Beach */
 @utility on-map {
   position: absolute;
-  left: calc(var(--km) * (var(--e) - var(--west)));
-  top: calc(var(--km) * (var(--north) - var(--n)));
+  left: calc(var(--km) * (var(--n) - var(--south)));
+  top: calc(var(--km) * (var(--e) - var(--west)));
 }
 
 /* Type on a chart breaks the lines it crosses */

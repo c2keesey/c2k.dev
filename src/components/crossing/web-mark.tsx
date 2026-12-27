@@ -21,9 +21,9 @@ const SPOT = Object.fromEntries(
 );
 
 /** How the picture hangs over the neighborhood, set by eye, px */
-const HANG = { x: -25, y: 4 };
+const HANG = { x: -37, y: -16 };
 /** Room around it for its name, and for a thumb */
-const PAD = { left: 12, top: 26, right: 84, bottom: 16 };
+const PAD = { left: 10, top: 12, right: 84, bottom: 12 };
 /** The name's line leaves from a project on the inland side */
 const EDGE = SPOT.statusline;
 
@@ -145,13 +145,13 @@ export function WebMark() {
       >
         <svg aria-hidden="true" className="absolute size-px overflow-visible">
           <path
-            d="M0 0L14 -14H86"
+            d="M0 0L14 14H86"
             fill="none"
             stroke="var(--chart-coast)"
             className="transition-[stroke] group-hover/mark:stroke-foreground"
           />
         </svg>
-        <span className="absolute bottom-[17px] left-4 whitespace-nowrap halo-land">
+        <span className="absolute -top-[3px] left-4 whitespace-nowrap halo-land">
           <span ref={label} className="max-lg:hidden">
             {REST}
           </span>
