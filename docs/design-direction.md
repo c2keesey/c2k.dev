@@ -105,6 +105,8 @@ Status: B, the chart of the water off Ocean Beach (wt/swell-chart), is the base.
 
 > "we should allow my company repo pushes, just have it say MAIA but no other identifying info"
 
+> "then lets have it so that instead of projects being a separate page, have a cool like little indicator of something to click that then zooms reorganizes the swell lines into the project web in a really cool animation kinda way."
+
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
 
