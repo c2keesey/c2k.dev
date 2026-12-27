@@ -92,8 +92,8 @@ export function WebMark() {
     >
       <span
         data-slot="web-picture"
-        style={{ transformOrigin: `${ANCHOR.x}px ${ANCHOR.y}px` }}
-        className="block transition-[scale] duration-300 ease-snap group-hover/mark:scale-115 group-active/mark:scale-95"
+        style={{ transformOrigin: `${edge.x}px ${edge.y}px` }}
+        className="block transition-[scale] duration-300 ease-snap group-hover/mark:scale-110 group-active/mark:scale-95"
       >
         <svg
           width={W}

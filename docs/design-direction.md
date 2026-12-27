@@ -107,6 +107,16 @@ Status: B, the chart of the water off Ocean Beach (wt/swell-chart), is the base.
 
 > "then lets have it so that instead of projects being a separate page, have a cool like little indicator of something to click that then zooms reorganizes the swell lines into the project web in a really cool animation kinda way."
 
+On the zoom, once it was built: "looks good!" And then:
+
+> "Make the miniature map even smaller and put it on the map near my home in the Outer Sunset. Try to do it geographically accurate. ..."
+
+(His cross streets are left out here. This repo is public.)
+
+> "We need a better way to zoom back out. I think something like a scroll effect or a pinch effect would be cool to zoom back out. For the MAIA card, we should instead have it like a location at my office in the Mission as something you can click, and then it will open up into the full card. Otherwise, it's a point on a map with a line, and then just a small line with text above it that says "My Company." You can click it to get the full card, expanding from the network."
+
+> "Since the swell lines indicate the projects we're working on, I want you to remake the currently building into the map, integrated thematically with that. That's good for now"
+
 ### Copy (2026-12-26)
 > "rewrite all the copy. i hate this claudespeak like "Made-up songs, real rules. My own library stays private." Also, why would anyone need to know this? And I actually do want to share some of my songs"
 

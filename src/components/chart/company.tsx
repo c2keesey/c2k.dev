@@ -83,13 +83,13 @@ export function Company() {
                 stroke="var(--chart-coast)"
                 className="transition-[stroke] group-hover/company:stroke-foreground"
               />
-              <circle r="6" fill="var(--chart-land)" stroke="var(--cyan)" strokeOpacity="0.5" className="origin-center transition-[scale] duration-200 ease-snap group-hover/company:scale-130" />
+              <circle r="6" fill="var(--chart-land)" stroke="var(--cyan)" strokeOpacity="0.5" className="origin-center [transform-box:fill-box] transition-[scale] duration-200 ease-snap group-hover/company:scale-130" />
               <circle ref={point} r="2.5" fill="var(--cyan)" />
             </g>
           </svg>
           <span
             style={{ left: POINT.x + LEAD - 2, bottom: 56 - POINT.y + LEAD }}
-            className="absolute text-[0.7rem] whitespace-nowrap text-fg-secondary transition-[color,opacity] group-hover/company:text-foreground group-data-[state=open]/company:opacity-0 halo-land"
+            className="absolute text-[0.7rem] whitespace-nowrap text-fg-secondary transition-[color,opacity] group-hover/company:text-foreground group-data-[state=open]/company:opacity-0 halo-shore"
           >
             My Company
           </span>

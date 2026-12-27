@@ -327,6 +327,10 @@
   paint-order: stroke fill;
   -webkit-text-stroke: 4px var(--chart-land);
 }
+@utility halo-shore {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px color-mix(in srgb, var(--chart-land), var(--background));
+}
 
 /* The swell chart's clock: a needle over the landing bars */
 .chart-clock {
