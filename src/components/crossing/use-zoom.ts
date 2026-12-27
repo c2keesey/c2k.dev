@@ -78,7 +78,7 @@ export function useZoom(refs: {
       ] as const) {
         const { style } = sheet;
         const seen = opacity > 0;
-        style.willChange = lens ? 'transform' : '';
+        style.willChange = lens ? 'transform, opacity' : '';
         style.opacity = String(seen || !lens ? opacity : 0.001);
         style.transform = lens && seen ? `scale(${lens.zoom})` : '';
         if (!lens) continue;
