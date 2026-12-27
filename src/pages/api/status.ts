@@ -1,78 +1,68 @@
+import { readFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+import type { OnlineStatus } from '@/hooks/use-site-data';
+
 export const prerender = false;
 
-// The OptiPlex dashboard this panel reports on. The site itself runs on mi-casa
-// since 2026-12-17 and reaches the dashboard over the tailnet (C2K_DASHBOARD_URL).
-const DASHBOARD_URL = process.env.C2K_DASHBOARD_URL || 'http://localhost:3000';
+// Agent Console runs on the same machine as this site and writes these numbers to a
+// file once a minute. This site is public and the console's API is not, so the site
+// reads the file and never holds a token.
+const STATUS_FILE =
+  process.env.C2K_STATUS_FILE || join(homedir(), 'repos/agent-console/data/public-status.json');
 
-interface HealthData {
-  cpu: { percent: number };
-  memory: { percent: number };
-  uptime: string;
+/** Three missed writes and the console counts as offline. */
+const MAX_AGE_MS = 3 * 60_000;
+
+interface Readings {
+  observedAt: string;
+  cpuPercent: number;
+  memoryPercent: number;
+  uptimeSec: number;
+  services: { running: number; total: number };
+  jobs: { ok: number; failing: number; total: number };
 }
 
-interface Automation {
-  name: string;
-  status: 'running' | 'success' | 'error' | 'idle' | 'pending';
+function formatUptime(seconds: number) {
+  const hours = Math.floor(seconds / 3600);
+  const days = Math.floor(hours / 24);
+  return days > 0 ? `${days}d ${hours % 24}h` : `${hours}h ${Math.floor(seconds / 60) % 60}m`;
 }
 
-interface AutomationsData {
-  user: Automation[];
-  system: Automation[];
-  cron: Automation[];
+/** Copies known numbers one by one, so nothing else in the file can reach the page. */
+function toStatus({ cpuPercent, memoryPercent, uptimeSec, services, jobs }: Readings): OnlineStatus {
+  const numbers = [
+    cpuPercent, memoryPercent, uptimeSec,
+    services.running, services.total, jobs.ok, jobs.failing, jobs.total,
+  ];
+  if (!numbers.every(Number.isFinite)) throw new Error('incomplete reading');
+
+  const down = services.running < services.total || jobs.failing > 0;
+  return {
+    status: 'online',
+    overall: down ? 'red' : jobs.ok < jobs.total ? 'yellow' : 'green',
+    cpu: cpuPercent,
+    memory: memoryPercent,
+    uptime: formatUptime(uptimeSec),
+    services: { running: services.running, total: services.total },
+    crons: { ok: jobs.ok, error: jobs.failing, total: jobs.total },
+  };
 }
 
-async function fetchJSON<T>(path: string): Promise<T | null> {
+async function readStatus(): Promise<OnlineStatus | { status: 'offline' }> {
   try {
-    const res = await fetch(`${DASHBOARD_URL}${path}`, { signal: AbortSignal.timeout(3000) });
-    if (!res.ok) return null;
-    return await res.json() as T;
+    const readings = JSON.parse(await readFile(STATUS_FILE, 'utf8')) as Readings;
+    const age = Date.now() - Date.parse(readings.observedAt);
+    if (!(age < MAX_AGE_MS)) return { status: 'offline' };
+    return toStatus(readings);
   } catch {
-    return null;
+    return { status: 'offline' };
   }
 }
 
 export async function GET() {
-  const [health, automations] = await Promise.all([
-    fetchJSON<HealthData>('/api/health'),
-    fetchJSON<AutomationsData>('/api/automations'),
-  ]);
-
-  if (!health && !automations) {
-    return new Response(JSON.stringify({ status: 'offline' }), {
-      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' },
-    });
-  }
-
-  const services = automations?.user ?? [];
-  const systemServices = automations?.system ?? [];
-  const crons = automations?.cron ?? [];
-
-  const servicesRunning = services.filter(s => s.status === 'running').length;
-  const servicesTotal = services.length;
-  const systemRunning = systemServices.filter(s => s.status === 'running' || s.status === 'success').length;
-  const systemTotal = systemServices.length;
-  const cronsOk = crons.filter(c => c.status === 'success').length;
-  const cronsError = crons.filter(c => c.status === 'error').length;
-  const cronsTotal = crons.length;
-
-  // Overall status: red if any service down or cron errors, yellow if idle, green if all good
-  let overall: 'green' | 'yellow' | 'red' = 'green';
-  if (cronsError > 0 || servicesRunning < servicesTotal || systemRunning < systemTotal) {
-    overall = 'red';
-  } else if (crons.some(c => c.status === 'idle')) {
-    overall = 'yellow';
-  }
-
-  return new Response(JSON.stringify({
-    status: 'online',
-    overall,
-    cpu: health?.cpu.percent ?? null,
-    memory: health?.memory.percent ?? null,
-    uptime: health?.uptime ?? null,
-    services: { running: servicesRunning, total: servicesTotal },
-    system: { running: systemRunning, total: systemTotal },
-    crons: { ok: cronsOk, error: cronsError, total: cronsTotal },
-  }), {
+  return new Response(JSON.stringify(await readStatus()), {
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' },
   });
 }

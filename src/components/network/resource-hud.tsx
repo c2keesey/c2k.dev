@@ -116,7 +116,7 @@ function PushRate() {
 
 const share = (part: number, total: number) => (total > 0 ? (part / total) * 100 : 0);
 
-/** Live readings from the box, top right of the map. */
+/** Agent Console's live readings, top right of the map. */
 export function ResourceHud() {
   const { link, status } = useSiteData();
   const offline = link === 'offline' || link === 'lost';

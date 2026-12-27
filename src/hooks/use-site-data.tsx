@@ -17,7 +17,7 @@ export interface Activity {
   pushesByDay?: number[];
 }
 
-/** `offline`: the site answered but the box did not. `lost`: the site did not answer. */
+/** `offline`: the site answered but Agent Console's readings have stopped. `lost`: the site did not answer. */
 type Link = 'connecting' | 'online' | 'offline' | 'lost';
 
 interface SiteData {
