@@ -18,6 +18,8 @@ interface MeshOptions {
   edges: MeshEdge[];
   /** Project colors as [r, g, b], by project id */
   colors: Record<string, [number, number, number]>;
+  /** The same, for the light theme */
+  inks: Record<string, [number, number, number]>;
   /** Upgraded connections carry faster, denser traffic */
   optimizer: () => NetworkOptimizer | null;
   /** Until the web has landed, ms: no traffic yet, then a ripple runs out from the middle */
@@ -29,7 +31,7 @@ interface MeshOptions {
  * cursor, faint parallax stars, and packets travelling both ways along every
  * connection. Returns a function that stops it.
  */
-export function startMesh({ canvas, container, edges, colors, optimizer, landing }: MeshOptions) {
+export function startMesh({ canvas, container, edges, colors, inks, optimizer, landing }: MeshOptions) {
   const ctx = canvas.getContext('2d')!;
   const dpr = window.devicePixelRatio || 1;
   let mw = 0,
@@ -180,7 +182,7 @@ export function startMesh({ canvas, container, edges, colors, optimizer, landing
   function spawnParticle(ei: number, reverse: boolean): Particle {
     const e = edges[ei];
     const sourceId = reverse ? e.toId : e.fromId;
-    const [r, g, b] = colors[sourceId] ?? [168, 85, 247];
+    const [r, g, b] = (isWarmTheme() ? inks : colors)[sourceId] ?? [168, 85, 247];
     // Pre-allocate trail with objects to reuse
     const trail: { x: number; y: number }[] = [];
     for (let i = 0; i < TRAIL_LEN; i++) trail.push({ x: 0, y: 0 });
@@ -307,7 +309,7 @@ export function startMesh({ canvas, container, edges, colors, optimizer, landing
       ctx.beginPath();
       ctx.arc(s.x + offX, s.y + offY, s.size, 0, Math.PI * 2);
       ctx.fillStyle = isWarmTheme()
-        ? `rgba(80, 70, 55, ${a})`
+        ? `rgba(34, 112, 156, ${a * 3})`
         : `rgba(180, 180, 210, ${a})`;
       ctx.fill();
     }
@@ -386,15 +388,15 @@ export function startMesh({ canvas, container, edges, colors, optimizer, landing
   function drawMesh() {
     ctx.lineWidth = 0.5;
     const warm = isWarmTheme();
-    // Warm theme: show all triangles with a base tone, heat boosts them
-    // Dark theme: only show heated triangles (original behavior)
-    const baseFill = warm ? 0.03 : 0.02;
-    const baseStroke = warm ? 0.05 : 0.035;
+    // On the light chart it reads as a survey's triangulation, printed in the blue of its
+    // depth lines, with shoal water where the cursor has been
+    const baseFill = warm ? 0 : 0.02;
+    const baseStroke = warm ? 0.085 : 0.035;
 
     for (let i = 0; i < meshTris.length; i++) {
       const heat = triHeat[i];
-      const fillA = baseFill + heat * (warm ? 0.12 : 0.15);
-      const strokeA = baseStroke + heat * (warm ? 0.18 : 0.2);
+      const fillA = baseFill + heat * (warm ? 0.4 : 0.15);
+      const strokeA = baseStroke + heat * (warm ? 0.4 : 0.2);
 
       if (fillA < 0.003 && strokeA < 0.003) continue;
 
@@ -409,17 +411,20 @@ export function startMesh({ canvas, container, edges, colors, optimizer, landing
       ctx.lineTo(cx, cy);
       ctx.closePath();
       ctx.fillStyle = warm
-        ? `rgba(180,140,100,${Math.min(fillA, 0.12).toFixed(4)})`
+        ? `rgba(124,195,230,${Math.min(fillA, 0.4).toFixed(4)})`
         : `rgba(168,85,247,${fillA.toFixed(4)})`;
       ctx.fill();
       ctx.strokeStyle = warm
-        ? `rgba(160,120,80,${Math.min(strokeA, 0.18).toFixed(4)})`
+        ? `rgba(34,112,156,${Math.min(strokeA, 0.45).toFixed(4)})`
         : `rgba(168,85,247,${strokeA.toFixed(4)})`;
       ctx.stroke();
     }
   }
 
   function drawParticles() {
+    // Light is brightest in the middle. Ink is just ink.
+    const warm = isWarmTheme();
+    const lift = (c: number, by: number) => (warm ? c : Math.min(255, c + by));
     for (const p of particles) {
       const { r, g, b } = p;
       // Comet trail
@@ -448,19 +453,21 @@ export function startMesh({ canvas, container, edges, colors, optimizer, landing
         // Bright core
         ctx.beginPath();
         ctx.arc(head.x, head.y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${Math.min(255, r + 90)},${Math.min(255, g + 90)},${Math.min(255, b + 90)},0.75)`;
+        ctx.fillStyle = `rgba(${lift(r, 90)},${lift(g, 90)},${lift(b, 90)},${warm ? 1 : 0.75})`;
         ctx.fill();
         // White-hot center
-        ctx.beginPath();
-        ctx.arc(head.x, head.y, p.size * 0.4, 0, Math.PI * 2);
-        ctx.fillStyle = isWarmTheme() ? 'rgba(80,60,40,0.5)' : 'rgba(255,255,255,0.5)';
-        ctx.fill();
+        if (!warm) {
+          ctx.beginPath();
+          ctx.arc(head.x, head.y, p.size * 0.4, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255,255,255,0.5)';
+          ctx.fill();
+        }
       }
       // Burst sparks
       for (const s of p.burst) {
         ctx.beginPath();
         ctx.arc(s.x, s.y, 0.8 + s.life * 1.5, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${Math.min(255, r + 70)},${Math.min(255, g + 70)},${Math.min(255, b + 70)},${(s.life * 0.65).toFixed(2)})`;
+        ctx.fillStyle = `rgba(${lift(r, 70)},${lift(g, 70)},${lift(b, 70)},${(s.life * 0.65).toFixed(2)})`;
         ctx.fill();
       }
     }

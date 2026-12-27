@@ -55,7 +55,7 @@ export function MaiaShowcase() {
   return (
     <ShowcaseShell
       tint="6, 182, 212"
-      cardClassName="border-[rgba(6,182,212,0.2)] bg-[rgba(3,42,47,0.65)] text-white warm:border-[rgba(8,145,178,0.2)] warm:bg-[rgba(8,145,178,0.08)] warm:text-foreground"
+      cardClassName="border-[rgba(6,182,212,0.2)] bg-[rgba(3,42,47,0.65)] text-white warm:border-[rgba(14,116,144,0.5)] warm:bg-[#edf9f9] warm:text-foreground"
     >
       <ShowcaseHeader
         name={
@@ -66,7 +66,7 @@ export function MaiaShowcase() {
           />
         }
         badge="Founder"
-        badgeClassName="bg-[rgba(6,182,212,0.2)] text-[rgba(6,182,212,0.85)] warm:bg-[rgba(8,145,178,0.12)] warm:text-[rgba(8,145,178,0.9)]"
+        badgeClassName="bg-[rgba(6,182,212,0.2)] text-[rgba(6,182,212,0.85)] warm:bg-[rgba(8,145,178,0.12)] warm:text-cyan"
       />
       <ShowcaseTagline className="warm:text-foreground">AI geospatial platform</ShowcaseTagline>
       <ShowcaseText>
@@ -80,7 +80,7 @@ export function MaiaShowcase() {
           show(id as SceneId);
           select.current?.(id as SceneId);
         }}
-        className="mb-3 overflow-hidden rounded-lg border border-[rgba(6,182,212,0.15)] bg-overlay warm:border-[rgba(8,145,178,0.12)] warm:bg-[rgba(8,145,178,0.06)]"
+        className="mb-3 overflow-hidden rounded-lg border border-[rgba(6,182,212,0.15)] bg-overlay warm:border-[rgba(14,116,144,0.35)] warm:bg-white"
       >
         <TabsList
           aria-label="Questions for MAIA"
@@ -101,7 +101,7 @@ export function MaiaShowcase() {
         <TabsContent value={scene} tabIndex={-1}>
           <div className="border-b border-[rgba(6,182,212,0.12)] px-3 py-[0.6rem] font-mono">
             {/* Invisible copies hold the height of the longest question */}
-            <p className="grid text-[0.7rem] leading-[1.5] text-[rgba(6,182,212,0.85)] *:[grid-area:1/1] warm:text-[rgba(14,116,144,0.95)]">
+            <p className="grid text-[0.7rem] leading-[1.5] text-[rgba(6,182,212,0.85)] *:[grid-area:1/1] warm:text-cyan">
               <span aria-hidden="true">
                 {'> '}
                 <span ref={typed} />
@@ -146,7 +146,7 @@ export function MaiaShowcase() {
         <span className="font-mono text-[0.6rem] text-fg-quaternary">stored answers from MAIA</span>
         <ShowcaseLink
           href="https://maia-analytics.com"
-          className="text-cyan hover:text-cyan-hover warm:text-[rgba(8,145,178,0.7)] warm:hover:text-[rgba(8,145,178,1)]"
+          className="text-cyan hover:text-cyan-hover"
         >
           maia-analytics.com ↗
         </ShowcaseLink>

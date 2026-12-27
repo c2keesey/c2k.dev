@@ -88,7 +88,7 @@ export function AboutPanel() {
           as="h1"
           always
           text="About"
-          className="mb-2 font-mono text-[clamp(1.1rem,2.5vw,1.4rem)] font-medium tracking-[0.14em] text-fg-tertiary uppercase [text-shadow:0_0_12px_var(--purple-glow)]"
+          className="mb-2 font-mono text-[clamp(1.1rem,2.5vw,1.4rem)] font-medium tracking-[0.14em] text-fg-tertiary uppercase [text-shadow:0_0_12px_var(--purple-glow)] warm:[text-shadow:none]"
         />
       </section>
 

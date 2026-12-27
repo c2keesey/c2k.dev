@@ -33,7 +33,7 @@ uniform float focus;       // group to light
 uniform float focused;     // how far the others have dimmed for it, 0..1
 uniform vec2 lit[${LIT}];       // swells to light, and how brightly
 uniform vec3 far, mid, near, shallows;
-uniform float ink, tint;
+uniform float haze, tint; // how much of the glow behind a swell shows, and of the shoals
 uniform vec4 clear[4];     // what the lines keep out of: x, y, w, h
 uniform float period;      // seconds between waves
 uniform float swash;       // how much has just landed
@@ -118,10 +118,10 @@ void main() {
   // Light runs in along the swell at the buoy's own period
   float beat = pow(0.5 + 0.5 * cos(6.28318 * (clock / period - t * 3.2) + drift * 0.25), 3.0);
   line *= mix(mix(0.74, 1.12, beat), 1.0, focused);
-  wash *= mix(0.7, 1.5, beat);
+  wash *= mix(0.7, 1.5, beat) * haze;
 
   vec3 c = ramp(clamp(t, 0.0, 1.0));
-  float alpha = min(1.0, max(line * lines, wash)) * reach * quiet * ink;
+  float alpha = min(1.0, max(line * lines, wash)) * reach * quiet;
   vec4 water = vec4(c * alpha, alpha);
 
   // Shoal water carries a tint, stepped at three and six fathoms like a printed chart
@@ -145,7 +145,7 @@ export interface Ink {
   mid: RGB;
   near: RGB;
   shallows: RGB;
-  ink: number;
+  haze: number;
   tint: number;
 }
 
@@ -192,7 +192,7 @@ export function createWater(canvas: HTMLCanvasElement) {
 
   const at = (name: string) => gl.getUniformLocation(program, name);
   const u = Object.fromEntries(
-    'size dpr grid now clock range count focus focused far mid near shallows ink tint clear swash period home ripple lines'
+    'size dpr grid now clock range count focus focused far mid near shallows haze tint clear swash period home ripple lines'
       .split(' ')
       .map((name) => [name, at(name)]),
   );
@@ -258,12 +258,12 @@ export function createWater(canvas: HTMLCanvasElement) {
       gl.uniform2f(u.range, 0, last);
       gl.uniform1i(u.count, swells.length);
     },
-    setInk({ far, mid, near, shallows, ink, tint }: Ink) {
+    setInk({ far, mid, near, shallows, haze, tint }: Ink) {
       gl.uniform3f(u.far, ...far);
       gl.uniform3f(u.mid, ...mid);
       gl.uniform3f(u.near, ...near);
       gl.uniform3f(u.shallows, ...shallows);
-      gl.uniform1f(u.ink, ink);
+      gl.uniform1f(u.haze, haze);
       gl.uniform1f(u.tint, tint);
     },
     draw({ now, clock, focus, focused, lit, swash, ripple, lines, view }: Moment) {

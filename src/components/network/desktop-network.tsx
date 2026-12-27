@@ -1,11 +1,11 @@
-import { useContext, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 
 import { RISE, type WebState } from '@/components/crossing/stage';
 import { SHOWCASES } from '@/components/showcases';
 import { PanelContext } from '@/components/site/scramble';
 import { EDGES, PROJECTS } from '@/data/projects';
 import { useSiteData } from '@/hooks/use-site-data';
-import { blendColors, edgesByProject, nominalSummary, parseRgb } from '@/lib/network';
+import { blendColors, edgesByProject, inkOf, nominalSummary, parseRgb } from '@/lib/network';
 import { cn } from '@/lib/utils';
 import { FocusDialog } from './focus-dialog';
 import { startMesh } from './mesh';
@@ -26,6 +26,7 @@ import { useOptimizer } from './use-optimizer';
 const BY_ID = Object.fromEntries(PROJECTS.map((p) => [p.id, p]));
 const PROJECT_EDGES = edgesByProject(PROJECTS, EDGES);
 const COLORS = Object.fromEntries(PROJECTS.map((p) => [p.id, parseRgb(p.color)]));
+const INKS = Object.fromEntries(PROJECTS.map((p) => [p.id, parseRgb(inkOf(p))]));
 
 const LINES = EDGES.map(({ from, to, label }) => {
   const a = BY_ID[from];
@@ -39,6 +40,7 @@ const LINES = EDGES.map(({ from, to, label }) => {
     bx: b.x,
     by: b.y,
     color: blendColors(a.color, b.color),
+    ink: blendColors(inkOf(a), inkOf(b)),
   };
 });
 
@@ -109,6 +111,7 @@ export function DesktopNetwork({ phase, arrivals, settle }: WebState) {
       container: map.current!,
       edges: LINES,
       colors: COLORS,
+      inks: INKS,
       optimizer: () => gameRef.current,
       landing: settle,
     });
@@ -218,7 +221,7 @@ export function DesktopNetwork({ phase, arrivals, settle }: WebState) {
         <div className={cn('pointer-events-none absolute inset-0 bg-[radial-gradient(circle,var(--dash-dot-grid)_1px,transparent_1px)] bg-size-[40px_40px]', RISE)} />
 
         <div data-header className={cn('absolute top-4 left-8 z-12 flex items-center gap-3', RISE)}>
-          <span className="font-mono text-[0.85rem] font-medium tracking-[0.14em] text-fg-tertiary [text-shadow:0_0_12px_var(--purple-glow)]">
+          <span className="font-mono text-[0.85rem] font-medium tracking-[0.14em] text-fg-tertiary [text-shadow:0_0_12px_var(--purple-glow)] warm:[text-shadow:none]">
             PROJECT NETWORK
           </span>
           <span className="rounded-xs border border-green-border px-[0.45rem] py-[0.1rem] font-mono text-[0.625rem] tracking-[0.08em] text-status-online">
@@ -258,7 +261,7 @@ export function DesktopNetwork({ phase, arrivals, settle }: WebState) {
           className="pointer-events-none absolute inset-0 z-2 h-full w-full"
         >
           {LINES.map((line, i) => {
-            const look = lineLook(
+            const { opacity, ...look } = lineLook(
               game?.state.edges[i]?.level ?? 0,
               !!near?.edges.has(i),
               !!near && !near.edges.has(i),
@@ -270,11 +273,17 @@ export function DesktopNetwork({ phase, arrivals, settle }: WebState) {
                 y1={line.ay}
                 x2={line.bx}
                 y2={line.by}
-                stroke={line.color}
+                style={
+                  {
+                    '--line': line.color,
+                    '--line-ink': line.ink,
+                    opacity: `calc(${opacity} * var(--press))`,
+                  } as CSSProperties
+                }
                 strokeLinecap="round"
                 vectorEffect="non-scaling-stroke"
                 {...look}
-                className="animate-[edge-flow_4s_linear_infinite] transition-opacity ease-out"
+                className="animate-[edge-flow_4s_linear_infinite] stroke-(--line) transition-opacity ease-out warm:stroke-(--line-ink)"
               />
             );
           })}

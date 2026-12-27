@@ -19,7 +19,7 @@ import { INK_NAMES, scope, tape } from './selecta-scope';
 // Selecta's own colors, "r, g, b". Its display is dark in both themes, as in the
 // app; the list under it follows the page.
 const INKS =
-  '[--well:13,14,16] [--legend:242,242,244] [--hot:237,92,23] [--signal:255,178,36] [--pale:255,239,200] [--intent:98,221,228] [--ink:240,240,244] [--amber:255,178,36] [--cyan:98,221,228] [--high:255,239,200] [--key-l:0.78] warm:[--ink:44,37,32] warm:[--amber:176,96,0] warm:[--cyan:14,116,144] warm:[--high:122,60,0] warm:[--key-l:0.5]';
+  '[--well:13,14,16] [--legend:242,242,244] [--hot:237,92,23] [--signal:255,178,36] [--pale:255,239,200] [--intent:98,221,228] [--ink:240,240,244] [--amber:255,178,36] [--cyan:98,221,228] [--high:255,239,200] [--key-l:0.78] warm:[--ink:27,26,54] warm:[--amber:160,78,0] warm:[--cyan:14,116,144] warm:[--high:122,60,0] warm:[--key-l:0.46]';
 
 const ROW = 37;
 const SEGMENTS = 16;

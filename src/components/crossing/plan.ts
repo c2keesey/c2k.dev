@@ -4,7 +4,8 @@ import { laneOf } from '@/components/network/mobile-connections';
 import { EDGES, PROJECTS, type Project } from '@/data/projects';
 import { COMPANY } from '@/lib/company';
 import { CARDS, CARD_EDGES } from '@/lib/mobile-network';
-import { parseRgb, type Rgb } from '@/lib/network';
+import { inkOf, parseRgb, type Rgb } from '@/lib/network';
+import { isWarmTheme } from '@/lib/theme';
 import type { Plan, WebEdge, WebNode } from './crossing';
 import { dotSize } from './web-mark';
 
@@ -12,6 +13,8 @@ import { dotSize } from './web-mark';
 const isMap = () => window.matchMedia('(min-width: 1024px)').matches;
 
 const BY_ID = Object.fromEntries(PROJECTS.map((p) => [p.id, p]));
+
+const colorOf = (p: Project) => parseRgb(isWarmTheme() ? inkOf(p) : p.color);
 
 const share = (p: Project): [number, number] => [p.x / 100, p.y / 100];
 
@@ -47,13 +50,13 @@ export function drawPlan(
 ): Plan {
   const { clientWidth: w, clientHeight: h } = water;
   const node = (p: Project, to: [number, number]): WebNode => ({
-    id: p.id, at: share(p), to, color: parseRgb(p.color), size: dotSize(p.kind === 'satellite'),
+    id: p.id, at: share(p), to, color: colorOf(p), size: dotSize(p.kind === 'satellite'),
   });
   const edge = (from: Project, to: Project, a: [number, number], b: [number, number]): WebEdge => ({
     a: { at: share(from), to: a },
     b: { at: share(to), to: b },
-    from: parseRgb(from.color),
-    to: parseRgb(to.color),
+    from: colorOf(from),
+    to: colorOf(to),
     repos: [...repos(from), ...repos(to)],
   });
   const onMap = (p: Project): [number, number] => [(p.x / 100) * w, (p.y / 100) * h];
@@ -101,6 +104,6 @@ export function drawPlan(
       ...line,
       points: line.points.map((v, i) => v - (i % 2 ? water.scrollTop : water.scrollLeft)),
     })),
-    ink: { far: token('--purple'), mid: token('--swell-mid'), near: token('--orange') },
+    ink: { far: token('--swell-far'), mid: token('--swell-mid'), near: token('--swell-near') },
   };
 }

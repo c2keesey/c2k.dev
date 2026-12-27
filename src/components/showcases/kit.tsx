@@ -2,10 +2,12 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { toInk } from '@/lib/network';
 import { cn } from '@/lib/utils';
 
 // The parts every project showcase shares. Set `tint` ("r, g, b") on the shell
-// and badges, notes and links inside pick it up through `--tint`.
+// and badges, notes and links inside pick it up through `--tint`. The light theme takes it
+// down to an ink that reads on white.
 
 /** Outer block and frosted card. `backdrop` sits behind the content. */
 export function ShowcaseShell({
@@ -26,13 +28,19 @@ export function ShowcaseShell({
 }) {
   return (
     <div
-      className={cn('mb-8', className)}
-      style={{ '--tint': tint, ...style } as CSSProperties}
+      className={cn('mb-8 warm:[--tint:var(--tint-ink)]!', className)}
+      style={
+        {
+          '--tint': tint,
+          '--tint-ink': tint.startsWith('var') ? tint : toInk(tint),
+          ...style,
+        } as CSSProperties
+      }
       {...props}
     >
       <Card
         className={cn(
-          'relative overflow-hidden rounded-2xl border-[rgba(var(--tint),0.12)] p-7 text-foreground',
+          'relative overflow-hidden rounded-2xl border-[rgba(var(--tint),calc(0.12*var(--press)))] p-7 text-foreground',
           cardClassName,
         )}
       >
@@ -64,7 +72,7 @@ export function ShowcaseHeader({
       {typeof name === 'string' ? (
         <span
           className={cn(
-            'font-mono text-[1.1rem] font-bold text-[rgba(var(--tint),0.9)]',
+            'font-mono text-[1.1rem] font-bold text-[rgba(var(--tint),calc(0.9*var(--press)))]',
             nameClassName,
           )}
         >
@@ -149,7 +157,7 @@ export function ShowcaseLink({ className, ...props }: React.ComponentProps<'a'>)
       target="_blank"
       rel="noopener"
       className={cn(
-        'font-mono text-[0.75rem] text-[rgba(var(--tint),0.5)] transition-colors hover:text-[rgba(var(--tint),0.9)]',
+        'font-mono text-[0.75rem] text-[rgba(var(--tint),calc(0.5*var(--press)))] transition-colors hover:text-[rgba(var(--tint),0.9)]',
         className,
       )}
       {...props}

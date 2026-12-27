@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { toInk } from '@/lib/network';
 import { cn } from '@/lib/utils';
 import { ShowcaseHeader, ShowcaseLink, ShowcaseTagline } from './kit';
 
@@ -23,11 +24,16 @@ interface Face {
   source: string;
 }
 
+const TINT = '245, 158, 11';
+
 const NATIONS: Record<Nation, { label: string; tint: string }> = {
   british: { label: 'British', tint: '139, 92, 246' },
   german: { label: 'German', tint: '16, 185, 129' },
   french: { label: 'French', tint: '239, 68, 68' },
 };
+/** A nation's color, and the same to read on a light page */
+const dye = (nation: Nation) =>
+  ({ '--ink': NATIONS[nation].tint, '--on-white': toInk(NATIONS[nation].tint) }) as CSSProperties;
 const NATION_IDS = Object.keys(NATIONS) as Nation[];
 
 const VERDICTS = [
@@ -180,7 +186,7 @@ function PassportStamp({ stamp }: { stamp: Game['stamp'] }) {
           : 'hidden',
         stamp &&
           !stamp.ok &&
-          "after:absolute after:box-content after:transform-[rotate(-24deg)_translateY(1.3rem)] after:border-2 after:border-foreground after:bg-[rgba(10,10,12,0.5)] after:px-[0.3rem] after:font-mono after:text-[0.8rem] after:font-extrabold after:text-foreground after:content-['VOID']",
+          "after:absolute after:box-content after:transform-[rotate(-24deg)_translateY(1.3rem)] after:border-2 after:border-foreground after:bg-[rgba(10,10,12,0.5)] after:px-[0.3rem] after:font-mono after:text-[0.8rem] after:font-extrabold after:text-foreground warm:after:border-white warm:after:text-white after:content-['VOID']",
       )}
       style={
         stamp
@@ -204,14 +210,17 @@ export function AllLookDifferentShowcase() {
   const { count, score, message, tone } = readout(game);
 
   return (
-    <div className="mb-8" style={{ '--tint': '245, 158, 11' } as CSSProperties}>
-      <Card className="relative rounded-2xl border-[rgba(var(--tint),0.14)] p-7 text-foreground max-[560px]:p-5">
+    <div
+      className="mb-8 warm:[--tint:var(--tint-ink)]!"
+      style={{ '--tint': TINT, '--tint-ink': toInk(TINT) } as CSSProperties}
+    >
+      <Card className="relative rounded-2xl border-[rgba(var(--tint),calc(0.14*var(--press)))] p-7 text-foreground max-[560px]:p-5">
         <ShowcaseHeader
           name="All Look Different?"
           className="mb-2"
           nameClassName="text-[rgb(var(--tint))]"
           badge="game"
-          badgeClassName="bg-[rgba(var(--tint),0.14)] text-[rgba(var(--tint),0.85)]"
+          badgeClassName="bg-[rgba(var(--tint),0.14)] text-[rgba(var(--tint),calc(0.85*var(--press)))]"
         />
         <ShowcaseTagline className="mb-5">
           British, German or French. The face is all you get.
@@ -238,15 +247,14 @@ export function AllLookDifferentShowcase() {
               aria-live="polite"
             >
               <span>{count}</span>
-              <span className="text-[rgba(var(--tint),0.9)]">{score}</span>
+              <span className="text-[rgba(var(--tint),calc(0.9*var(--press)))]">{score}</span>
             </div>
             <p
-              className="min-h-[3em] text-[0.85rem] leading-[1.5] text-fg-tertiary"
-              style={
-                tone && {
-                  color: `rgb(${NATIONS[tone === 'right' ? 'german' : 'french'].tint})`,
-                }
-              }
+              className={cn(
+                'min-h-[3em] text-[0.85rem] leading-[1.5] text-fg-tertiary',
+                tone && 'text-[rgb(var(--ink))] warm:text-[rgb(var(--on-white))]',
+              )}
+              style={tone && dye(tone === 'right' ? 'german' : 'french')}
             >
               {message}
             </p>
@@ -286,10 +294,10 @@ export function AllLookDifferentShowcase() {
                     type="button"
                     disabled={phase === 'stamped'}
                     onClick={() => stamp(nation)}
-                    style={{ '--ink': NATIONS[nation].tint } as CSSProperties}
+                    style={dye(nation)}
                     className={cn(
                       DESK_BUTTON,
-                      'border-[rgba(var(--ink),0.4)] text-[rgb(var(--ink))] enabled:hover:bg-[rgba(var(--ink),0.12)]',
+                      'warm:[--ink:var(--on-white)]! border-[rgba(var(--ink),0.4)] text-[rgb(var(--ink))] enabled:hover:bg-[rgba(var(--ink),0.12)]',
                     )}
                   >
                     {NATIONS[nation].label}
@@ -314,7 +322,7 @@ export function AllLookDifferentShowcase() {
         <div className="mt-[1.4rem] flex flex-wrap justify-between gap-x-4 gap-y-2 border-t border-hud-tooltip-border pt-4">
           <ShowcaseLink
             href={GAME}
-            className="text-[0.7rem] text-[rgba(var(--tint),0.85)] hover:text-[rgba(var(--tint),0.95)]"
+            className="text-[0.7rem] text-[rgba(var(--tint),calc(0.85*var(--press)))] hover:text-[rgba(var(--tint),0.95)]"
           >
             play all 18 at alllookdifferent.c2k.page ↗
           </ShowcaseLink>
@@ -326,7 +334,7 @@ export function AllLookDifferentShowcase() {
               <ShowcaseLink
                 key={href}
                 href={href}
-                className="text-[0.7rem] text-[rgba(var(--tint),0.55)] hover:text-[rgba(var(--tint),0.95)]"
+                className="text-[0.7rem] text-[rgba(var(--tint),calc(0.55*var(--press)))] hover:text-[rgba(var(--tint),0.95)]"
               >
                 {label}
               </ShowcaseLink>

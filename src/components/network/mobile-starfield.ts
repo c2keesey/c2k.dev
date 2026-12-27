@@ -33,7 +33,7 @@ export function createStarField(canvas: HTMLCanvasElement) {
 
   function draw(now: number) {
     ctx.clearRect(0, 0, w, h);
-    const rgb = isWarmTheme() ? '80, 70, 55' : '180, 180, 210';
+    const rgb = isWarmTheme() ? '34, 112, 156' : '180, 180, 210';
     for (const s of stars) {
       const twinkle = 0.5 + 0.5 * Math.sin((now / 1000) * s.twinkleSpeed + s.twinklePhase);
       ctx.beginPath();

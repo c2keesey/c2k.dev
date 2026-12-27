@@ -35,7 +35,7 @@ export function RotatingQuote() {
   }, []);
 
   return (
-    <div className="mt-3 pt-2 opacity-80">
+    <div className="mt-3 pt-2 opacity-80 warm:opacity-100">
       {/* Invisible copies overlap the live quote, so the longest one reserves its
           wrapped height at every width and nothing shifts on rotation. */}
       <div className="grid font-mono text-[0.75rem] leading-[1.6] wrap-anywhere text-fg-quaternary *:min-w-0 *:[grid-area:1/1]">

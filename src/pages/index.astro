@@ -22,7 +22,10 @@ import { isPrivate } from '../lib/env';
       // Before first paint: the saved theme, and which view the address asks for
       (function () {
         var t = localStorage.getItem('c2k-theme');
-        if (t && t !== 'dark') document.documentElement.dataset.theme = t;
+        if (t && t !== 'dark') {
+          document.documentElement.dataset.theme = t;
+          document.querySelector('meta[name="theme-color"]').content = '#f8fcfe';
+        }
         if (location.pathname.indexOf('/projects') === 0) document.documentElement.dataset.view = 'web';
       })();
     </script>

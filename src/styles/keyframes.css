@@ -88,3 +88,9 @@
   from { transform: rotate(var(--rot, 0deg)) scale(1.7); opacity: 0; }
   to { transform: rotate(var(--rot, 0deg)) scale(1); opacity: 1; }
 }
+
+/* Light theme to dark and back */
+@keyframes sun-turn {
+  from { --sun: 0%; }
+  to { --sun: 130%; }
+}

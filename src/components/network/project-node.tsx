@@ -4,6 +4,7 @@ import { SHOWCASES } from '@/components/showcases';
 import { PanelContext, Scramble } from '@/components/site/scramble';
 import { Badge } from '@/components/ui/badge';
 import type { Project, ProjectStatus } from '@/data/projects';
+import { inkOf } from '@/lib/network';
 import { cn } from '@/lib/utils';
 
 // Every node is in one of three views, on `data-view`:
@@ -12,7 +13,7 @@ import { cn } from '@/lib/utils';
 //   expanded  either kind, opened in place
 
 const DOT: Record<ProjectStatus, string> = {
-  ONLINE: 'bg-[rgb(34,197,94)] shadow-[0_0_6px_var(--green-glow)]',
+  ONLINE: 'bg-[rgb(34,197,94)] warm:bg-green shadow-[0_0_6px_var(--green-glow)]',
   DEPLOYING: 'bg-[rgb(234,179,8)] shadow-[0_0_6px_var(--yellow-glow)]',
   STANDBY: 'bg-fg-faint shadow-[0_0_4px_var(--text-ghost)]',
 };
@@ -194,7 +195,7 @@ export function ProjectNode({
           top: `${p.y}%`,
           '--arrival': `${arrival}ms`,
           '--node-color': p.color,
-          '--node-color-warm': p.warmColor ?? p.color,
+          '--node-color-warm': inkOf(p),
           '--pulse-rate': `${p.pulseRate}s`,
         } as CSSProperties
       }
@@ -213,7 +214,7 @@ export function ProjectNode({
       onContextMenu={(e) => onUpgrade(p.id, e)}
       className={cn(
         'warm:[--node-color:var(--node-color-warm)]!',
-        'group/node absolute z-6 mt-(--clamp-y,0px) ml-(--clamp-x,0px) w-[185px] transform-[translate(-50%,-50%)] cursor-pointer rounded-xl border border-[rgba(var(--node-color),0.15)] bg-node text-left shadow-rest backdrop-blur-[12px]',
+        'group/node absolute z-6 mt-(--clamp-y,0px) ml-(--clamp-x,0px) w-[185px] transform-[translate(-50%,-50%)] cursor-pointer rounded-xl border border-[rgba(var(--node-color),calc(0.15*var(--press)))] bg-node text-left shadow-rest backdrop-blur-[12px]',
         'motion-reduce:[transition:none]!',
         // Lands when its connections reach it, and folds back into a dot on the way out
         'group-data-[phase=water]/stage:transform-[translate(-50%,-50%)_scale(0.3)] group-data-[phase=water]/stage:opacity-0 group-data-[phase=out]/stage:transform-[translate(-50%,-50%)_scale(0.3)] group-data-[phase=out]/stage:opacity-0 group-data-[phase=in]/stage:[transition:opacity_0.25s_ease-out_var(--arrival),transform_0.5s_cubic-bezier(.2,.8,.2,1)_var(--arrival)] group-data-[phase=out]/stage:[transition:opacity_0.18s_ease-in,transform_0.22s_ease-in]',
@@ -222,23 +223,23 @@ export function ProjectNode({
 
         'data-[view=expanded]:z-10 data-[view=expanded]:w-80 data-[view=expanded]:transform-[translate(-50%,-50%)_scale(1)] data-[view=expanded]:focus-visible:z-9',
         !maia && 'data-[view=expanded]:bg-node-expanded',
-        !maia && level < 3 && 'data-[view=expanded]:border-[rgba(var(--node-color),0.35)]',
+        !maia && level < 3 && 'data-[view=expanded]:border-[rgba(var(--node-color),calc(0.35*var(--press)))]',
         !maia &&
           level === 0 &&
           'data-[view=expanded]:shadow-[inset_0_1px_0_var(--glass-highlight),0_0_30px_rgba(var(--node-color),0.08),0_0_60px_rgba(var(--node-color),0.04)]',
         // A second click opens the showcase, so the open card answers the cursor
         hasShowcase &&
-          'data-[view=expanded]:hover:border-[rgba(var(--node-color),0.5)] data-[view=expanded]:hover:shadow-[inset_0_1px_0_var(--glass-highlight),0_0_20px_rgba(var(--node-color),0.12),0_0_50px_rgba(var(--node-color),0.06)]',
+          'data-[view=expanded]:hover:border-[rgba(var(--node-color),calc(0.5*var(--press)))] data-[view=expanded]:hover:shadow-[inset_0_1px_0_var(--glass-highlight),0_0_20px_rgba(var(--node-color),0.12),0_0_50px_rgba(var(--node-color),0.06)]',
 
         !dimmed &&
-          'data-[view=card]:hover:z-8 data-[view=card]:hover:transform-[translate(-50%,-50%)_scale(1.03)] data-[view=card]:hover:border-[rgba(var(--node-color),0.4)] data-[view=card]:hover:shadow-[inset_0_1px_0_var(--glass-highlight),0_0_24px_rgba(var(--node-color),0.08),0_0_48px_rgba(var(--node-color),0.03)]',
+          'data-[view=card]:hover:z-8 data-[view=card]:hover:transform-[translate(-50%,-50%)_scale(1.03)] data-[view=card]:hover:border-[rgba(var(--node-color),calc(0.4*var(--press)))] data-[view=card]:hover:shadow-[inset_0_1px_0_var(--glass-highlight),0_0_24px_rgba(var(--node-color),0.08),0_0_48px_rgba(var(--node-color),0.03)]',
 
         'data-[view=point]:h-14 data-[view=point]:w-[148px] data-[view=point]:rounded-md data-[view=point]:bg-transparent data-[view=point]:backdrop-blur-none data-[view=point]:hover:border-transparent data-[view=point]:hover:shadow-none data-[view=point]:focus-visible:border-transparent data-[view=point]:focus-visible:shadow-none',
         level < 3 && 'data-[view=point]:border-transparent',
         level === 0 && 'data-[view=point]:shadow-none',
 
         maia &&
-          'border-[rgba(6,182,160,0.18)] bg-[rgba(6,182,140,0.06)] shadow-[inset_0_1px_0_rgba(6,182,160,0.04),0_0_20px_rgba(6,182,160,0.04)]',
+          'border-[rgba(6,182,160,0.18)] warm:border-[rgba(14,116,144,0.6)] bg-[rgba(6,182,140,0.06)] warm:bg-[#def4f4] shadow-[inset_0_1px_0_rgba(6,182,160,0.04),0_0_20px_rgba(6,182,160,0.04)]',
         LEVEL_GLOW[level],
 
         dimmed && 'pointer-events-none opacity-20',
@@ -249,7 +250,7 @@ export function ProjectNode({
       {satellite && (
         <span
           aria-hidden="true"
-          className="absolute top-1/2 left-1/2 hidden size-4 transform-[translate(-50%,-50%)_rotate(45deg)] place-items-center border border-[rgba(var(--node-color),0.55)] bg-node shadow-[0_0_16px_rgba(var(--node-color),0.12)] transition-[border-color,box-shadow] group-hover/node:border-[rgb(var(--node-color))] group-hover/node:shadow-[0_0_0_5px_rgba(var(--node-color),0.08),0_0_24px_rgba(var(--node-color),0.2)] group-focus-visible/node:border-[rgb(var(--node-color))] group-focus-visible/node:shadow-[0_0_0_5px_rgba(var(--node-color),0.08),0_0_24px_rgba(var(--node-color),0.2)] group-data-[view=point]/node:grid motion-reduce:transition-none"
+          className="absolute top-1/2 left-1/2 hidden size-4 transform-[translate(-50%,-50%)_rotate(45deg)] place-items-center border border-[rgba(var(--node-color),calc(0.55*var(--press)))] bg-node shadow-[0_0_16px_rgba(var(--node-color),0.12)] transition-[border-color,box-shadow] group-hover/node:border-[rgb(var(--node-color))] group-hover/node:shadow-[0_0_0_5px_rgba(var(--node-color),0.08),0_0_24px_rgba(var(--node-color),0.2)] group-focus-visible/node:border-[rgb(var(--node-color))] group-focus-visible/node:shadow-[0_0_0_5px_rgba(var(--node-color),0.08),0_0_24px_rgba(var(--node-color),0.2)] group-data-[view=point]/node:grid motion-reduce:transition-none"
         >
           <StatusDot status={p.status} className="size-1 transform-[rotate(-45deg)]" />
         </span>
@@ -265,7 +266,7 @@ export function ProjectNode({
             pace={32}
             always
             className={cn(
-              'font-mono text-[0.85rem] font-semibold whitespace-nowrap text-[rgba(var(--node-color),0.85)] group-data-[view=point]/node:rounded-xs group-data-[view=point]/node:bg-node group-data-[view=point]/node:px-[5px] group-data-[view=point]/node:py-0.5 group-data-[view=point]/node:text-[0.68rem] group-data-[view=point]/node:font-medium',
+              'font-mono text-[0.85rem] font-semibold whitespace-nowrap text-[rgba(var(--node-color),calc(0.85*var(--press)))] group-data-[view=point]/node:rounded-xs group-data-[view=point]/node:bg-node group-data-[view=point]/node:px-[5px] group-data-[view=point]/node:py-0.5 group-data-[view=point]/node:text-[0.68rem] group-data-[view=point]/node:font-medium',
               p.hero === 'flux' && 'text-sunset',
             )}
           />
@@ -275,7 +276,7 @@ export function ProjectNode({
         </span>
         <span
           className={cn(
-            'mt-[0.1rem] font-mono text-[0.625rem] leading-none tracking-[0.05em] text-[rgba(var(--node-color),0.7)] transition-opacity duration-300 ease-out',
+            'mt-[0.1rem] font-mono text-[0.625rem] leading-none tracking-[0.05em] text-[rgba(var(--node-color),calc(0.7*var(--press)))] transition-opacity duration-300 ease-out',
             game ? 'opacity-100' : 'opacity-0',
           )}
         >
@@ -284,8 +285,8 @@ export function ProjectNode({
       </div>
 
       <div className="max-h-0 overflow-hidden px-[0.8rem] opacity-0 [transition:max-height_0.3s_cubic-bezier(.2,.8,.2,1),opacity_0.25s_ease-out,padding_0.3s_ease-out] group-data-[view=expanded]/node:max-h-[300px] group-data-[view=expanded]/node:pb-[0.7rem] group-data-[view=expanded]/node:opacity-100 group-data-[view=point]/node:hidden">
-        <div className="mb-[0.4rem] flex gap-1 border-t border-[rgba(var(--node-color),0.08)] pt-[0.3rem]">
-          <Badge className="rounded-xs bg-[rgba(var(--node-color),0.1)] px-[0.35rem] py-[0.08rem] text-[0.625rem] tracking-[0.06em] text-[rgba(var(--node-color),0.7)]">
+        <div className="mb-[0.4rem] flex gap-1 border-t border-[rgba(var(--node-color),calc(0.08*var(--press)))] pt-[0.3rem]">
+          <Badge className="rounded-xs bg-[rgba(var(--node-color),0.1)] px-[0.35rem] py-[0.08rem] text-[0.625rem] tracking-[0.06em] text-[rgba(var(--node-color),calc(0.7*var(--press)))]">
             {p.badge}
           </Badge>
           {p.wip && (
@@ -309,13 +310,13 @@ export function ProjectNode({
             href={p.link}
             target="_blank"
             rel="noopener"
-            className="block font-mono text-[0.625rem] text-[rgba(var(--node-color),0.75)] transition-opacity duration-150 hover:opacity-80"
+            className="block font-mono text-[0.625rem] text-[rgba(var(--node-color),calc(0.75*var(--press)))] transition-opacity duration-150 hover:opacity-80"
           >
             {p.linkText || p.link.replace('https://', '')} ↗
           </a>
         )}
         {hasShowcase && (
-          <div className="mt-2 flex transform-[translateY(4px)] items-center justify-center gap-[0.35rem] border-t border-[rgba(var(--node-color),0.06)] pt-[0.45rem] opacity-0 *:font-mono *:text-[rgba(var(--node-color),0.7)] transition-[opacity,transform] delay-150 duration-250 ease-out group-data-[view=expanded]/node:transform-[translateY(0)] group-data-[view=expanded]/node:opacity-100">
+          <div className="mt-2 flex transform-[translateY(4px)] items-center justify-center gap-[0.35rem] border-t border-[rgba(var(--node-color),calc(0.06*var(--press)))] pt-[0.45rem] opacity-0 *:font-mono *:text-[rgba(var(--node-color),calc(0.7*var(--press)))] transition-[opacity,transform] delay-150 duration-250 ease-out group-data-[view=expanded]/node:transform-[translateY(0)] group-data-[view=expanded]/node:opacity-100">
             <span className="text-[0.625rem] tracking-[0.08em] uppercase">click to explore</span>
             <span className="animate-[hint-nudge_1.5s_ease-in-out_infinite] text-[0.625rem]">→</span>
           </div>

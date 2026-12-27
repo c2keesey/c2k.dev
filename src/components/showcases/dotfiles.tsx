@@ -13,7 +13,7 @@ import { SkillsTerminal } from './skills';
 
 export function DotfilesShowcase() {
   return (
-    <ShowcaseShell tint="168, 85, 247" cardClassName="border-glass-border text-white">
+    <ShowcaseShell tint="168, 85, 247" cardClassName="border-glass-border text-white warm:text-foreground">
       <ShowcaseHeader
         name="dotfiles"
         nameClassName="text-purple"

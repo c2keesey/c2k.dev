@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { getTheme, setTheme, type Theme } from '@/lib/theme';
+import { getTheme, turnTheme, type Theme } from '@/lib/theme';
 
 export function ThemeToggle() {
   const [theme, setLocal] = useState<Theme>('dark');
@@ -16,7 +16,7 @@ export function ThemeToggle() {
       size="none"
       className="text-[0.75rem]"
       onClick={() => {
-        setTheme(next);
+        turnTheme(next);
         setLocal(next);
       }}
     >

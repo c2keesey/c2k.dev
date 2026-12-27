@@ -45,8 +45,8 @@ export function FluxGauntletShowcase() {
   return (
     <ShowcaseShell
       tint="var(--ember)"
-      className="[--ember-text:255,130,70] [--ember:255,100,50] warm:[--ember-text:220,80,30] warm:[--ember:220,80,30]"
-      cardClassName="warm:border-[rgba(var(--tint),0.15)]"
+      className="[--ember-text:255,130,70] [--ember:255,100,50] warm:[--ember-text:176,46,4] warm:[--ember:190,56,10]"
+      cardClassName="warm:border-[rgba(var(--tint),0.35)]"
       backdrop={
         <div className="pointer-events-none absolute top-[-50%] left-[-50%] size-[200%] animate-[fg-glow-shift_8s_ease-in-out_infinite_alternate] bg-[radial-gradient(ellipse_at_30%_20%,rgba(255,80,30,0.06)_0%,transparent_50%),radial-gradient(ellipse_at_70%_80%,rgba(140,50,255,0.04)_0%,transparent_50%)]" />
       }
@@ -70,7 +70,8 @@ export function FluxGauntletShowcase() {
         className="border-[rgba(var(--tint),0.15)]"
       />
 
-      <div className="mb-3 overflow-hidden rounded-lg border border-[rgba(var(--tint),0.15)] bg-overlay">
+      {/* LEDs only show against the dark */}
+      <div data-lit className="mb-3 overflow-hidden rounded-lg border border-[rgba(var(--tint),0.15)] bg-overlay warm:bg-[#150f1c]">
         <canvas ref={canvas} className="block h-[120px] w-full" />
         <div className="flex overflow-x-auto border-t border-[rgba(var(--tint),0.1)] [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {EFFECTS.map(({ id, title }) => (
@@ -116,12 +117,12 @@ export function FluxGauntletShowcase() {
       <TechStack items={['C++', 'PlatformIO', 'FastLED', 'ESP32', 'U8g2', 'WS2812']} />
 
       <ShowcaseFooter>
-        <Badge variant="note" className="text-[rgba(var(--ember-text),0.5)]">
+        <Badge variant="note" className="text-[rgba(var(--ember-text),calc(0.5*var(--press)))]">
           hand-written · 2024
         </Badge>
         <ShowcaseLink
           href="https://github.com/c2keesey/Flux-Gauntlet"
-          className="text-[rgba(var(--ember-text),0.5)] hover:text-[rgba(var(--ember-text),0.9)] warm:hover:text-[rgba(var(--ember-text),1)]"
+          className="text-[rgba(var(--ember-text),calc(0.5*var(--press)))] hover:text-[rgba(var(--ember-text),0.9)] warm:hover:text-[rgba(var(--ember-text),1)]"
         >
           github.com/c2keesey/Flux-Gauntlet ↗
         </ShowcaseLink>

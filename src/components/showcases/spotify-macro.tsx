@@ -22,7 +22,7 @@ import { lineFor, SorterLoop, type Line } from './spotify-macro-loop';
 
 // One stain per folder, "r, g, b", shared by the canvas and the meters
 const INKS =
-  '[--night:192,132,252] [--dance:244,114,182] [--guitars:251,146,60] [--outdoors:74,222,128] [--focus:56,189,248] [--ink:240,240,244] [--ground:14,14,16] warm:[--night:126,34,206] warm:[--dance:190,24,93] warm:[--guitars:180,70,10] warm:[--outdoors:21,128,61] warm:[--focus:3,105,161] warm:[--ink:44,37,32] warm:[--ground:242,237,231]';
+  '[--night:192,132,252] [--dance:244,114,182] [--guitars:251,146,60] [--outdoors:74,222,128] [--focus:56,189,248] [--ink:240,240,244] [--ground:14,14,16] warm:[--night:126,34,206] warm:[--dance:190,24,93] warm:[--guitars:180,70,10] warm:[--outdoors:21,128,61] warm:[--focus:3,105,161] warm:[--ink:27,26,54] warm:[--ground:255,255,255]';
 
 /** What is happening, in a sentence. */
 const NOW: Record<Line, string> = {

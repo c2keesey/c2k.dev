@@ -1,5 +1,4 @@
 import type { CanvasView } from '@/hooks/use-canvas';
-import { isWarmTheme } from '@/lib/theme';
 
 // The gauntlet's 300 LEDs as a cylinder seen from the side, running the same
 // effects as the firmware. Random timers stand in for the finger buttons.
@@ -514,7 +513,6 @@ export function createGauntlet(view: CanvasView) {
     }
     time++;
 
-    const unlit = isWarmTheme() ? '0, 0, 0' : '255, 255, 255';
     for (const idx of paintOrder) {
       const { along, y: ringY, z } = ledPositions[idx];
       const x = w * (0.1 + along * 0.8);
@@ -540,7 +538,7 @@ export function createGauntlet(view: CanvasView) {
       ctx.arc(x, y, ledR, 0, Math.PI * 2);
       ctx.fillStyle = lit
         ? `rgba(${r}, ${g}, ${b}, ${depthAlpha})`
-        : `rgba(${unlit}, ${0.04 * depthAlpha})`;
+        : `rgba(255, 255, 255, ${0.04 * depthAlpha})`;
       ctx.fill();
     }
   }

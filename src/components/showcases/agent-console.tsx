@@ -132,7 +132,7 @@ function Orbit({ flights, className }: { flights: Flight[]; className?: string }
           opacity={lead ? 0.75 : 0.45}
         />
         <circle cx={CENTER} cy={CENTER} r={PLANET + 0.8} fill={`url(#${id}rim)`} opacity="0.8" />
-        <circle cx={CENTER} cy={CENTER} r={PLANET} fill="#0b0a12" />
+        <circle cx={CENTER} cy={CENTER} r={PLANET} className="fill-[#0b0a12] warm:fill-white" />
 
         {STAGES.map(({ label, angle }, i) => {
           const [x, y] = at(angle, ORBIT);
@@ -184,7 +184,7 @@ function Orbit({ flights, className }: { flights: Flight[]; className?: string }
         </g>
       </svg>
 
-      <div className="pointer-events-none absolute inset-[29%] flex flex-col items-center justify-center text-center text-white">
+      <div className="pointer-events-none absolute inset-[29%] flex flex-col items-center justify-center text-center text-white warm:text-foreground">
         {told === null ? null : (
           <>
             <Scramble
@@ -192,7 +192,7 @@ function Orbit({ flights, className }: { flights: Flight[]; className?: string }
               text={STAGES[told].label}
               className="font-mono text-[0.7rem] font-semibold tracking-[0.04em]"
             />
-            <span className="mt-1 text-[0.6rem] leading-[1.35] text-white/70">
+            <span className="mt-1 text-[0.6rem] leading-[1.35] text-white/70 warm:text-fg-tertiary">
               {STAGES[told].text}
             </span>
           </>

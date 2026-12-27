@@ -1,5 +1,5 @@
 import { EDGES, MOBILE_EDGES, PROJECTS, type EdgeSpec, type Project } from '@/data/projects';
-import { blendColors } from '@/lib/network';
+import { blendColors, inkOf } from '@/lib/network';
 
 /** Projects in the mobile card stack, top to bottom. */
 export const CARDS: Project[] = PROJECTS.filter((p) => !p.desktopOnly);
@@ -10,11 +10,17 @@ const cardOf = (id: string) => CARDS[position.get(id)!];
 export interface CardEdge extends EdgeSpec {
   /** Midway between its two projects' colors, as hex */
   color: string;
+  /** The same, for the light theme */
+  ink: string;
 }
 
 export const CARD_EDGES: CardEdge[] = [...EDGES, ...MOBILE_EDGES]
   .filter((e) => position.has(e.from) && position.has(e.to))
-  .map((e) => ({ ...e, color: blendColors(cardOf(e.from).color, cardOf(e.to).color) }));
+  .map((e) => ({
+    ...e,
+    color: blendColors(cardOf(e.from).color, cardOf(e.to).color),
+    ink: blendColors(inkOf(cardOf(e.from)), inkOf(cardOf(e.to))),
+  }));
 
 /** Each project's neighbors, in edge order. */
 export const CONNECTIONS: Record<string, { project: Project; label: string }[]> =
