@@ -349,7 +349,7 @@ export function startMesh({ canvas, container, edges, colors, optimizer, landing
     if (landing > 0 && front > 0 && front < mw) {
       for (let i = 0; i < meshTris.length; i++) {
         const away = Math.hypot(triHomeCX[i] - mw / 2, triHomeCY[i] - mh / 2) - front;
-        if (Math.abs(away) < 46) triHeat[i] = Math.max(triHeat[i], 0.8 * (1 - front / mw));
+        if (Math.abs(away) < 46) triHeat[i] = Math.max(triHeat[i], 0.45 * (1 - front / mw));
       }
     }
 

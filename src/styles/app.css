@@ -348,3 +348,8 @@
 .chart-clock:focus-visible::-moz-range-thumb {
   background: var(--orange);
 }
+
+/* A link to the web shows no water while the page is still waking up */
+[data-view='web'] [data-layer='water'] {
+  visibility: hidden;
+}

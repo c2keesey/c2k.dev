@@ -19,10 +19,11 @@ import { isPrivate } from '../lib/env';
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
     <link href="https://api.fontshare.com/v2/css?f[]=satoshi@500,600,700,800&display=swap" rel="stylesheet" />
     <script is:inline>
-      // Apply the saved theme before first paint
+      // Before first paint: the saved theme, and which view the address asks for
       (function () {
         var t = localStorage.getItem('c2k-theme');
         if (t && t !== 'dark') document.documentElement.dataset.theme = t;
+        if (location.pathname.indexOf('/projects') === 0) document.documentElement.dataset.view = 'web';
       })();
     </script>
   </head>

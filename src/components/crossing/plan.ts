@@ -74,10 +74,13 @@ export function drawPlan(water: HTMLElement, web: HTMLElement, traced: Line[]): 
     });
   }
 
+  // As it is seen, swollen under the pointer or not
+  const stage = water.getBoundingClientRect();
+  const mark = water.querySelector('[data-slot=web-picture]')!.getBoundingClientRect();
   return {
     w,
     h,
-    mark: within(water, water.querySelector<HTMLElement>('[data-slot=web-picture]')!),
+    mark: { x: mark.x - stage.x, y: mark.y - stage.y, w: mark.width, h: mark.height },
     nodes,
     edges,
     lines: traced.map((line) => ({

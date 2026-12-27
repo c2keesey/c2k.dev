@@ -1,72 +1,122 @@
+import { useCallback, useEffect, useRef, type CSSProperties } from 'react';
+
 import { useChart } from '@/components/chart/chart-state';
 import { EDGES, PROJECTS } from '@/data/projects';
+import { useView } from '@/hooks/use-view';
 import { blendColors } from '@/lib/network';
+import { scramble } from '@/lib/scramble';
 
 /** The web as it looks from out here, px. The zoom starts from exactly this. */
-export const MARK = { w: 116, h: 66 };
+const W = 116;
+const H = 66;
 
+/** Radius of a project's dot */
 export const dotSize = (small: boolean) => (small ? 1.15 : 1.8);
 
-const AT = Object.fromEntries(
-  PROJECTS.map((p) => [p.id, { x: (p.x / 100) * MARK.w, y: (p.y / 100) * MARK.h, color: p.color }]),
+const SPOT = Object.fromEntries(
+  PROJECTS.map((p) => [p.id, { x: (p.x / 100) * W, y: (p.y / 100) * H, color: p.color }]),
 );
+
+/** Connections with something travelling along them, and how long it takes, s */
+const TRAFFIC = [0, 3, 7, 13, 21, 30, 36].map((edge, i) => ({ ...EDGES[edge], trip: 2.6 + (i % 4) * 0.7 }));
+
+const REST = `${PROJECTS.length} projects`;
 
 /**
  * Something to click: the project web, charted where it lies. The swell lines part around
- * it, close in when it is pointed at, and become its connections when it is pressed.
+ * it, draw in when it is pointed at, and become its connections when it is pressed.
  */
-export function WebMark({ onOpen }: { onOpen: () => void }) {
+export function WebMark() {
   const { zoom } = useChart();
-  const near = (on: boolean) => {
-    zoom.near = on;
-  };
+  const { view, go } = useView();
+  const label = useRef<HTMLSpanElement>(null);
+  const lit = useRef(false);
+  const stop = useRef<() => void>(undefined);
+
+  const near = useCallback(
+    (on: boolean) => {
+      zoom.near = on;
+      if (on === lit.current) return;
+      lit.current = on;
+      stop.current?.();
+      stop.current = scramble(label.current!, on ? 'zoom in' : REST, { duration: 420 });
+    },
+    [zoom],
+  );
+
+  // Zooming in takes the page away from under the pointer, which never gets to leave
+  useEffect(() => {
+    if (view === 'web') near(false);
+  }, [view, near]);
 
   return (
     <button
       type="button"
       data-slot="web-mark"
       data-chart-block="mark"
-      aria-label={`Zoom in on the project web: ${PROJECTS.length} projects`}
-      onClick={onOpen}
-      onPointerEnter={() => near(true)}
+      aria-label={`Zoom in on the project web, ${PROJECTS.length} projects`}
+      onClick={() => go('web')}
+      onPointerEnter={(e) => near(e.pointerType !== 'touch')}
       onPointerLeave={() => near(false)}
       onFocus={(e) => near(e.currentTarget.matches(':focus-visible'))}
       onBlur={() => near(false)}
-      className="group/mark relative flex h-[118px] w-[176px] cursor-zoom-in flex-col items-center justify-center gap-1.5 rounded-[50%] outline-none [-webkit-tap-highlight-color:transparent]"
+      className="group/mark flex h-[118px] w-[176px] cursor-zoom-in flex-col items-center justify-center gap-1.5 rounded-[50%] [-webkit-tap-highlight-color:transparent] focus-visible:outline-1 focus-visible:-outline-offset-8 focus-visible:outline-purple"
     >
-      <span data-slot="web-picture" className="block">
-      <svg
-        width={MARK.w}
-        height={MARK.h}
-        viewBox={`0 0 ${MARK.w} ${MARK.h}`}
-        aria-hidden="true"
-        className="block overflow-visible"
+      <span
+        data-slot="web-picture"
+        className="block transition-[scale] duration-300 ease-snap group-hover/mark:scale-108 group-active/mark:scale-95"
       >
-        {EDGES.map(({ from, to }) => (
-          <line
-            key={`${from}-${to}`}
-            x1={AT[from].x}
-            y1={AT[from].y}
-            x2={AT[to].x}
-            y2={AT[to].y}
-            stroke={blendColors(AT[from].color, AT[to].color)}
-            strokeWidth="0.64"
-            strokeOpacity="0.34"
-          />
-        ))}
-        {PROJECTS.map((p) => (
-          <circle
-            key={p.id}
-            cx={AT[p.id].x}
-            cy={AT[p.id].y}
-            r={dotSize(p.kind === 'satellite')}
-            fill={`rgb(${p.color})`}
-          />
-        ))}
-      </svg>
+        <svg
+          width={W}
+          height={H}
+          viewBox={`0 0 ${W} ${H}`}
+          aria-hidden="true"
+          className="block overflow-visible"
+        >
+          <g className="opacity-34 transition-opacity duration-300 group-hover/mark:opacity-60">
+            {EDGES.map(({ from, to }) => (
+              <line
+                key={`${from}-${to}`}
+                x1={SPOT[from].x}
+                y1={SPOT[from].y}
+                x2={SPOT[to].x}
+                y2={SPOT[to].y}
+                stroke={blendColors(SPOT[from].color, SPOT[to].color)}
+                strokeWidth="0.64"
+              />
+            ))}
+          </g>
+          {TRAFFIC.map(({ from, to, trip }) => (
+            <circle
+              key={`${from}-${to}`}
+              r="0.9"
+              fill={`rgb(${SPOT[from].color})`}
+              style={
+                {
+                  '--from': `${SPOT[from].x}px ${SPOT[from].y}px`,
+                  '--to': `${SPOT[to].x}px ${SPOT[to].y}px`,
+                  animationDuration: `${trip}s`,
+                } as CSSProperties
+              }
+              className="animate-[mark-traffic_3s_linear_infinite] motion-reduce:hidden"
+            />
+          ))}
+          {PROJECTS.map((p) => (
+            <circle
+              key={p.id}
+              cx={SPOT[p.id].x}
+              cy={SPOT[p.id].y}
+              r={dotSize(p.kind === 'satellite')}
+              fill={`rgb(${p.color})`}
+            />
+          ))}
+        </svg>
       </span>
-      <span className="font-mono text-[0.65rem] text-fg-tertiary transition-colors group-hover/mark:text-foreground">
-        {PROJECTS.length} projects
+      <span
+        ref={label}
+        className="font-mono text-[0.65rem] text-fg-tertiary transition-colors group-hover/mark:text-foreground"
+      >
+        {REST}
       </span>
     </button>
   );

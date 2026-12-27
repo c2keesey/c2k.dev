@@ -105,8 +105,10 @@ export function useZoom(refs: {
       raf = requestAnimationFrame(function frame() {
         if (crossing.current) return;
         run.step(1 / 60);
+        // Fully cooled, so there is nothing to see
         strokes.current!.draw(run.render(1));
         if (--left > 0) raf = requestAnimationFrame(frame);
+        else strokes.current!.clear();
       });
     }, 1200);
     return () => {
@@ -155,6 +157,7 @@ export function useZoom(refs: {
     if (!first) return start(view);
     zoom.away = view === 'web';
     move(view === 'web' ? 1 : 0);
+    delete document.documentElement.dataset.view;
     setPhase(view === 'web' && !reducedMotion() ? 'in' : view);
   }, [view, start, move, zoom]);
 
@@ -164,12 +167,12 @@ export function useZoom(refs: {
     const goal = phase === 'in' ? 1 : 0;
     const lines = web.current!.querySelectorAll<HTMLElement>('[data-slot=web-lines]');
     const { clientWidth, clientHeight } = water.current!;
-    let last = performance.now();
+    let last: number | null = null;
     let waited = 0;
     let greeted = false;
     let raf = requestAnimationFrame(function frame(now) {
       const run = crossing.current;
-      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+      const dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
       last = now;
       waited += dt;
       run?.step(dt);

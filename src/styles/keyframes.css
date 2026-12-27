@@ -4,10 +4,6 @@
   0%, 100% { opacity: 0.2; }
   50% { opacity: 0.8; }
 }
-@keyframes node-ping {
-  0%, 100% { opacity: 0.35; }
-  50% { opacity: 1; }
-}
 @keyframes cursor-blink {
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }
@@ -44,11 +40,14 @@
   to { transform: rotate(360deg); }
 }
 
-/* Desktop project network */
-@keyframes node-enter {
-  from { opacity: 0; transform: translate(-50%, -50%) scale(0.92); }
-  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+/* The project web's mark on the swell chart */
+@keyframes mark-traffic {
+  from { translate: var(--from); opacity: 0; }
+  20%, 80% { opacity: 1; }
+  to { translate: var(--to); opacity: 0; }
 }
+
+/* Desktop project network */
 @keyframes edge-flow {
   to { stroke-dashoffset: -20; }
 }
@@ -64,10 +63,6 @@
 /* Mobile project network */
 @keyframes mn-edge-flow {
   to { stroke-dashoffset: -14; }
-}
-@keyframes mn-card-enter {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
 }
 @keyframes mn-pulse {
   0%, 100% { opacity: 0.9; }

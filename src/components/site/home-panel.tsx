@@ -9,7 +9,6 @@ import { DesktopNetwork } from '@/components/network/desktop-network';
 import { MobileNetwork } from '@/components/network/mobile-network';
 import { MaiaShowcase } from '@/components/showcases/maia';
 import { Button } from '@/components/ui/button';
-import { useView } from '@/hooks/use-view';
 import { idleText, scramble } from '@/lib/scramble';
 import { BuildingCard } from './building-card';
 import { RotatingQuote } from './rotating-quote';
@@ -89,7 +88,6 @@ function Hero() {
  */
 function Water() {
   const root = useRef<HTMLDivElement>(null);
-  const { go } = useView();
   return (
     <div ref={root} className="relative min-h-full overflow-hidden">
       <SwellChart root={root} />
@@ -102,7 +100,7 @@ function Water() {
             <Hero />
           </section>
           <div className="self-center xl:absolute xl:top-[54%] xl:left-[42.5%]">
-            <WebMark onOpen={() => go('web')} />
+            <WebMark />
           </div>
           <div data-chart-block="afloat">
             <BuildingCard />

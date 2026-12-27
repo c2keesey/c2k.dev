@@ -44,7 +44,8 @@ export function createKnot(rest: Knot) {
         sent = seconds;
         strong = 1.7;
       } else if (seconds - sent > REST) {
-        sent = sent === -Infinity ? seconds - REST + 1.5 : seconds;
+        // The first waits for the week's swells to finish running in
+        sent = sent === -Infinity ? seconds - REST + 3.6 : seconds;
         strong = 1;
       }
       was = near;

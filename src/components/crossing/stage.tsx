@@ -90,10 +90,11 @@ export function Stage({
   useEffect(() => {
     const from = last.current;
     last.current = phase;
-    const focused = document.activeElement !== null && document.activeElement !== document.body;
-    if (from === phase || moving || timing.settle === 0 || focused) return;
-    const mark = phase === 'web' ? 'chart-mark' : 'web-mark';
-    document.querySelector<HTMLElement>(`[data-slot=${mark}]`)?.focus({ preventScroll: true });
+    if (from === phase || moving || timing.settle === 0) return;
+    const [here, there] = phase === 'web' ? ['chart-mark', 'web-mark'] : ['web-mark', 'chart-mark'];
+    const on = document.activeElement;
+    if (on && on !== document.body && !on.matches(`[data-slot=${there}]`)) return;
+    document.querySelector<HTMLElement>(`[data-slot=${here}]`)?.focus({ preventScroll: true });
   }, [phase, moving, timing]);
 
   return (

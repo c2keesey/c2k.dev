@@ -87,8 +87,10 @@ function rope(dt: number, k: number, heavy: number, goal: 0 | 1): Step {
 }
 
 interface Strand extends Line {
-  /** The same line with its small bends ironed out: close up, they would look like noise */
+  /** The same line with its small bends ironed out, then down to one curve: close up, bends
+      that were part of the swell would look like kinks in a rope */
   soft: Float32Array;
+  arc: Float32Array;
   edge: number;
   /** Runs from the connection's far end to its near one */
   flip: boolean;
@@ -117,11 +119,13 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
   const speed = new Float32Array(count);
   const release = new Float32Array(count);
   const away = new Float32Array(count);
+  const nearest = strands.map(() => Infinity);
   let farthest = 1;
   strands.forEach((s, n) => {
     for (let i = 0; i < POINTS; i++) {
       const d = Math.hypot(s.points[i * 2] - cx, s.points[i * 2 + 1] - cy);
       away[n * POINTS + i] = d;
+      nearest[n] = Math.min(nearest[n], d);
       farthest = Math.max(farthest, d);
     }
   });
@@ -169,9 +173,13 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
       const jitter = 0.05 * ((n * 0.618) % 1);
       s.struck = next === 0;
       for (let i = n * POINTS; i < (n + 1) * POINTS; i++) {
-        release[i] = !resting ? 0 : jitter + (next ? away[i] / RIPPLE : 0.22 * (1 - away[i] / farthest));
+        // The ripple reaches a line at its nearest point, which gives the rest of it a tug
+        release[i] = !resting
+          ? 0
+          : jitter + (next ? (0.7 * nearest[n] + 0.3 * away[i]) / RIPPLE : 0.22 * (1 - away[i] / farthest));
       }
     });
+    if (resting) slack = next;
     if (!next) return;
     const now = e;
     arrivals = Object.fromEntries(nodes.map((node) => [node.id, span]));
@@ -193,6 +201,7 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
 
   function step(dt: number) {
     t += dt;
+    slack += Math.max(-dt / 0.3, Math.min(dt / 0.3, goal - slack));
     dyed = goal ? Math.max(dyed, 0) + dt : Math.min(dyed, IN + 0.6) - dt * 3;
     const before = e;
     e = camera(t);
@@ -230,6 +239,10 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
     });
   }
 
+  /** 1 on the way in, 0 on the way out: lines round off into ropes early, but keep the
+      swell's shape until late, so it can be seen closing round the web again */
+  let slack: number = start;
+
   /** Seconds of way in the colors have seen. Runs back fast on the way out. */
   let dyed = start * (IN + 1);
 
@@ -238,7 +251,8 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
     const z = zoom ** e;
     const ends = edges.map(({ a, b }) => [place(a), place(b)] as const);
     const hush = 1 - ebb;
-    const iron = smooth(0, 0.4, e);
+    const ironed = smooth(0, 0.35, e);
+    const arced = smooth(lerp(0.75, 0.3, slack), lerp(1, 0.75, slack), e);
     // The ripple that sets the lines free, seen as the bulge it makes in them
     const front = t * RIPPLE;
     const lift = goal ? 13 * Math.max(0, 1 - t / 0.7) : 0;
@@ -259,8 +273,8 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
         const hum = s.ring * (Math.sin(Math.PI * u) * 0.75 + Math.sin(2 * Math.PI * u) * 0.35 * Math.cos(s.phase));
         const wx = ax + (bx - ax) * u + nx * hum;
         const wy = ay + (by - ay) * u + ny * hum;
-        let px = lerp(s.points[i * 2], s.soft[i * 2], iron);
-        let py = lerp(s.points[i * 2 + 1], s.soft[i * 2 + 1], iron);
+        let px = lerp(lerp(s.points[i * 2], s.soft[i * 2], ironed), s.arc[i * 2], arced);
+        let py = lerp(lerp(s.points[i * 2 + 1], s.soft[i * 2 + 1], ironed), s.arc[i * 2 + 1], arced);
         if (lift > 0) {
           const push = (lift / Math.max(24, away[k])) * Math.exp(-(((away[k] - front) / 58) ** 2));
           px += (px - cx) * push;
@@ -295,7 +309,7 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
       const [x, y] = place(node);
       dots.shape.set([x, y, lerp(node.size, node.size * 1.9, e), 0.35 * smooth(0, 0.3, e)], i * 4);
       const shown = goal ? 1 - smooth(arrivals[node.id], arrivals[node.id] + 0.2, t) : smooth(0, 0.1, t);
-      dots.color.set([...node.color, 255 * shown], i * 4);
+      dots.color.set([...node.color, 255 * shown * hush], i * 4);
     });
 
     return [{ shape, color, run: POINTS }, bones, dots];
@@ -352,7 +366,7 @@ function share({ lines, edges, w }: Plan): Strand[] {
     const straight = Math.hypot(x0 - a.to[0], y0 - a.to[1]) + Math.hypot(x1 - b.to[0], y1 - b.to[1]);
     const crossed = Math.hypot(x0 - b.to[0], y0 - b.to[1]) + Math.hypot(x1 - a.to[0], y1 - a.to[1]);
     strands.push({
-      ...line, soft: iron(line.points), edge, flip: crossed < straight,
+      ...line, soft: iron(line.points), arc: arc(line.points), edge, flip: crossed < straight,
       ring: 0, ringSpeed: 0, struck: false, phase: strands.length * 1.7,
     });
   };
@@ -381,6 +395,17 @@ function iron(points: Float32Array): Float32Array {
     [from, to] = [to, from];
   }
   return from;
+}
+
+/** One curve through a line's ends and its middle */
+function arc(points: Float32Array): Float32Array {
+  const last = POINTS * 2 - 2;
+  return points.map((_, i) => {
+    const c = i % 2;
+    const u = (i - c) / last;
+    const middle = (points[POINTS - 2 + c] + points[POINTS + c]) / 2;
+    return points[c] * (1 - u) * (1 - 2 * u) + 4 * middle * u * (1 - u) + points[last + c] * u * (2 * u - 1);
+  });
 }
 
 const extent = ({ points: p }: Line) => Math.hypot(p[POINTS * 2 - 2] - p[0], p[POINTS * 2 - 1] - p[1]);

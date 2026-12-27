@@ -3,7 +3,7 @@ const base = {
   height: 844,
   touch: true,
   path: '/projects',
-  root: { ref: '.mobile-network', new: 'section[data-page="/projects"] > :last-child' },
+  root: { ref: '.mobile-network', new: '[data-layer=web] > :last-child' },
 };
 
 // The old site measured the stack once, before its font arrived, so its lines sat
