@@ -112,7 +112,7 @@ function Water() {
         <div data-chart-block="ashore" className="on-map w-[144px] [--e:2.2] [--n:-19.5] md:[--e:8.6] md:[--n:-20.5] lg:[--e:2.2] lg:[--n:-10.8]">
           <SystemsCard />
         </div>
-        <div data-chart-block="afloat" className="on-map w-[290px] [--e:-26.6] [--n:-11.2] md:[--n:-20.5] lg:[--e:-14.6] lg:[--n:-27]">
+        <div data-chart-block="afloat" className="on-map w-[290px] [--e:-18.6] [--n:-11.2] md:[--e:-26.6] md:[--n:-20.5] lg:[--e:-14.6] lg:[--n:-27]">
           <Clock />
         </div>
       </div>
