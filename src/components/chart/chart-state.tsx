@@ -122,6 +122,8 @@ export function ChartProvider({ children }: { children: ReactNode }) {
       try {
         const res = await fetch('/api/swells');
         const body = (await res.json()) as SwellReport;
+        // An answer a browser kept from an older version of the site is no use either
+        if (!res.ok || !body.surf) throw new Error(`swells ${res.status}`);
         if (!live) return;
         setReport(body);
         if (!body.swells) next = 5_000;
