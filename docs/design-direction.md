@@ -127,6 +127,12 @@ On that version (2026-12-26):
 
 > "Instead of having it a scroll page, make it a real map with some bounds where you drag around to look around It can just be slightly bigger than this but then you can place the bottom compoetns mroe thoughtfully"
 
+The first draft of that map had north at the top:
+
+> "i liked the old map orientation"
+
+So west is at the top again, and the swell comes down the page.
+
 On private repos, which had no names on the swells: "Show the names". The ones he chose are in `src/lib/named.ts`.
 
 ### Copy (2026-12-26)
