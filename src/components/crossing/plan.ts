@@ -39,8 +39,16 @@ function within(layer: HTMLElement, el: HTMLElement) {
   return { x, y, w: el.offsetWidth, h: el.offsetHeight };
 }
 
+/** How far inside the stage home has to be to count as in view, px */
+const EDGE = 70;
+const slideTo = (at: number, size: number) => Math.max(EDGE, Math.min(size - EDGE, at)) - at;
+
 /** Find where everything is and has to go. `water` and `web` both cover the stage. */
-export function drawPlan(water: HTMLElement, web: HTMLElement, traced: Line[]): Plan {
+export function drawPlan(
+  water: HTMLElement,
+  web: HTMLElement,
+  trace: (view: { x: number; y: number; w: number; h: number }) => Line[],
+): Plan {
   const { clientWidth: w, clientHeight: h } = water;
   const node = (p: Project, to: [number, number]): WebNode => ({
     id: p.id, at: share(p), to, color: parseRgb(p.color), size: dotSize(p.kind === 'satellite'),
@@ -76,11 +84,21 @@ export function drawPlan(water: HTMLElement, web: HTMLElement, traced: Line[]): 
 
   // As it is seen, swollen under the pointer or not
   const stage = water.getBoundingClientRect();
-  const mark = water.querySelector('[data-slot=web-picture]')!.getBoundingClientRect();
+  const box = water.querySelector('[data-slot=web-picture]')!.getBoundingClientRect();
+  const mark = { x: box.x - stage.x, y: box.y - stage.y, w: box.width, h: box.height };
+  const [dx, dy] = [slideTo(mark.x + mark.w / 2, w), slideTo(mark.y + mark.h / 2, h)];
+  // Every line in view, or about to slide into it
+  const traced = trace({
+    x: water.scrollLeft - Math.max(0, dx),
+    y: water.scrollTop - Math.max(0, dy),
+    w: w + Math.abs(dx),
+    h: h + Math.abs(dy),
+  });
   return {
     w,
     h,
-    mark: { x: mark.x - stage.x, y: mark.y - stage.y, w: mark.width, h: mark.height },
+    mark,
+    slide: [dx, dy],
     nodes,
     edges,
     lines: traced.map((line) => ({

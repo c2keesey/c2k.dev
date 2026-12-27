@@ -44,6 +44,8 @@ export interface Plan {
   h: number;
   /** The mark's picture of the web, px on the stage */
   mark: { x: number; y: number; w: number; h: number };
+  /** How far the map has to slide for home to be in view, px. Mostly it is already. */
+  slide: [number, number];
   nodes: WebNode[];
   edges: WebEdge[];
   /** Traced lines, in stage pixels */
@@ -98,12 +100,14 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
   const { w, h, mark, nodes, edges, ink } = plan;
   const strands = share(plan);
 
-  // The zoom is about the one point that carries the mark to the middle of the stage
   const zoom = Math.sqrt((w / mark.w) * (h / mark.h));
   const cx = mark.x + mark.w / 2;
   const cy = mark.y + mark.h / 2;
-  const fx = (w / 2 - cx * zoom) / (1 - zoom);
-  const fy = (h / 2 - cy * zoom) / (1 - zoom);
+  /** The map slides over early on, while there is still some of it to see */
+  const slide = (e: number) => plan.slide.map((d) => d * smooth(0, 0.35, e));
+  // The zoom is about the one point that then carries the mark to the middle of the stage
+  const fx = (w / 2 - (cx + plan.slide[0]) * zoom) / (1 - zoom);
+  const fy = (h / 2 - (cy + plan.slide[1]) * zoom) / (1 - zoom);
 
   let goal = start;
   /** Seconds since it last turned, and how many the camera needs */
@@ -168,13 +172,20 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
     );
   };
 
+  /** Where the middle of the web is on the stage, with the camera at `e` */
+  const middle = (e: number): [number, number] => {
+    const z = zoom ** e;
+    const [dx, dy] = slide(e);
+    return [fx + (cx + dx - fx) * z, fy + (cy + dy - fy) * z];
+  };
+
   /** Where a spot on the web is on the stage, with the camera at `e` */
   const place = ({ at, to }: Spot, e: number): [number, number] => {
     const settled = smooth(0.35, 0.95, e);
-    const z = zoom ** e;
+    const [mx, my] = middle(e);
     return [
-      fx + (cx - fx) * z + (lerp(at[0] * w, to[0], settled) - w / 2) * (mark.w / w) ** (1 - e),
-      fy + (cy - fy) * z + (lerp(at[1] * h, to[1], settled) - h / 2) * (mark.h / h) ** (1 - e),
+      mx + (lerp(at[0] * w, to[0], settled) - w / 2) * (mark.w / w) ** (1 - e),
+      my + (lerp(at[1] * h, to[1], settled) - h / 2) * (mark.h / h) ** (1 - e),
     ];
   };
 
@@ -289,6 +300,7 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
       how far the web on the page has taken over from this one. */
   function render(cooled: number): Runs[] {
     const z = zoom ** e;
+    const [dx, dy] = slide(e);
     const left = 1 - cooled;
     const ends = edges.map(({ a, b }) => [place(a, e), place(b, e)] as const);
     const ironed = smooth(0, 0.35, e);
@@ -326,8 +338,8 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
           sx += (sx - cx) * push;
           sy += (sy - cy) * push;
         }
-        sx = fx + (sx - fx) * z;
-        sy = fy + (sy - fy) * z;
+        sx = fx + (sx + dx - fx) * z;
+        sy = fy + (sy + dy - fy) * z;
 
         const m = part[k];
         const p = clamp(m);
@@ -375,13 +387,13 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
     start,
     /** How much larger the web is up close than on the chart */
     zoom,
-    /** Where the chart is: scaled by `zoom` about a fixed point */
-    camera: () => ({ x: fx, y: fy, zoom: zoom ** e, e }),
+    /** Where the chart is: moved by `slide`, then scaled by `zoom` about a fixed point */
+    camera: () => ({ x: fx, y: fy, slide: slide(e), zoom: zoom ** e, e }),
     /** Where the web is, as a matrix from its place up close */
     web: () => {
       const [sx, sy] = [(mark.w / w) ** (1 - e), (mark.h / h) ** (1 - e)];
-      const z = zoom ** e;
-      return [sx, 0, 0, sy, fx + (cx - fx) * z - (w / 2) * sx, fy + (cy - fy) * z - (h / 2) * sy];
+      const [mx, my] = middle(e);
+      return [sx, 0, 0, sy, mx - (w / 2) * sx, my - (h / 2) * sy];
     },
     get goal() {
       return goal;

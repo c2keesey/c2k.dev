@@ -86,7 +86,7 @@ export function useZoom(refs: {
    * coast every frame. Out of sight it waits unscaled, so that picture is made at full size.
    */
   const move = useCallback(
-    (e: number, lens?: { x: number; y: number; zoom: number }) => {
+    (e: number, lens?: ReturnType<Crossing['camera']>) => {
       const layer = water.current!;
       for (const sheet of layer.querySelectorAll<HTMLElement>('[data-sheet]')) {
         const opacity = 1 - (sheet.dataset.sheet === 'chart' ? smooth(0.1, 0.62, e) : smooth(0, 0.2, e));
@@ -94,7 +94,10 @@ export function useZoom(refs: {
         const seen = opacity > 0;
         style.willChange = lens ? 'transform, opacity' : '';
         style.opacity = String(seen || !lens ? opacity : 0.001);
-        style.transform = lens && seen ? `scale(${lens.zoom})` : '';
+        style.transform =
+          lens && seen
+            ? `translate(${lens.slide.map((d) => `${d * lens.zoom}px`).join()}) scale(${lens.zoom})`
+            : '';
         if (!lens) continue;
         const x = lens.x + layer.scrollLeft - sheet.offsetLeft;
         const y = lens.y + layer.scrollTop - sheet.offsetTop;
@@ -120,9 +123,8 @@ export function useZoom(refs: {
   const prepare = useCallback(
     (from: 0 | 1) => {
       const layer = water.current!;
-      const { clientWidth: w, clientHeight: h, scrollLeft: x, scrollTop: y } = layer;
-      strokes.current!.resize(w, h, Math.min(2, window.devicePixelRatio || 1));
-      return createCrossing(drawPlan(layer, web.current!, zoom.trace({ x, y, w, h })), from);
+      strokes.current!.resize(layer.clientWidth, layer.clientHeight, Math.min(2, window.devicePixelRatio || 1));
+      return createCrossing(drawPlan(layer, web.current!, (view) => zoom.trace(view)), from);
     },
     [water, web, zoom],
   );
