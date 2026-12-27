@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { ChartProvider } from '@/components/chart/chart-state';
 import { Forecast } from '@/components/chart/forecast';
@@ -125,6 +125,22 @@ function Water() {
   );
 }
 
+/** The map and the card stack are both on the page, and CSS shows one. Only that one runs. */
+function Shown({ at, children }: { at: string; children: ReactNode }) {
+  const [matches, setMatches] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia(at);
+    const read = () => setMatches(query.matches);
+    read();
+    query.addEventListener('change', read);
+    return () => query.removeEventListener('change', read);
+  }, [at]);
+  const { active, visits } = useContext(PanelContext);
+  const shown = active && matches;
+  const panel = useMemo(() => ({ active: shown, visits }), [shown, visits]);
+  return <PanelContext value={panel}>{children}</PanelContext>;
+}
+
 /** The water, and the project web you can zoom into from it */
 export function HomePanel() {
   return (
@@ -133,8 +149,12 @@ export function HomePanel() {
         water={<Water />}
         web={(state) => (
           <>
-            <DesktopNetwork {...state} />
-            <MobileNetwork {...state} />
+            <Shown at="(min-width: 1024px)">
+              <DesktopNetwork {...state} />
+            </Shown>
+            <Shown at="(max-width: 1023.98px)">
+              <MobileNetwork {...state} />
+            </Shown>
           </>
         )}
       />

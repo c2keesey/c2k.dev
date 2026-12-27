@@ -65,15 +65,20 @@ export function createKnot(rest: Knot) {
   };
 }
 
+/** How far along the way from the mark to read the field, for a point this far off it */
+export function parting({ rx, ry }: Knot, ripple: Ripple, dx: number, dy: number): number {
+  const r = Math.sqrt((dx / rx) ** 2 + (dy / ry) ** 2);
+  const k = r > 1 ? Math.cbrt(1 - 1 / (r * r * r)) : 0;
+  if (ripple.height === 0) return k;
+  const far = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+  const s = (far - ripple.radius) / ripple.width;
+  return k - (ripple.height / far) * Math.exp(-s * s);
+}
+
 /** Where to read the field for a point on the page. `KNOT_GLSL` is the same in the shader. */
-export function part({ x: cx, y: cy, rx, ry }: Knot, ripple: Ripple, x: number, y: number): [number, number] {
-  const dx = x - cx;
-  const dy = y - cy;
-  const r = Math.hypot(dx / rx, dy / ry);
-  const k = r > 1 ? Math.cbrt(1 - r ** -3) : 0;
-  const far = Math.max(1, Math.hypot(dx, dy));
-  const push = (ripple.height / far) * Math.exp(-(((far - ripple.radius) / ripple.width) ** 2));
-  return [cx + dx * (k - push), cy + dy * (k - push)];
+export function part(knot: Knot, ripple: Ripple, x: number, y: number): [number, number] {
+  const k = parting(knot, ripple, x - knot.x, y - knot.y);
+  return [knot.x + (x - knot.x) * k, knot.y + (y - knot.y) * k];
 }
 
 export const KNOT_GLSL = `

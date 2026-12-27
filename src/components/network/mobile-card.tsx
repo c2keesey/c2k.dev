@@ -103,6 +103,7 @@ export function ProjectCard({
           <Scramble
             text={p.name}
             delay={arrival + 60}
+            pace={32}
             always
             className={cn(
               'font-mono text-[0.85rem] font-semibold text-[rgba(var(--tint),0.85)]',

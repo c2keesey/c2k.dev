@@ -257,6 +257,7 @@ export function ProjectNode({
           <Scramble
             text={p.name}
             delay={arrival + 60}
+            pace={32}
             always
             className={cn(
               'font-mono text-[0.85rem] font-semibold whitespace-nowrap text-[rgba(var(--node-color),0.85)] group-data-[view=point]/node:rounded-xs group-data-[view=point]/node:bg-node group-data-[view=point]/node:px-[5px] group-data-[view=point]/node:py-0.5 group-data-[view=point]/node:text-[0.68rem] group-data-[view=point]/node:font-medium',

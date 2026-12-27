@@ -14,6 +14,7 @@ type ScrambleProps<T extends ElementType> = {
   delay?: number;
   /** Decode on every visit to the panel, not just the first */
   always?: boolean;
+  pace?: number;
 } & Omit<React.ComponentPropsWithoutRef<T>, 'children' | 'as'>;
 
 /** Text that decodes when its panel opens. */
@@ -22,6 +23,7 @@ export function Scramble<T extends ElementType = 'span'>({
   text,
   delay = 0,
   always = false,
+  pace,
   ...props
 }: ScrambleProps<T>) {
   const Tag = (as ?? 'span') as ElementType;
@@ -37,12 +39,12 @@ export function Scramble<T extends ElementType = 'span'>({
     }
     if (played.current && !always) return;
     played.current = true;
-    const stop = scramble(el, text, { delay });
+    const stop = scramble(el, text, { delay, pace });
     return () => {
       stop();
       el.textContent = text;
     };
-  }, [active, visits, text, delay, always]);
+  }, [active, visits, text, delay, always, pace]);
 
   return (
     <Tag {...props} ref={ref}>

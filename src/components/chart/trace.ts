@@ -1,7 +1,7 @@
 import { TRAVEL, type Swell } from '@/lib/voyage';
-import { readField, type Field } from './field';
+import { readTime, type Field } from './field';
 import type { Rect } from './frame';
-import { part, type Knot, type Ripple } from './knot';
+import { parting, type Knot, type Ripple } from './knot';
 
 /** Every traced line has this many points, evenly spaced along it */
 export const POINTS = 96;
@@ -57,7 +57,6 @@ export function traceLines(water: Water, view: Rect): Line[] {
 
   // Travel time as drawn: parted around the mark, and drifting
   const time = new Float32Array(cols * rows);
-  const bend = ripple.height > 0.05 ? Infinity : 6 * Math.max(knot.rx, knot.ry);
   const drift = (x: number, y: number) =>
     Math.sin(x * 0.013 + y * 0.021 + clock * 0.5) + Math.sin(y * 0.034 - x * 0.008 - clock * 0.37);
   for (let r = 0; r < rows; r++) {
@@ -69,8 +68,9 @@ export function traceLines(water: Water, view: Rect): Line[] {
       }
       const x = origin + (c + c0) * cell;
       const y = origin + (r + r0) * cell;
-      const near = Math.hypot(x - knot.x, y - knot.y) < bend;
-      const t = near ? readField(field, ...part(knot, ripple, x, y))[0] : data[from];
+      const [dx, dy] = [x - knot.x, y - knot.y];
+      const k = parting(knot, ripple, dx, dy);
+      const t = readTime(field, knot.x + dx * k, knot.y + dy * k);
       time[r * cols + c] = t + drift(x, y) * 0.55 * data[from + 2];
     }
   }

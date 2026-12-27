@@ -20,7 +20,8 @@ const float HALO = 9.0;
 
 void main() {
   // The last point of a run does not reach for the first of the next
-  if (run > 1 && gl_InstanceID % run == run - 1) {
+  int nth = gl_InstanceID % run;
+  if (run > 1 && nth == run - 1) {
     gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
     return;
   }
@@ -31,7 +32,10 @@ void main() {
   vec2 across = vec2(-along.y, along.x);
   bool end = gl_VertexID > 1;
   float pad = max(a.z, b.z) + 1.0 + HALO * step(0.002, max(a.w, b.w));
-  at = vec2(end ? len + pad : -pad, gl_VertexID % 2 == 0 ? -pad : pad);
+  // Room for a round end. Inside a run the next piece covers the join.
+  float before = nth == 0 ? pad : min(pad, 2.0);
+  float after = nth >= run - 2 ? pad : min(pad, 2.0);
+  at = vec2(end ? len + after : -before, gl_VertexID % 2 == 0 ? -pad : pad);
   vec2 p = a.xy + along * at.x + across * at.y;
   tint = end && run > 1 ? cb : ca;
   ends = run > 1 ? vec4(a.zw, b.zw) : a.zwzw;

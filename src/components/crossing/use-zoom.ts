@@ -39,7 +39,7 @@ export function useZoom(refs: {
 }) {
   const { water, web, canvas } = refs;
   const { view } = useView();
-  const { zoom } = useChart();
+  const { zoom, layout, report } = useChart();
 
   const [phase, setPhase] = useState<Phase | null>(null);
   const [timing, setTiming] = useState(DIRECT);
@@ -52,31 +52,78 @@ export function useZoom(refs: {
   /** How far the web's own lines have taken over from the moving ones */
   const cooled = useRef(0);
 
-  /** Put the water where the camera says. It grows past the edges of the page and thins out. */
+  /**
+   * Put the water where the camera says. It grows past the edges of the page and thins out.
+   * While it moves, the browser keeps one picture of it to scale instead of redrawing the
+   * coast every frame. Out of sight it waits unscaled, so that picture is made at full size.
+   */
   const move = useCallback(
     (e: number, lens?: { x: number; y: number; zoom: number }) => {
       const layer = water.current!;
       const [chart, content] = layer.querySelectorAll<HTMLElement>('[data-sheet]');
-      for (const sheet of [chart, content]) {
-        sheet.style.transform = lens ? `scale(${lens.zoom})` : '';
+      for (const [sheet, opacity] of [
+        [chart, 1 - smooth(0.1, 0.6, e)],
+        [content, 1 - smooth(0, 0.22, e)],
+      ] as const) {
+        const { style } = sheet;
+        const seen = opacity > 0;
+        style.willChange = lens ? 'transform' : '';
+        style.opacity = String(seen || !lens ? opacity : 0.001);
+        style.transform = lens && seen ? `scale(${lens.zoom})` : '';
         if (!lens) continue;
         const x = lens.x + layer.scrollLeft - sheet.offsetLeft;
         const y = lens.y + layer.scrollTop - sheet.offsetTop;
-        sheet.style.transformOrigin = `${x}px ${y}px`;
+        style.transformOrigin = `${x}px ${y}px`;
       }
-      chart.style.opacity = String(1 - smooth(0.1, 0.6, e));
-      content.style.opacity = String(1 - smooth(0, 0.22, e));
     },
     [water],
   );
+
+  /** Take the lines off the chart and work out where each one goes */
+  const prepare = useCallback(
+    (from: 0 | 1) => {
+      const layer = water.current!;
+      const { clientWidth: w, clientHeight: h, scrollTop: y } = layer;
+      strokes.current!.resize(w, h, Math.min(2, window.devicePixelRatio || 1));
+      return createCrossing(drawPlan(layer, web.current!, zoom.trace({ x: 0, y, w, h })), from);
+    },
+    [water, web, zoom],
+  );
+
+  // A dry run, unseen, so the first press does not wait for everything to be compiled
+  const ready = layout !== null && report !== null;
+  useEffect(() => {
+    if (!ready || reducedMotion()) return;
+    let raf = 0;
+    const timer = setTimeout(() => {
+      if (crossing.current || !water.current?.clientWidth) return;
+      strokes.current ??= createStrokes(canvas.current!);
+      if (!strokes.current) return;
+      const run = prepare(0);
+      run.turn(1);
+      let left = 40;
+      raf = requestAnimationFrame(function frame() {
+        if (crossing.current) return;
+        run.step(1 / 60);
+        strokes.current!.draw(run.render(1));
+        if (--left > 0) raf = requestAnimationFrame(frame);
+      });
+    }, 1200);
+    return () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(raf);
+    };
+  }, [ready, water, canvas, prepare]);
 
   const start = useCallback(
     (next: View) => {
       const goal = next === 'web' ? 1 : 0;
       const layer = water.current!;
       zoom.near = false;
+      zoom.away = false;
       strokes.current ??= createStrokes(canvas.current!);
       if (reducedMotion() || !strokes.current) {
+        zoom.away = goal === 1;
         move(goal);
         setPhase(next);
         return;
@@ -84,11 +131,8 @@ export function useZoom(refs: {
 
       let run = crossing.current;
       if (!run) {
-        const { clientWidth: w, clientHeight: h, scrollTop: y } = layer;
-        const lines = zoom.trace({ x: 0, y, w, h });
-        run = crossing.current = createCrossing(drawPlan(layer, web.current!, lines), goal ? 0 : 1);
+        run = crossing.current = prepare(goal ? 0 : 1);
         cooled.current = goal ? 0 : 1;
-        strokes.current.resize(w, h, Math.min(2, window.devicePixelRatio || 1));
       }
       run.turn(goal);
       if (goal) {
@@ -100,7 +144,7 @@ export function useZoom(refs: {
       }
       setPhase(goal ? 'in' : 'out');
     },
-    [water, web, canvas, move, zoom],
+    [water, canvas, move, prepare, zoom],
   );
 
   useEffect(() => {
@@ -109,9 +153,10 @@ export function useZoom(refs: {
     shown.current = view;
     if (view === 'web') setVisits((v) => ({ ...v, web: v.web + 1 }));
     if (!first) return start(view);
+    zoom.away = view === 'web';
     move(view === 'web' ? 1 : 0);
     setPhase(view === 'web' && !reducedMotion() ? 'in' : view);
-  }, [view, start, move]);
+  }, [view, start, move, zoom]);
 
   // One frame at a time
   useEffect(() => {
@@ -140,7 +185,7 @@ export function useZoom(refs: {
       const done = goal ? time > span + COOL + 0.1 : !run || run.atRest();
       if (done || (run && resized)) {
         crossing.current = null;
-        zoom.lent = goal === 1;
+        zoom.lent = zoom.away = goal === 1;
         cooled.current = goal;
         for (const el of lines) el.style.opacity = String(goal);
         move(goal);

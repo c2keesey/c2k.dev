@@ -1,4 +1,12 @@
-import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 
 import { PanelContext } from '@/components/site/scramble';
 import { useView } from '@/hooks/use-view';
@@ -40,6 +48,15 @@ export function Stage({
   const { phase, timing, visits } = useZoom({ water: waterLayer, web: webLayer, canvas });
   const inWeb = phase === 'in' || phase === 'web';
   const moving = phase === 'in' || phase === 'out';
+
+  const waterPanel = useMemo(
+    () => ({ active: panel.active, visits: visits.water }),
+    [panel.active, visits.water],
+  );
+  const webPanel = useMemo(
+    () => ({ active: panel.active && inWeb, visits: visits.web }),
+    [panel.active, inWeb, visits.web],
+  );
 
   // The pointer is left wherever the mark was, so a project that lands under it is not
   // being pointed at until the pointer moves
@@ -91,9 +108,7 @@ export function Stage({
         inert={inWeb}
         className={cn(LAYER, 'group-data-[phase=web]/stage:invisible')}
       >
-        <PanelContext value={{ active: panel.active && phase !== 'web', visits: visits.water }}>
-          {water}
-        </PanelContext>
+        <PanelContext value={waterPanel}>{water}</PanelContext>
       </div>
 
       <canvas
@@ -102,7 +117,7 @@ export function Stage({
         className="pointer-events-none absolute inset-0 size-full"
       />
 
-      <PanelContext value={{ active: panel.active && inWeb, visits: visits.web }}>
+      <PanelContext value={webPanel}>
         <div
           ref={webLayer}
           data-layer="web"

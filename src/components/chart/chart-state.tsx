@@ -34,6 +34,8 @@ export interface ChartState {
     near: boolean;
     /** The lines have left the chart: draw the water without them */
     lent: boolean;
+    /** The chart is out of sight, behind the web */
+    away: boolean;
     /** The lines in view as they are drawn right now, in page pixels */
     trace: (view: Rect) => Line[];
   };
@@ -53,7 +55,9 @@ export function ChartProvider({ children }: { children: ReactNode }) {
   const offset = useRef(0);
   const focus = useRef<Focus>(undefined);
   const listeners = useRef(new Set<() => void>());
-  const zoom = useRef<ChartState['zoom']>({ near: false, lent: false, trace: () => [] }).current;
+  const zoom = useRef<ChartState['zoom']>({
+    near: false, lent: false, away: false, trace: () => [],
+  }).current;
   const frame = useRef(0);
 
   const controls = useMemo(() => {

@@ -253,7 +253,8 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
     let lent = false;
     // The drift is slow, so half the frames do unless something else is moving
     const loop = (time = 0) => {
-      if (offset.current !== shown || knot.lively || zoom.lent !== lent || time - last > 30) {
+      const due = offset.current !== shown || knot.lively || zoom.lent !== lent || time - last > 30;
+      if (due && !zoom.away) {
         last = time;
         shown = offset.current;
         lent = zoom.lent;

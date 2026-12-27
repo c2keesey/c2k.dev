@@ -8,6 +8,8 @@ interface ScrambleOptions {
   duration?: number;
   delay?: number;
   glyphs?: string;
+  /** Shortest time between redraws, ms. For when many decode at once. */
+  pace?: number;
 }
 
 /** The placeholder shown before a decode starts. */
@@ -30,7 +32,7 @@ export function setIdle(el: HTMLElement, text: string) {
 export function scramble(
   el: HTMLElement,
   text: string,
-  { duration = 900, delay = 0, glyphs = HEX_GLYPHS }: ScrambleOptions = {},
+  { duration = 900, delay = 0, glyphs = HEX_GLYPHS, pace = 0 }: ScrambleOptions = {},
 ): () => void {
   // Each character is born, then resolves, at its own moment, with a
   // left-to-right bias so the line reads as directional but organic.
@@ -48,6 +50,7 @@ export function scramble(
 
   let frame = 0;
   let start: number | null = null;
+  let drawn = -Infinity;
 
   const step = (now: number) => {
     start ??= now;
@@ -56,6 +59,9 @@ export function scramble(
       el.textContent = text;
       return;
     }
+    frame = requestAnimationFrame(step);
+    if (now - drawn < pace) return;
+    drawn = now;
     el.replaceChildren(
       ...Array.from({ length: text.length }, (_, i) => {
         if (text[i] === ' ' || elapsed >= resolve[i]) return text[i];
@@ -65,7 +71,6 @@ export function scramble(
         return glyph('scramble-idle', IDLE_CHAR);
       }),
     );
-    frame = requestAnimationFrame(step);
   };
 
   const timer = setTimeout(() => {

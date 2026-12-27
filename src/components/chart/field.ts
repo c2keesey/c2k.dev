@@ -171,6 +171,21 @@ function smooth(T: Float32Array, cols: number, rows: number, passes: number) {
   }
 }
 
+/** Travel time alone, for asking a great many points */
+export function readTime({ cell, origin, cols, rows, data }: Field, x: number, y: number): number {
+  const c = Math.max(0, Math.min(cols - 1.001, (x - origin) / cell));
+  const r = Math.max(0, Math.min(rows - 1.001, (y - origin) / cell));
+  const left = Math.floor(c);
+  const top = Math.floor(r);
+  const i = (top * cols + left) * 4;
+  const u = c - left;
+  const v = r - top;
+  return (
+    (data[i] * (1 - u) + data[i + 4] * u) * (1 - v) +
+    (data[i + cols * 4] * (1 - u) + data[i + cols * 4 + 4] * u) * v
+  );
+}
+
 /** Travel time, depth and |∇T| at a page position */
 export function readField(field: Field, x: number, y: number): [number, number, number] {
   const { cell, origin, cols, rows, data } = field;
