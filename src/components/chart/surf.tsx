@@ -14,7 +14,7 @@ const SIDE: Record<string, string> = {
   stinson: 'right-3 top-1 text-right',
   rodeo: 'right-3 top-0 text-right',
   'fort-point': 'left-3 -top-4',
-  'ocean-beach': 'left-[52px] -top-[17px] max-md:left-7',
+  'ocean-beach': 'left-[46px] -top-[17px] max-md:left-7',
   'linda-mar': 'left-3 -top-2',
   montara: 'left-3 -top-2',
 };

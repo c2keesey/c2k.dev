@@ -24,7 +24,7 @@ export const RISE =
 
 /** The map scrolls both ways inside its bounds, and `usePan` adds dragging to that */
 const MAP_LAYER =
-  'absolute inset-0 overflow-auto overscroll-none cursor-grab outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden data-dragging:cursor-grabbing';
+  'absolute inset-0 overflow-auto overscroll-none cursor-grab outline-0 -outline-offset-2 outline-ring focus-visible:outline-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden data-dragging:cursor-grabbing';
 
 const WEB_LAYER =
   'absolute inset-0 overflow-x-hidden overflow-y-auto [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]';

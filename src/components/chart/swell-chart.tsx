@@ -16,7 +16,6 @@ import { traceLines } from './trace';
 import { createWater, LIT, type Water } from './water';
 
 const COAST = toPath(coast, true);
-const LAKES = toPath(lakes, true);
 const FATHOMS = Object.entries(fathoms).map(([fm, lines]) => ({ fm: Number(fm), d: toPath(lines) }));
 
 /** Typical for this coast, when no buoy answers */
@@ -36,6 +35,8 @@ export interface Layout {
   /** Place names that fit, and the space they and the surf report take up */
   names: (Place & { x: number; y: number })[];
   print: Rect[];
+  /** The lakes with nothing printed over them, as a path */
+  openLakes: string;
   /** What sits on open water, for the swell lines to fade behind */
   clear: Rect[];
   /** Where ripples start */
@@ -58,7 +59,21 @@ function measure(root: HTMLElement): Omit<Layout, 'field'> {
     home: { x: web.x + web.w / 2, y: web.y + web.h / 2 },
     clear: rects('[data-chart-block="afloat"]'),
     ...setType(frame, blocks, rects('[data-chart-print]')),
+    openLakes: clearOf(frame, blocks),
   };
+}
+
+/** The lakes, less any that would run under a panel */
+function clearOf(frame: Frame, blocks: Rect[]): string {
+  return toPath(
+    lakes.filter((line) => {
+      let [e, n] = [0, 0];
+      const points: [number, number][] = [];
+      for (let i = 0; i < line.length; i += 2) points.push(toPage(frame, (e += line[i]), (n += line[i + 1])));
+      return !points.some(([x, y]) => blocks.some((b) => inside(b, x, y, 6)));
+    }),
+    true,
+  );
 }
 
 function setType(frame: Frame, blocks: Rect[], taken: Rect[]): Pick<Layout, 'names' | 'print'> {
@@ -459,7 +474,7 @@ function Border({ frame }: { frame: Frame }) {
 }
 
 /** Land, its lakes and the names of places: printed over the swell */
-function Ashore({ layout: { frame, names } }: { layout: Layout }) {
+function Ashore({ layout: { frame, names, openLakes } }: { layout: Layout }) {
   return (
     <svg aria-hidden="true" className="absolute inset-0 size-full">
       <g transform={`matrix(${toMatrix(frame).join(' ')})`} strokeLinejoin="round">
@@ -472,7 +487,7 @@ function Ashore({ layout: { frame, names } }: { layout: Layout }) {
           vectorEffect="non-scaling-stroke"
         />
         <path
-          d={LAKES}
+          d={openLakes}
           fill="var(--background)"
           stroke="var(--chart-line)"
           vectorEffect="non-scaling-stroke"

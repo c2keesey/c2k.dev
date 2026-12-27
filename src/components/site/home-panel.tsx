@@ -38,7 +38,8 @@ function HeroTitle() {
   return (
     <h1
       ref={ref}
-      className="mb-3 font-heading text-[1.4rem] leading-[1.25] font-semibold tracking-[0.03em] text-sunset max-md:text-[1.15rem] md:whitespace-nowrap"
+      // As wide as Marin has room for
+      className="mb-1.5 w-fit font-heading text-[min(1.5rem,calc(var(--km)*0.86))] leading-[1.25] font-semibold tracking-[0.03em] text-sunset md:whitespace-nowrap"
     >
       {idleText(NAME)}
     </h1>
@@ -48,10 +49,8 @@ function HeroTitle() {
 function Hero() {
   return (
     <>
-      <div className="relative inline-block cursor-default">
-        <HeroTitle />
-      </div>
-      <div className="mt-1">
+      <HeroTitle />
+      <div>
         <p className="font-mono text-[0.9rem] text-muted-foreground">
           <Scramble text="CTO, context engineer " delay={150} always />{' '}
           <Scramble
@@ -103,17 +102,17 @@ function Water() {
       <div data-sheet="content" className="absolute inset-0 pointer-events-none *:pointer-events-auto">
         <section
           data-chart-block="ashore"
-          className="on-map w-[400px] [--e:-14.2] [--n:23.5] max-md:w-[222px] max-md:[--e:-9.9] max-md:[--n:23.3]"
+          className="on-map w-[328px] [--e:-14.4] [--n:23.7] max-md:w-[222px] max-md:[--e:-9.9]"
         >
           <Hero />
         </section>
         <aside data-chart-block="ashore" className="on-map w-[196px] [--e:19.5] [--n:12.6]">
           <RotatingQuote />
         </aside>
-        <div data-chart-block="ashore" className="on-map w-[156px] [--e:1.4] [--n:-10.6]">
+        <div data-chart-block="ashore" className="on-map w-[144px] [--e:1.7] [--n:-10.6]">
           <SystemsCard />
         </div>
-        <div data-chart-block="afloat" className="on-map w-[290px] [--e:-26.6] [--n:-3.4]">
+        <div data-chart-block="afloat" className="on-map w-[290px] [--e:-26.6] [--n:-1.6]">
           <Clock />
         </div>
       </div>

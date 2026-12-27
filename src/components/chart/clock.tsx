@@ -20,14 +20,18 @@ export function Clock() {
   const [going, setGoing] = useState(true);
 
   useEffect(() => {
+    let shown = NaN;
     const show = () => {
-      const text = label(Date.now() + offset.current);
-      slider.current!.value = String(offset.current);
+      setGoing(running.current);
+      // The needle moves a pixel in an hour, so it does not need to hear about every frame
+      if (Math.abs(offset.current - shown) < STEP / 2) return;
+      shown = offset.current;
+      const text = label(Date.now() + shown);
+      slider.current!.value = String(shown);
       if (time.current!.textContent !== text) {
         time.current!.textContent = text;
         slider.current!.setAttribute('aria-valuetext', text);
       }
-      setGoing(running.current);
     };
     show();
     return subscribe(show);
