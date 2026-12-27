@@ -16,15 +16,8 @@ import type { SorterLoop } from './spotify-macro-loop';
 // through it, and one that falls short stops outside, further out the lower it
 // scored.
 
-export type Inks = Record<FolderId | 'ink' | 'ground', string>;
-
-/** The colors live in CSS, so they follow the theme. */
-export function readInks(el: HTMLElement): Inks {
-  const css = getComputedStyle(el);
-  return Object.fromEntries(
-    [...FOLDER_IDS, 'ink', 'ground'].map((id) => [id, css.getPropertyValue(`--${id}`).trim()]),
-  ) as Inks;
-}
+export const INK_NAMES = [...FOLDER_IDS, 'ink', 'ground'] as const;
+type Inks = Record<(typeof INK_NAMES)[number], string>;
 
 interface Point {
   x: number;
