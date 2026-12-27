@@ -27,10 +27,10 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  * counts, never names.
  */
 function aboard(activity: Activity | null | undefined, swells: Swell[]): Rider[] {
-  if (!activity) return [];
-  const company = activity.company ?? { pushes: 0, pushedAt: '' };
-  const hidden = activity.private ?? { repos: 0, pushes: 0 };
-  const riders: Omit<Rider, 'at'>[] = activity.repos.map((r) => ({
+  // An answer that is an error has none of these
+  const company = activity?.company ?? { pushes: 0 };
+  const hidden = activity?.private ?? { repos: 0, pushes: 0 };
+  const riders: Omit<Rider, 'at'>[] = (activity?.repos ?? []).map((r) => ({
     repo: r.name, name: r.name, href: r.url, detail: r.lastCommit || r.description,
   }));
   if (company.pushes > 0)
