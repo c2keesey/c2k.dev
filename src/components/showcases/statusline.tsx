@@ -74,7 +74,7 @@ const SEGMENTS = LINES.flat();
 const DETAILS: { title: string; text?: string; rows?: [key: string, value: string][] }[] = [
   {
     title: 'Am I going to hit my limit?',
-    text: 'Red means the chat is almost full. A pace above 1× means I’m likely to run out before the weekly reset.',
+    text: 'I watch the arrow. Over 1× and I’m on track to run out before the weekly reset. The color shows how much room I have left in this chat.',
   },
   {
     title: 'In Codex',

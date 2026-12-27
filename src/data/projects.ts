@@ -61,7 +61,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'corne', name: 'Corne', tagline: 'My split keyboard',
-    description: 'I get by with 42 keys because most do double duty. Tap F for an F, hold it for Shift, or press it with D for Return.',
+    description: 'F is three keys on my keyboard. Tap it for F, hold it for Shift, or press it with D for Return.',
     action: 'See my keymap',
     badge: 'hardware', status: 'ONLINE', pulseRate: 4,
     tech: ['ZMK', 'C', 'KiCad'],
@@ -85,7 +85,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'spotify', name: 'Spotify Macro', tagline: 'Sorting my liked songs',
-    description: 'I hit Like on Spotify. Every morning a script sorts those songs by record label, artist tags and 30 seconds of audio. A song can go in more than one folder.',
+    description: 'Every morning a script goes through my likes on Spotify. It uses the record label, artist tags and 30 seconds of audio to pick folders for each song.',
     action: 'Watch it sort',
     badge: 'automation', status: 'ONLINE', pulseRate: 4,
     tech: ['Python', 'Spotify API', 'EfficientNet', 'scikit-learn', 'React', 'cron'],
@@ -93,7 +93,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'console', name: 'Agent Console', tagline: 'My phone dashboard',
-    description: 'I use this to track habits, check on my machines and talk to Claude. When I want a new feature I ask for it right in the app.',
+    description: 'I check off habits and keep an eye on my servers from my phone. If I want a new feature, I ask for it right in the app.',
     action: 'Try the app',
     badge: 'agents', status: 'ONLINE', pulseRate: 2,
     tech: ['TypeScript', 'React', 'Node.js', 'Claude Agent SDK', 'systemd'],
@@ -101,7 +101,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'dotfiles', name: 'Dotfiles', tagline: 'My terminal setup',
-    description: 'I keep my shell, editor, shortcuts and Claude Code skills in one repo. On a new machine I clone it and run one script to link everything into place.',
+    description: 'One script sets up my shell, editor, shortcuts and Claude Code skills on a new machine. The files all link back to this repo.',
     action: 'Browse my commands',
     badge: 'tooling', status: 'ONLINE', pulseRate: 3.5,
     tech: ['Bash', 'Zsh', 'Claude Code', 'Tmux', 'Ghostty'],
@@ -110,7 +110,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'statusline', name: 'Codex Statusline', tagline: 'Codex in tmux',
-    description: 'I wanted to know if I’d hit my weekly Codex limit early. A little Go program puts my pace in tmux alongside CPU and memory use.',
+    description: 'Am I going to run out of Codex this week? I wrote a little Go program that puts my pace in tmux alongside CPU and memory use.',
     action: 'Read the gauges',
     badge: 'open source', status: 'ONLINE', pulseRate: 3,
     tech: ['Go', 'Codex', 'tmux', 'Agent Deck'],
@@ -127,7 +127,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'techdigest', kind: 'satellite', name: 'Tech Digest', tagline: 'My daily changelog',
-    description: 'Every morning Claude reads the release notes for the tools I use and sends me a summary on Telegram. I can talk to Claude through the same bot.',
+    description: 'Claude reads the release notes for the tools I use and sends me a daily summary on Telegram. I can talk to Claude through the same bot.',
     badge: 'automation', status: 'ONLINE', pulseRate: 5,
     tech: ['Python', 'Claude CLI', 'Telegram', 'GitHub API', 'cron'],
     link: 'https://github.com/c2keesey/tech-digest', linkText: 'Source on GitHub',
@@ -144,7 +144,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'propeller', kind: 'satellite', name: 'Propeller Scrape', tagline: 'Concert alerts',
-    description: 'I get a Telegram message when concert tickets in SF, LA or Boulder show up on Propeller’s rewards page.',
+    description: 'Whenever Propeller lists concert tickets in SF, LA or Boulder, a bot lets me know on Telegram.',
     badge: 'utility', status: 'ONLINE', pulseRate: 5,
     tech: ['Python', 'BeautifulSoup', 'Telegram', 'cron'],
     link: 'https://github.com/c2keesey/propeller-scrape', linkText: 'Source on GitHub',
@@ -152,7 +152,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'panecmd', desktopOnly: true, kind: 'satellite', name: 'Pane Skill', tagline: 'Side pane for Claude Code',
-    description: 'I wanted to read a diff and keep the conversation in view. Now Claude opens files, diffs and logs next to the chat in tmux.',
+    description: 'When I ask Claude to show me a diff, it opens next to our chat in tmux. Files open in Helix, diffs in delta and logs in less.',
     badge: 'claude tools', status: 'ONLINE', pulseRate: 4,
     tech: ['Bash', 'tmux', 'Claude Code', 'Helix'],
     link: 'https://github.com/c2keesey/claude-pane-skill', linkText: 'Skill on GitHub',
@@ -199,14 +199,14 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'vibe', kind: 'satellite', name: 'Vibe Framework', tagline: 'Edit a site from the site',
-    description: 'I added a chat box to every page of an Astro starter. I can ask Claude Code for a change from my phone and watch the page reload.',
+    description: 'Every page in this Astro template has a chat box. I can ask Claude Code to change the page from my phone and watch it reload.',
     badge: 'tooling', status: 'DEPLOYING', pulseRate: 2.5, wip: true,
     tech: ['Astro', 'TypeScript', 'Bun', 'Claude Code', 'SSE'],
     color: '192, 132, 252', x: 74, y: 10,
   },
   {
     id: 'polymarket', kind: 'satellite', name: 'Polymarket Bot', tagline: 'Testing betting hunches',
-    description: 'I used past Polymarket prices and simulated trades to test for bias. Most ideas fell apart. One about midrange underdogs held up on a second test.',
+    description: 'Do people underrate underdogs on Polymarket? I tested that with past prices and simulated trades. The result held up for midrange underdogs.',
     badge: 'research', status: 'STANDBY', pulseRate: 6,
     tech: ['Python', 'pandas', 'Polymarket API'],
     color: '20, 184, 166', x: 93, y: 61.5,
@@ -220,7 +220,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'parley', name: 'Parley', tagline: 'Talk to coding agents',
-    description: 'I can walk away from the keyboard and keep coding. Parley reads replies aloud, one session at a time. I say “okay computer” to interrupt and answer.',
+    description: 'When three coding agents finish at once, I’d like to hear them one at a time. Parley queues up their replies and lets me talk back.',
     action: 'Try Parley',
     badge: 'open source', status: 'ONLINE', pulseRate: 2.5,
     tech: ['Python', 'Claude Code', 'Codex', 'OpenAI', 'whisper.cpp', 'tmux'],

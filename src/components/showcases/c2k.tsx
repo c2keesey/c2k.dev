@@ -56,7 +56,7 @@ function SectionLabel({ children }: { children: string }) {
   );
 }
 
-/** Small copy of the site nav that steps through the pages, or follows the mouse. */
+/** Alternate between the chart and project notes, or follow the mouse. */
 function MiniNav({ active, onSelect }: { active: number; onSelect: (i: number) => void }) {
   const links = useRef<HTMLDivElement>(null);
   const paused = useRef(false);
