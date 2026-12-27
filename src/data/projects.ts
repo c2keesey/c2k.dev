@@ -74,7 +74,7 @@ export const PROJECTS: Project[] = [
     description: 'My own DJ app, built to replace Rekordbox. It’s made for a DDJ-400 or FLX4 and plays two decks. While a song is on, it sorts all my other songs by how well they would mix with it and says why. It also saves every mix, so I can find a transition I liked and load it up again.',
     badge: 'mac app', status: 'DEPLOYING', pulseRate: 2, wip: true,
     tech: ['Swift', 'SwiftUI', 'C++', 'Metal', 'MIDI', 'SQLite'],
-    color: '255, 178, 36', warmColor: '166, 92, 0', x: 30, y: 91.5,
+    color: '255, 178, 36', warmColor: '166, 92, 0', x: 30.5, y: 90,
   },
   {
     id: 'spotify', name: 'Spotify Macro', tagline: 'Library auto-sorter',
