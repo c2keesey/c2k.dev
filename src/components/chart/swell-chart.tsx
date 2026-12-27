@@ -6,7 +6,7 @@ import { isWarmTheme } from '@/lib/theme';
 import { reducedMotion, useChart } from './chart-state';
 import { readField, solveField, type Field } from './field';
 import {
-  coast, fathoms, frameOf, fromLatLon, lakes, loadDepths, soundings, toMatrix, toPage, toPath,
+  coast, fathoms, frameOf, fromLatLon, lakes, loadDepths, soundings, toMatrix, toPage, toPath, within,
   type Frame, type Rect,
 } from './frame';
 import { createLabels } from './labels';
@@ -45,12 +45,8 @@ export interface Layout {
 }
 
 function measure(root: HTMLElement): Omit<Layout, 'field'> {
-  const box = root.getBoundingClientRect();
   const rects = (selector: string) =>
-    [...root.querySelectorAll<HTMLElement>(selector)].map((el) => {
-      const r = el.getBoundingClientRect();
-      return { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height };
-    });
+    [...root.querySelectorAll<HTMLElement>(selector)].map((el) => within(root, el));
   const frame = frameOf(root.offsetWidth, root.offsetHeight);
   const blocks = rects('[data-chart-block]');
   const [web] = rects('[data-slot=web-picture]');

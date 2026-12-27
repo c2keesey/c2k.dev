@@ -49,6 +49,17 @@ export interface Rect {
   h: number;
 }
 
+/** Where an element sits in one it is inside of. Transforms do not count, so a zoom does not change it. */
+export function within(root: HTMLElement, el: HTMLElement): Rect {
+  let x = 0;
+  let y = 0;
+  for (let at: HTMLElement | null = el; at && at !== root; at = at.offsetParent as HTMLElement | null) {
+    x += at.offsetLeft;
+    y += at.offsetTop;
+  }
+  return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+}
+
 export function frameOf(w: number, h: number): Frame {
   const scale = (WIDE * 100) / w;
   return { w, h, scale, x: (-BOUNDS.south * 100) / scale, y: (-BOUNDS.west * 100) / scale };

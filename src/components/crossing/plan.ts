@@ -1,3 +1,4 @@
+import { within, type Rect } from '@/components/chart/frame';
 import type { Line } from '@/components/chart/trace';
 import { laneOf } from '@/components/network/mobile-connections';
 import { EDGES, PROJECTS, type Project } from '@/data/projects';
@@ -28,15 +29,10 @@ function token(name: string): Rgb {
   return [hex >> 16, (hex >> 8) & 255, hex & 255];
 }
 
-/** Where an element sits in a layer, in stage pixels. Offsets leave transforms out. */
-function within(layer: HTMLElement, el: HTMLElement) {
-  let x = -layer.scrollLeft;
-  let y = -layer.scrollTop;
-  for (let at: HTMLElement | null = el; at && at !== layer; at = at.offsetParent as HTMLElement | null) {
-    x += at.offsetLeft;
-    y += at.offsetTop;
-  }
-  return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+/** Where an element sits in a layer, in stage pixels */
+function onStage(layer: HTMLElement, el: HTMLElement): Rect {
+  const { x, y, w, h } = within(layer, el);
+  return { x: x - layer.scrollLeft, y: y - layer.scrollTop, w, h };
 }
 
 /** How far inside the stage home has to be to count as in view, px */
@@ -47,7 +43,7 @@ const slideTo = (at: number, size: number) => Math.max(EDGE, Math.min(size - EDG
 export function drawPlan(
   water: HTMLElement,
   web: HTMLElement,
-  trace: (view: { x: number; y: number; w: number; h: number }) => Line[],
+  trace: (view: Rect) => Line[],
 ): Plan {
   const { clientWidth: w, clientHeight: h } = water;
   const node = (p: Project, to: [number, number]): WebNode => ({
@@ -71,8 +67,8 @@ export function drawPlan(
     );
   } else {
     const cards = [...web.querySelectorAll<HTMLElement>('[data-slot=project-card]')];
-    const at = Object.fromEntries(cards.map((el) => [el.dataset.project!, within(web, el)]));
-    const stack = within(web, cards[0].parentElement!);
+    const at = Object.fromEntries(cards.map((el) => [el.dataset.project!, onStage(web, el)]));
+    const stack = onStage(web, cards[0].parentElement!);
     nodes = CARDS.map((p) => node(p, [at[p.id].x + 16, at[p.id].y + 21]));
     edges = CARD_EDGES.map(({ from, to }, i) => {
       const x = stack.x + laneOf(i, stack.w);
