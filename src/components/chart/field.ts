@@ -59,7 +59,7 @@ export function solveField(
   depths: Uint8Array,
   { from, period }: { from: number; period: number },
 ): Field {
-  const cell = Math.max(4, Math.sqrt((f.w * f.h) / 90_000));
+  const cell = Math.max(3.5, Math.sqrt((f.w * f.h) / 150_000));
   const cols = Math.ceil((f.w + 2 * MARGIN) / cell) + 1;
   const rows = Math.ceil((f.h + 2 * MARGIN) / cell) + 1;
   const size = cols * rows;
@@ -83,7 +83,7 @@ export function solveField(
     }
   }
 
-  // The front enters as a straight line across the edges it comes from
+  // The front enters as a straight line, from the west and whichever side it leans to
   const rad = (from * Math.PI) / 180;
   const [ax, ay] = toPage(f, 0, 0);
   const [bx, by] = toPage(f, -Math.sin(rad) * f.scale, -Math.cos(rad) * f.scale);
@@ -97,10 +97,11 @@ export function solveField(
     T[i] = (c * dx + r * dy) * deepSlow;
     fixed[i] = 1;
   };
-  for (let r = 0; r < rows; r++) if (dx > 0.05) enter(0, r);
-  for (let r = 0; r < rows; r++) if (dx < -0.05) enter(cols - 1, r);
-  for (let c = 0; c < cols; c++) if (dy > 0.05) enter(c, 0);
-  for (let c = 0; c < cols; c++) if (dy < -0.05) enter(c, rows - 1);
+  for (let r = 0; r < rows; r++) enter(0, r);
+  // Along the top or the bottom only as far as the coast. The Bay reaches the edge of the map
+  // too, and nothing comes in there.
+  const edge = dy > 0.02 ? 0 : dy < -0.02 ? rows - 1 : null;
+  if (edge !== null) for (let c = 1; c < cols && code[edge * cols + c] >= 1; c++) enter(c, edge);
 
   // Fast sweeping: pass over the grid from each corner until nothing changes
   for (let pass = 0; pass < 24; pass++) {

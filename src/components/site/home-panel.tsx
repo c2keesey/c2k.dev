@@ -1,10 +1,12 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { Building } from '@/components/chart/building';
 import { ChartProvider } from '@/components/chart/chart-state';
+import { Clock } from '@/components/chart/clock';
 import { Company } from '@/components/chart/company';
-import { Forecast } from '@/components/chart/forecast';
+import { MAP } from '@/components/chart/frame';
+import { Surf } from '@/components/chart/surf';
 import { SwellChart } from '@/components/chart/swell-chart';
+import { usePan } from '@/components/chart/use-pan';
 import { Stage } from '@/components/crossing/stage';
 import { WebMark } from '@/components/crossing/web-mark';
 import { DesktopNetwork } from '@/components/network/desktop-network';
@@ -14,6 +16,7 @@ import { idleText, scramble } from '@/lib/scramble';
 import { RotatingQuote } from './rotating-quote';
 import { PanelContext, Scramble } from './scramble';
 import { SystemsCard } from './systems-card';
+import { ThemeToggle } from './theme-toggle';
 
 const NAME = 'CHRISTOPHER CARSON KEESEY';
 
@@ -35,7 +38,7 @@ function HeroTitle() {
   return (
     <h1
       ref={ref}
-      className="mb-3 font-heading text-[clamp(1.15rem,3.8vw,1.5rem)] font-semibold tracking-[0.03em] whitespace-nowrap text-sunset"
+      className="mb-3 font-heading text-[1.5rem] leading-[1.25] font-semibold tracking-[0.03em] text-sunset max-md:text-[1.15rem] md:whitespace-nowrap"
     >
       {idleText(NAME)}
     </h1>
@@ -75,44 +78,47 @@ function Hero() {
               <Scramble as="a" text={text} delay={350} always href={href} target="_blank" rel="noopener" />
             </Button>
           ))}
+          <ThemeToggle />
         </div>
       </div>
-      <RotatingQuote />
     </>
   );
 }
 
 /**
- * The home page, laid out on a chart of the water off San Francisco. The week's work rides
- * in on the swells. Ashore, the project web is at home and the company at its office.
+ * The home page: a map of the water off San Francisco, a little larger than the window, to be
+ * dragged around. Everything on it has its place. The name and the quote are on land, as on a
+ * printed chart, and the swells come in by themselves.
  */
 function Water() {
-  const root = useRef<HTMLDivElement>(null);
+  const map = useRef<HTMLDivElement>(null);
+  usePan(map);
   return (
-    <div ref={root} className="relative grid min-h-full overflow-hidden">
-      <SwellChart root={root} />
-      <div
-        data-sheet="content"
-        className="pointer-events-none relative mx-auto flex w-full max-w-[720px] min-w-0 flex-col px-6 pt-8 *:pointer-events-none xl:grid xl:max-w-none xl:grid-cols-[400px_330px] xl:grid-rows-[auto_minmax(200px,1fr)_auto_auto] xl:gap-x-10 xl:px-10 xl:pt-10 xl:pb-6 **:data-chart-block:pointer-events-auto"
-      >
-        <section data-chart-block="afloat" className="xl:col-span-full xl:w-[400px]">
+    <div
+      ref={map}
+      style={MAP}
+      className="relative overflow-hidden select-none [--km-least:25px] max-md:[--km-least:20px]"
+    >
+      <SwellChart root={map} />
+      <div data-sheet="content" className="absolute inset-0 pointer-events-none *:pointer-events-auto">
+        <section
+          data-chart-block="ashore"
+          className="on-map w-[400px] [--e:-14.7] [--n:24] max-md:w-[222px] max-md:[--e:-9.9] max-md:[--n:24.4]"
+        >
           <Hero />
         </section>
-        {/* Open water for the week's work. Narrow pages come to the coast and the city below it. */}
-        <div data-chart-part="sea" className="h-[300px] xl:col-start-1 xl:row-span-2 xl:mb-6 xl:h-auto" />
-        <div data-chart-part="city" className="h-[250px] xl:hidden" />
-        {/* and there the chart runs out */}
-        <div className="flex flex-1 flex-col gap-8 max-xl:-mx-[50vw] max-xl:bg-[linear-gradient(transparent,var(--background)_64px)] max-xl:px-[50vw] max-xl:pt-14 max-xl:pb-10 xl:contents">
-          <div data-chart-block="afloat" className="xl:col-start-2 xl:row-span-2 xl:row-start-3 xl:self-end">
-            <Forecast />
-          </div>
-          <div data-chart-block="afloat" className="xl:col-start-1 xl:row-start-4">
-            <SystemsCard />
-          </div>
+        <aside data-chart-block="ashore" className="on-map w-[196px] [--e:19.5] [--n:12.6]">
+          <RotatingQuote />
+        </aside>
+        <div data-chart-block="ashore" className="on-map w-[156px] [--e:1.4] [--n:-10.6]">
+          <SystemsCard />
+        </div>
+        <div data-chart-block="afloat" className="on-map w-[290px] [--e:-26.6] [--n:-3.4]">
+          <Clock />
         </div>
       </div>
       <div data-sheet="marks" className="pointer-events-none absolute inset-0">
-        <Building />
+        <Surf />
         <WebMark />
         <Company />
       </div>

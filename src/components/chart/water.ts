@@ -1,9 +1,11 @@
-import { DAY, type Swell } from '@/lib/voyage';
+import { BAY, DAY, type Swell } from '@/lib/voyage';
 import type { Field } from './field';
 import type { Rect } from './frame';
 import { RIPPLE_GLSL, type Ripple } from './ripple';
 
-const BINS = 1024;
+const BINS = 4096;
+/** Swells that can be lit at once: the one pointed at, and those still fading */
+export const LIT = 3;
 
 const VERTEX = `#version 300 es
 void main() {
@@ -18,7 +20,7 @@ precision highp float;
 precision highp sampler2D;
 
 uniform sampler2D field;   // travel time 0..1, depth m, |grad|, height
-uniform sampler2D swells;  // sent (days), weight 0..1, group, seed
+uniform sampler2D swells;  // sent (days), weight 0..1, group, which swell it is
 uniform sampler2D index;   // first swell at or after each slice of time
 uniform vec2 size;         // page, css px
 uniform float dpr;
@@ -27,8 +29,9 @@ uniform float now;         // days
 uniform float clock;       // seconds, for the drift
 uniform vec2 range;        // days covered by the index
 uniform int count;
-uniform float focus;       // group to light, -1 for all
-uniform float picked;      // swell to light, -1 for none
+uniform float focus;       // group to light
+uniform float focused;     // how far the others have dimmed for it, 0..1
+uniform vec2 lit[${LIT}];       // swells to light, and how brightly
 uniform vec3 far, mid, near, shallows;
 uniform float ink, tint;
 uniform vec4 clear[4];     // what the lines keep out of: x, y, w, h
@@ -76,11 +79,14 @@ void main() {
     quiet = min(quiet, mix(0.12, 1.0, smoothstep(0.0, 64.0, length(d))));
   }
 
-  // Seven days, then a last run into the Gate before the line gives out
-  float reach = smoothstep(-0.03, 0.05, t) * (1.0 - smoothstep(1.0, 1.22, t));
+  // Seven days to the beach, and on through the Gate until the Bay has worn the line down
+  float reach = smoothstep(-0.03, 0.05, t) * (1.0 - smoothstep(${BAY[0].toFixed(2)}, ${BAY[1].toFixed(2)}, t));
   float sent = now - t * 7.0;
   int slice = int(clamp((sent - range.x) / (range.y - range.x), 0.0, 0.9999) * ${BINS}.0);
   int first = int(texelFetch(index, ivec2(slice, 0), 0).r);
+
+  // Lagoons and mudflats lie still
+  reach *= smoothstep(0.3, 1.1, depth);
 
   // Low in deep water, standing up as the bottom rises
   float stand = mix(0.62, 1.0, smoothstep(0.1, 0.8, t)) * f.a;
@@ -92,16 +98,17 @@ void main() {
     vec4 s = texelFetch(swells, ivec2(i, 0), 0);
     // Pixels ahead of the line (toward shore) are positive
     float ahead = (s.r - sent) / 7.0 / grad;
-    float hot = picked < 0.0 ? 0.0 : float(i == int(picked));
-    float dim = focus < 0.0 ? 1.0 : (s.b == focus ? 1.0 : 0.13);
-    if (picked >= 0.0) dim *= mix(0.45, 1.0, hot);
+    float hot = 0.0;
+    for (int j = 0; j < ${LIT}; j++) if (s.a == lit[j].x) hot = max(hot, lit[j].y);
+    float mine = s.b == focus ? focused : 0.0;
+    float dim = mix(1.0, s.b == focus ? 1.0 : 0.13, focused);
     // Lines bunch up over a shoal; each stays a line, never a band
     float gap = min(
       i > 0 ? s.r - texelFetch(swells, ivec2(i - 1, 0), 0).r : 9.0,
       i < count - 1 ? texelFetch(swells, ivec2(i + 1, 0), 0).r - s.r : 9.0) / 7.0 / grad;
-    float half_w = min((0.3 + 1.35 * s.g) * stand, max(0.3 + 0.35 * s.g, gap * 0.5 - 0.5)) + (focus >= 0.0 && s.b == focus ? 0.5 : hot * 0.6);
+    float half_w = min((0.3 + 1.35 * s.g) * stand, max(0.3 + 0.35 * s.g, gap * 0.5 - 0.5)) + max(0.5 * mine, 0.7 * hot);
     float a = 1.0 - smoothstep(half_w - 0.5, half_w + 0.5, abs(ahead));
-    a *= 0.42 + 0.58 * s.g;
+    a *= mix(0.42 + 0.58 * s.g, 1.0, hot);
     line = max(line, a * dim);
     // The back of the swell, seaward of its crest
     float back = -ahead;
@@ -110,7 +117,7 @@ void main() {
 
   // Light runs in along the swell at the buoy's own period
   float beat = pow(0.5 + 0.5 * cos(6.28318 * (clock / period - t * 3.2) + drift * 0.25), 3.0);
-  line *= focus < 0.0 ? mix(0.74, 1.12, beat) : 1.0;
+  line *= mix(mix(0.74, 1.12, beat), 1.0, focused);
   wash *= mix(0.7, 1.5, beat);
 
   vec3 c = ramp(clamp(t, 0.0, 1.0));
@@ -125,7 +132,7 @@ void main() {
 
   // White water where swells have just come ashore
   float edge = (1.0 - smoothstep(0.5, 3.5 + 3.0 * beat, depth)) * smoothstep(0.85, 0.97, t) * (1.0 - smoothstep(1.02, 1.12, t));
-  float foam = edge * swash;
+  float foam = edge * swash * smoothstep(0.3, 0.9, depth);
   water = mix(water, vec4(near, 1.0), foam * 0.75);
 
   color = water + floorTint * (1.0 - water.a);
@@ -147,10 +154,15 @@ export interface Moment {
   now: number;
   /** Seconds, for the drift */
   clock: number;
+  /** Group to light, and how far the others have dimmed */
   focus: number;
-  picked: number;
+  focused: number;
+  /** Swell, brightness, swell, brightness, ... */
+  lit: Float32Array;
   swash: number;
   ripple: Ripple;
+  /** The part of the map in view. Only that much is drawn. */
+  view: Rect;
   /** Whether to draw the lines, or only what the water does around them */
   lines: boolean;
 }
@@ -180,7 +192,7 @@ export function createWater(canvas: HTMLCanvasElement) {
 
   const at = (name: string) => gl.getUniformLocation(program, name);
   const u = Object.fromEntries(
-    'size dpr grid now clock range count focus picked far mid near shallows ink tint clear swash period home ripple lines'
+    'size dpr grid now clock range count focus focused far mid near shallows ink tint clear swash period home ripple lines'
       .split(' ')
       .map((name) => [name, at(name)]),
   );
@@ -203,11 +215,16 @@ export function createWater(canvas: HTMLCanvasElement) {
   const setSwellTexture = texture(1, 'swells');
   const setIndexTexture = texture(2, 'index');
 
+  const lamps = at('lit[0]');
+  gl.enable(gl.SCISSOR_TEST);
+
   let epoch = 0;
   let ready = false;
+  let sharp = 1;
 
   return {
     resize(w: number, h: number, dpr: number) {
+      sharp = dpr;
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -223,12 +240,12 @@ export function createWater(canvas: HTMLCanvasElement) {
       gl.uniform4fv(u.clear, rects);
       ready = true;
     },
-    /** Swells oldest first, and the group each belongs to */
-    setSwells(swells: Swell[], groups: number[]) {
+    /** Swells oldest first, with the group each belongs to and which one it is */
+    setSwells(swells: Swell[], groups: number[], ids: number[]) {
       epoch = swells[0]?.at ?? 0;
       const days = swells.map((s) => (s.at - epoch) / DAY);
       const data = new Float32Array(Math.max(1, swells.length) * 4);
-      swells.forEach((s, i) => data.set([days[i], (s.commits - 1) / 9, groups[i], i], i * 4));
+      swells.forEach((s, i) => data.set([days[i], (s.commits - 1) / 9, groups[i], ids[i]], i * 4));
       setSwellTexture(Math.max(1, swells.length), 1, data);
 
       const last = (days.at(-1) ?? 0) + 0.01;
@@ -249,16 +266,23 @@ export function createWater(canvas: HTMLCanvasElement) {
       gl.uniform1f(u.ink, ink);
       gl.uniform1f(u.tint, tint);
     },
-    draw({ now, clock, focus, picked, swash, ripple, lines }: Moment) {
+    draw({ now, clock, focus, focused, lit, swash, ripple, lines, view }: Moment) {
       if (!ready) return;
       gl.uniform1f(u.now, (now - epoch) / DAY);
       gl.uniform1f(u.clock, clock);
       gl.uniform1f(u.focus, focus);
-      gl.uniform1f(u.picked, picked);
+      gl.uniform1f(u.focused, focused);
+      gl.uniform2fv(lamps, lit);
       gl.uniform1f(u.swash, swash);
       gl.uniform2f(u.home, ripple.x, ripple.y);
       gl.uniform3f(u.ripple, ripple.radius, ripple.width, ripple.height);
       gl.uniform1f(u.lines, lines ? 1 : 0);
+      gl.scissor(
+        Math.floor(view.x * sharp),
+        Math.floor(canvas.height - (view.y + view.h) * sharp),
+        Math.ceil(view.w * sharp),
+        Math.ceil(view.h * sharp),
+      );
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -1,83 +1,34 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { cn } from '@/lib/utils';
 import type { PanelId, PanelSpec } from './panels';
-import { ThemeToggle } from './theme-toggle';
 
-export interface NavHandle {
-  /** Slide the pill to a fractional panel position, so it tracks a swipe */
-  track: (progress: number) => void;
-}
-
-/** The site's name and the theme. Private builds also link to their other panels. */
-export function TopNav({
+/** Private builds' other panels, in the status bar of a wide screen */
+export function Tabs({
   panels,
+  active,
   onSelect,
-  onLogo,
-  ref,
 }: {
   panels: PanelSpec[];
+  active: number;
   onSelect: (index: number) => void;
-  onLogo: () => void;
-  ref?: Ref<NavHandle>;
 }) {
-  const links = useRef<HTMLDivElement>(null);
-  const indicator = useRef<HTMLDivElement>(null);
-
-  const track = useCallback((progress: number) => {
-    if (!links.current) return;
-    const pill = indicator.current!;
-    const items = links.current.querySelectorAll('a');
-    const from = Math.max(0, Math.min(Math.floor(progress), items.length - 1));
-    const to = Math.min(from + 1, items.length - 1);
-    const t = progress - from;
-
-    const origin = links.current.getBoundingClientRect().left;
-    const a = items[from].getBoundingClientRect();
-    const b = items[to].getBoundingClientRect();
-    pill.style.width = `${a.width + (b.width - a.width) * t}px`;
-    pill.style.transform = `translateX(${a.left - origin + (b.left - a.left) * t}px)`;
-    pill.style.opacity = '1';
-  }, []);
-
-  useImperativeHandle(ref, () => ({ track }), [track]);
-
   return (
-    <nav className="sticky top-0 z-100 border-b bg-nav backdrop-blur-[12px]">
-      <div className="mx-auto flex h-14 max-w-[720px] items-center justify-between px-6 lg:max-w-[92%]">
+    <nav className="ml-auto flex gap-1 font-mono text-[0.7rem]">
+      {panels.map((panel, i) => (
         <a
-          href="/"
-          className="font-heading text-[1.1rem] font-extrabold text-sunset"
+          key={panel.id}
+          href={panel.id}
+          aria-current={i === active ? 'page' : undefined}
+          className="cursor-pointer rounded px-2 py-0.5 text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-foreground"
           onClick={(e) => {
             e.preventDefault();
-            onLogo();
+            onSelect(i);
           }}
         >
-          C2K
+          {panel.label}
         </a>
-        {panels.length > 0 && (
-          <div ref={links} className="relative flex max-md:hidden">
-            {panels.map((panel, i) => (
-              <a
-                key={panel.id}
-                href={panel.id}
-                className="relative z-1 cursor-pointer px-3 py-[0.4rem] text-[0.875rem] text-muted-foreground transition-colors hover:text-foreground"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onSelect(i);
-                }}
-              >
-                {panel.label}
-              </a>
-            ))}
-            <div
-              ref={indicator}
-              className="pointer-events-none absolute bottom-0 left-0 z-0 h-full rounded-md bg-accent opacity-0"
-            />
-          </div>
-        )}
-        <ThemeToggle />
-      </div>
+      ))}
     </nav>
   );
 }

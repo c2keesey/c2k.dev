@@ -10,24 +10,26 @@ export interface Place {
 
 /** Printed where there is room */
 export const PLACES: Place[] = [
-  { name: 'Farallon Islands', lat: 37.672, lon: -123.0, water: true },
+  { name: 'Drakes Bay', lat: 37.965, lon: -122.9, water: true },
   { name: 'Fourfathom Bank', lat: 37.822, lon: -122.6, water: true },
-  { name: 'San Francisco Bar', lat: 37.742, lon: -122.605, water: true },
-  { name: 'Golden Gate', lat: 37.8135, lon: -122.497, water: true },
-  { name: 'Point Reyes', lat: 38.02, lon: -122.96 },
-  { name: 'Bolinas', lat: 37.918, lon: -122.69, anchor: 'start' },
-  { name: 'Marin Headlands', lat: 37.842, lon: -122.53, anchor: 'start' },
-  { name: 'Ocean Beach', lat: 37.728, lon: -122.501, anchor: 'start' },
-  { name: 'Pacifica', lat: 37.61, lon: -122.488, anchor: 'start' },
-  { name: 'Montara', lat: 37.54, lon: -122.505, anchor: 'start' },
-  { name: 'Mavericks', lat: 37.492, lon: -122.512, water: true, anchor: 'end' },
+  { name: 'San Francisco Bar', lat: 37.742, lon: -122.612, water: true },
+  { name: 'Golden Gate', lat: 37.807, lon: -122.535, water: true },
+  { name: 'Mavericks', lat: 37.4915, lon: -122.512, water: true, anchor: 'end' },
+  { name: 'Alcatraz', lat: 37.8225, lon: -122.419, anchor: 'start' },
+  { name: 'Angel Island', lat: 37.861, lon: -122.431 },
+  { name: 'Treasure Island', lat: 37.836, lon: -122.371 },
+  { name: 'Mount Tamalpais', lat: 37.923, lon: -122.596 },
+  { name: 'Richmond', lat: 37.94, lon: -122.335 },
+  { name: 'Berkeley', lat: 37.872, lon: -122.272 },
+  { name: 'Oakland', lat: 37.807, lon: -122.262 },
+  { name: 'Daly City', lat: 37.688, lon: -122.467 },
+  { name: 'San Mateo', lat: 37.553, lon: -122.325 },
+  { name: 'Half Moon Bay', lat: 37.4925, lon: -122.44, anchor: 'start' },
 ];
 
-export const BUOY = fromLatLon(37.788, -122.634);
-
 /**
- * Home and the company. Each is the middle of its neighborhood, the Outer Sunset and the
- * Mission, and never an address: this page and its repo are public.
+ * Home, in the Outer Sunset, and the company, in the Mission. Kept rough on purpose: this
+ * page and its repo are public, so no address goes in either.
  */
-export const HOME = fromLatLon(37.7555, -122.4985);
-export const OFFICE = fromLatLon(37.76, -122.415);
+export const HOME = fromLatLon(37.75, -122.5);
+export const OFFICE = fromLatLon(37.76, -122.42);

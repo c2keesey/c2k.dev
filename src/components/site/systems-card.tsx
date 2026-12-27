@@ -81,7 +81,7 @@ export function SystemsCard() {
         <span className="size-1.5 shrink-0 animate-[building-glow_3s_ease-in-out_infinite] rounded-full bg-green shadow-[0_0_6px_var(--green-glow)]" />
         <CardTitle>systems</CardTitle>
       </CardHeader>
-      <div className="grid grid-cols-[1fr_1fr_1fr_1fr] gap-2 px-5 pt-3 pb-4">
+      <div className="grid grid-cols-2 gap-x-2 gap-y-3 px-4 pt-3 pb-4">
         <Stat
           label="services"
           idle="--"

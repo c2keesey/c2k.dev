@@ -1,49 +1,46 @@
 import { useContext, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 
 import { PanelContext } from '@/components/site/scramble';
-import { DAY, TRAVEL, type Swell } from '@/lib/voyage';
+import { ageOf, DAY, rounds, TRAVEL, type Swell } from '@/lib/voyage';
 import { isWarmTheme } from '@/lib/theme';
-import { namesOn } from './building';
 import { reducedMotion, useChart } from './chart-state';
 import { readField, solveField, type Field } from './field';
 import {
-  coast, fathoms, fromLatLon, loadDepths, soundings, toMatrix, toPage, toPath,
+  coast, fathoms, frameOf, fromLatLon, lakes, loadDepths, soundings, toMatrix, toPage, toPath,
   type Frame, type Rect,
 } from './frame';
 import { createLabels } from './labels';
-import { BUOY, HOME, OFFICE, PLACES, type Place } from './places';
+import { PLACES, type Place } from './places';
 import { CALM, createRipples } from './ripple';
 import { traceLines } from './trace';
-import { createWater, type Water } from './water';
+import { createWater, LIT, type Water } from './water';
 
 const COAST = toPath(coast, true);
+const LAKES = toPath(lakes, true);
 const FATHOMS = Object.entries(fathoms).map(([fm, lines]) => ({ fm: Number(fm), d: toPath(lines) }));
 
-/** Typical for this coast, when the buoy is silent */
+/** Typical for this coast, when no buoy answers */
 const USUAL = { from: 290, period: 13 };
+
+/** The most the canvas is drawn at, in device pixels. Past this a big screen is drawn softer. */
+const MOST = 14_000_000;
+/** Drawn beyond the edge of the window, for a drag to uncover, px */
+const MARGIN = 280;
+/** A pointer that has not moved for this long is not pointing at anything, ms */
+const IDLE = 5000;
 
 export interface Layout {
   frame: Frame;
-  /** Everything on the page, to keep small print clear of */
+  /** Everything set on the map, to keep small print clear of */
   blocks: Rect[];
-  /** Place names that fit, and the space they and the buoy take up */
-  names: (Place & { x: number; y: number; box: Rect })[];
+  /** Place names that fit, and the space they and the surf report take up */
+  names: (Place & { x: number; y: number })[];
   print: Rect[];
-  /** What the names riding in on the swell give way to: the cards, the marks and the land's names */
-  solid: Rect[];
-  /** What sits on open water, for the swell lines to keep out of */
+  /** What sits on open water, for the swell lines to fade behind */
   clear: Rect[];
-  /** The open water that the week's work is named on */
-  sea: Rect;
-  /** Where the project web and the company sit */
-  home: Point;
-  office: Point;
+  /** Where ripples start */
+  home: { x: number; y: number };
   field: Field;
-}
-
-interface Point {
-  x: number;
-  y: number;
 }
 
 function measure(root: HTMLElement): Omit<Layout, 'field'> {
@@ -53,53 +50,28 @@ function measure(root: HTMLElement): Omit<Layout, 'field'> {
       const r = el.getBoundingClientRect();
       return { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height };
     });
-  const w = root.offsetWidth;
-  const h = root.offsetHeight;
+  const frame = frameOf(root.offsetWidth, root.offsetHeight);
   const blocks = rects('[data-chart-block]');
-  // Wide pages read west to east. Narrow ones turn the chart, so scrolling heads for shore.
-  const wide = w >= 1280;
-  const y = wide ? Math.min(h, 860) * 0.42 : rects('[data-chart-part="city"]')[0].y;
-  const frame: Frame = wide
-    ? { w, h, scale: 6400 / w, x: w * 0.615, y, up: 'north' }
-    : // The Farallones are 43 km out: off the edge of a phone, but behind the name on a tablet.
-      // The depths stop 43 km to the north, which is off the edge of both.
-      { w, h, scale: w < 640 ? Math.max(4600 / y, 1900 / w) : Math.min(4000 / y, 7300 / w), x: w * 0.42, y, up: 'west' };
-  const spot = (place: [number, number]): Point => {
-    const [px, py] = toPage(frame, ...place);
-    return { x: px, y: py };
-  };
-  const home = spot(HOME);
-  const office = spot(OFFICE);
-  const [sea] = rects('[data-chart-part="sea"]');
-  const marks = [
-    { x: home.x - 26, y: home.y - 32, w: 150, h: 66 },
-    { x: office.x - 10, y: office.y - 48, w: 120, h: 58 },
-  ];
-  const { names, print } = setType(frame, blocks, [...namesOn({ frame, sea }), ...marks]);
+  const [web] = rects('[data-slot=web-picture]');
   return {
-    frame, blocks, names, print, sea, home, office,
+    frame, blocks,
+    home: { x: web.x + web.w / 2, y: web.y + web.h / 2 },
     clear: rects('[data-chart-block="afloat"]'),
-    solid: [...blocks, ...marks, ...names.filter((n) => !n.water).map((n) => n.box)],
+    ...setType(frame, blocks, rects('[data-chart-print]')),
   };
 }
 
-/** Whether a point is on the page and off the cards */
-const isOpen = (f: Frame, blocks: Rect[], x: number, y: number) =>
-  x > 8 && y > 14 && x < f.w - 8 && y < f.h - 8 && !blocks.some((b) => inside(b, x, y, 3));
-
 function setType(frame: Frame, blocks: Rect[], taken: Rect[]): Pick<Layout, 'names' | 'print'> {
   const names: Layout['names'] = [];
-  const [bx, by] = toPage(frame, ...BUOY);
-  const print: Rect[] = [{ x: bx - 8, y: by - 10, w: 84, h: 20 }, ...taken];
+  const print = [...taken];
   for (const place of PLACES) {
     const [x, y] = toPage(frame, ...fromLatLon(place.lat, place.lon));
     const w = place.name.length * 6;
     const left = x - { start: 0, middle: w / 2, end: w }[place.anchor ?? 'middle'];
     const box = { x: left - 4, y: y - 14, w: w + 8, h: 20 };
-    if (![0, w / 2, w].every((d) => isOpen(frame, blocks, left + d, y))) continue;
-    if (print.some((p) => overlaps(p, box))) continue;
+    if ([...blocks, ...print].some((p) => overlaps(p, box))) continue;
     print.push(box);
-    names.push({ ...place, x, y, box });
+    names.push({ ...place, x, y });
   }
   return { names, print };
 }
@@ -130,38 +102,34 @@ export const overlaps = (a: Rect, b: Rect) =>
 const inside = (r: Rect, x: number, y: number, pad: number) =>
   x > r.x - pad && x < r.x + r.w + pad && y > r.y - pad && y < r.y + r.h + pad;
 
-const when = (ms: number) =>
-  new Date(ms).toLocaleString('en-US', {
-    weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric',
-  });
+/** Move part of the way to a goal, however long the frame was */
+const ease = (from: number, to: number, seconds: number, over: number) =>
+  Math.abs(to - from) < 0.004 ? to : from + (to - from) * (1 - Math.exp(-seconds / over));
 
-const plural = (n: number) => `${n} commit${n === 1 ? '' : 's'}`;
-
-interface Tag {
-  x: number;
-  y: number;
-  swell: Swell;
-}
-
+/**
+ * The swells drawn on the map's canvas. Whatever is pointed at lights up slowly and goes out
+ * slowly, and nothing else changes, so running the pointer over a lot of lines is calm.
+ */
 export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | null> }) {
-  const { swells, report, offset, focus, riders, layout, setLayout, zoom, subscribe } = useChart();
+  const { swells, report, offset, focus, layout, setLayout, zoom, pass, subscribe } = useChart();
   const { active } = useContext(PanelContext);
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef<SVGGElement>(null);
   const water = useRef<Water | null>(null);
-  const picked = useRef(-1);
-  const [tag, setTag] = useState<Tag | null>(null);
+  /** Where the pointer is in the window, and when it last moved */
+  const pointer = useRef<{ x: number; y: number; at: number; touch: boolean } | null>(null);
+  const tag = useRef<HTMLDivElement>(null);
+  const [named, setNamed] = useState<Swell | null>(null);
 
-  const groups = useMemo(() => {
-    const names = [...new Set(swells.map((s) => s.repo))];
-    return { names, of: swells.map((s) => names.indexOf(s.repo)) };
-  }, [swells]);
+  const repos = useMemo(() => [...new Set(swells.map((s) => s.repo))], [swells]);
 
-  const buoy = report?.buoy;
-  const from = buoy ? Math.max(215, Math.min(325, buoy.from)) : USUAL.from;
-  const period = buoy ? Math.max(8, Math.min(20, buoy.period)) : USUAL.period;
+  const buoys = report?.surf.buoys;
+  const swell = buoys?.['46026'] ?? buoys?.['46214'] ?? buoys?.['46237'];
+  const from = swell ? Math.max(200, Math.min(330, swell.from)) : USUAL.from;
+  const period = swell ? Math.max(8, Math.min(20, swell.period)) : USUAL.period;
 
-  // Lay the chart out around the page, and again whenever the page changes shape
+  // Lay the chart out around what is on it, and again whenever the map changes size
+  const reported = report !== null;
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -186,32 +154,85 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       clearTimeout(timer);
       observer.disconnect();
     };
-  }, [root, from, period, setLayout]);
+  }, [root, from, period, reported, setLayout]);
 
-  // Hand everything to the water, then draw while the page is on screen
+  // Hand everything to the water, then draw while the map is on screen
   useEffect(() => {
     if (!layout) return;
     const { frame, field, clear, home } = layout;
     const still = reducedMotion();
     const ripples = createRipples(home);
     const el = canvas.current!;
+    const port = root.current!.closest<HTMLElement>('[data-layer=water]')!;
+    const all = rounds(swells, Date.now());
     const load = () => {
       const w = (water.current ??= createWater(el));
       if (!w) return;
-      w.resize(frame.w, frame.h, Math.min(2, window.devicePixelRatio || 1));
+      const sharp = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(MOST / (frame.w * frame.h)));
+      w.resize(frame.w, frame.h, sharp);
       w.setField(field, clear, period);
-      w.setSwells(swells, groups.of);
+      w.setSwells(all.map((r) => r.swell), all.map((r) => repos.indexOf(r.swell.repo)), all.map((r) => r.id));
       w.setInk(inkFromTheme());
     };
     load();
 
     const landed = (now: number) =>
       swells.reduce((sum, s) => {
-        const age = now - s.at - TRAVEL;
+        const age = ageOf(s.at, now) - TRAVEL;
         return age > 0 ? sum + (0.25 + s.commits / 14) * Math.exp(-age / (0.35 * DAY)) : sum;
       }, 0);
 
-    const label = createLabels(labels.current!, layout, swells, riders);
+    // ── What the pointer is on ──
+    let on = -1;
+    let left = 0;
+    const lights = new Map<number, number>();
+    const lit = new Float32Array(LIT * 2);
+    const point = (now: number, seconds: number) => {
+      const p = pointer.current;
+      // Nothing is being asked about while the map is dragged, or once the pointer has gone idle
+      const asking = p && !port.dataset.dragging && performance.now() - p.at < IDLE;
+      const corner = port.getBoundingClientRect();
+      const at = asking && {
+        x: p.x - corner.x + port.scrollLeft, y: p.y - corner.y + port.scrollTop, touch: p.touch,
+      };
+      let near = -1;
+      if (at) {
+        const [t, depth, grad] = readField(field, at.x, at.y);
+        const reach = at.touch ? 22 : 11;
+        /** How far off a swell's line is, px. The one already lit is let go of last. */
+        const off = (i: number) =>
+          Math.abs(ageOf(swells[i].at, now) / TRAVEL - t) / grad - (i === on ? 5 : 0);
+        if (depth > 0.5 && t > 0) {
+          let best = reach;
+          for (let i = 0; i < swells.length; i++) {
+            const d = off(i);
+            if (d < best) [best, near] = [d, i];
+          }
+        }
+      }
+      // Between two lines the last one stays up for a moment
+      left = near < 0 ? left + seconds : 0;
+      const next = near >= 0 ? near : left < 0.22 ? on : -1;
+      if (next !== on) {
+        on = next;
+        if (on >= 0) setNamed(swells[on]);
+      }
+      if (on >= 0 && !lights.has(on)) lights.set(on, 0);
+      for (const [i, light] of lights) {
+        const now = ease(light, i === on ? 1 : 0, seconds, i === on ? 0.1 : 0.22);
+        if (now === 0 && i !== on) lights.delete(i);
+        else lights.set(i, now);
+      }
+      lit.fill(-1);
+      [...lights].sort((a, b) => b[1] - a[1]).slice(0, LIT).forEach((l, i) => lit.set(l, i * 2));
+      const box = tag.current;
+      if (box) {
+        box.style.opacity = on >= 0 && at ? '1' : '0';
+        if (at) placeTag(box, at, port);
+      }
+    };
+
+    const label = createLabels(labels.current!, layout, swells);
     /** What the water is doing this instant, for drawing it and for tracing it */
     const read = () => {
       const clock = still ? 0 : performance.now() / 1000;
@@ -221,48 +242,67 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
         ripple: still ? CALM : ripples.at(clock, zoom.near),
       };
     };
-    const draw = () => {
+    let focused = 0;
+    let group = -1;
+    const draw = (seconds: number) => {
       const moment = read();
+      point(moment.now, seconds);
+      const wanted = focus.current === undefined ? -1 : repos.indexOf(focus.current);
+      if (wanted >= 0) group = wanted;
+      focused = ease(focused, wanted >= 0 ? 1 : 0, seconds, 0.12);
       water.current?.draw({
         ...moment,
-        focus: focus.current === undefined ? -1 : groups.names.indexOf(focus.current),
-        picked: picked.current,
+        focus: group,
+        focused,
+        lit,
         swash: Math.min(1, landed(moment.now)),
         lines: !zoom.lent,
+        view: {
+          x: port.scrollLeft - MARGIN,
+          y: port.scrollTop - MARGIN,
+          w: port.clientWidth + 2 * MARGIN,
+          h: port.clientHeight + 2 * MARGIN,
+        },
       });
       label(moment.now);
     };
-    zoom.trace = (view) => traceLines({ ...read(), field, clear, period, swells }, view);
+    const sorted = all.map((r) => r.swell);
+    zoom.trace = (view) => traceLines({ ...read(), field, clear, period, swells: sorted }, view);
 
     let raf = 0;
     let last = 0;
     let shown = NaN;
     let lent = false;
-    // The drift is slow, so half the frames do unless the lines are moving too. During the
-    // zoom they are not ours, and the frames are better spent on it.
+    // The swells come in slowly, so half the frames do unless something quicker is going on.
+    // During the zoom the lines are not ours, and the frames are better spent on it.
     const loop = (time = 0) => {
-      const lively = !zoom.lent && (offset.current !== shown || ripples.lively);
-      const due = lively || zoom.lent !== lent || time - last > 30;
+      const gone = Math.min(100, time - last);
+      const lively = !zoom.lent && (Math.abs(offset.current - shown) > DAY / 40 || ripples.lively || lights.size > 0);
+      const due = lively || zoom.lent !== lent || gone > 30;
       if (due && !zoom.away) {
+        if (last && !zoom.lent) pass(gone);
         last = time;
         shown = offset.current;
         lent = zoom.lent;
-        draw();
+        draw(gone / 1000);
       }
       raf = requestAnimationFrame(loop);
     };
     const start = () => {
       cancelAnimationFrame(raf);
+      last = 0;
       if (document.hidden || !active) return;
-      if (still) draw();
+      if (still) draw(1);
       else loop();
     };
     start();
 
-    const unsubscribe = still ? subscribe(draw) : undefined;
+    const redraw = () => draw(1);
+    const unsubscribe = still ? subscribe(redraw) : undefined;
+    if (still) port.addEventListener('scroll', redraw);
     const theme = new MutationObserver(() => {
       water.current?.setInk(inkFromTheme());
-      if (still) draw();
+      if (still) redraw();
     });
     theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
     const lost = (e: Event) => {
@@ -279,66 +319,73 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
     return () => {
       cancelAnimationFrame(raf);
       unsubscribe?.();
+      port.removeEventListener('scroll', redraw);
       theme.disconnect();
       document.removeEventListener('visibilitychange', start);
       el.removeEventListener('webglcontextlost', lost);
       el.removeEventListener('webglcontextrestored', restored);
     };
-  }, [layout, swells, groups, period, active, offset, focus, riders, zoom, subscribe]);
+  }, [root, layout, swells, repos, period, active, offset, focus, zoom, pass, subscribe]);
 
-  /** The swell whose line runs under the pointer */
-  const pick = (e: PointerEvent) => {
-    if (!layout) return;
-    const box = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - box.left;
-    const y = e.clientY - box.top;
-    const [t, depth, grad] = readField(layout.field, x, y);
-    const sent = Date.now() + offset.current - t * TRAVEL;
-    const reach = (e.pointerType === 'touch' ? 22 : 12) * grad * TRAVEL;
-    let best = -1;
-    if (depth > 0.5 && t > 0) {
-      swells.forEach((s, i) => {
-        const d = Math.abs(s.at - sent);
-        if (d < reach && (best < 0 || d < Math.abs(swells[best].at - sent))) best = i;
-      });
-    }
-    picked.current = best;
-    setTag(best < 0 ? null : { x, y, swell: swells[best] });
-  };
-  const drop = () => {
-    picked.current = -1;
-    setTag(null);
+  const move = (e: PointerEvent) => {
+    pointer.current = {
+      x: e.clientX, y: e.clientY, at: performance.now(), touch: e.pointerType === 'touch',
+    };
   };
 
-  const frame = layout?.frame;
   return (
     <div
       data-sheet="chart"
       className="absolute inset-0 overflow-hidden"
-      onPointerMove={(e) => e.pointerType === 'mouse' && pick(e)}
-      onPointerLeave={(e) => e.pointerType === 'mouse' && drop()}
-      onClick={(e) => pick(e as unknown as PointerEvent)}
+      onPointerMove={(e) => e.pointerType === 'mouse' && move(e)}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && (pointer.current = null)}
+      onClick={(e) => move(e as unknown as PointerEvent)}
     >
-      {layout && frame && <Seabed layout={layout} />}
+      {layout && <Seabed layout={layout} />}
       <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 size-full" />
       <svg aria-hidden="true" className="absolute inset-0 size-full">
-        <g ref={labels} data-slot="swell-names" className="transition-opacity duration-150 group-data-[phase=in]/stage:opacity-0 group-data-[held]/stage:opacity-0 fill-fg-secondary font-mono text-[10px] [paint-order:stroke]" stroke="var(--background)" strokeWidth="4" strokeLinejoin="round" />
+        <g ref={labels} data-slot="swell-names" className="transition-opacity duration-150 group-data-[phase=in]/stage:opacity-0 group-data-[phase=out]/stage:opacity-0 group-data-[held]/stage:opacity-0 fill-fg-secondary font-mono text-[10px] [paint-order:stroke] *:transition-opacity *:duration-500" stroke="var(--background)" strokeWidth="4" strokeLinejoin="round" />
       </svg>
       {layout && <Ashore layout={layout} />}
-      {tag && layout && <SwellTag tag={tag} width={layout.frame.w} />}
+      {layout && <Border frame={layout.frame} />}
+      <div
+        ref={tag}
+        className="pointer-events-none absolute top-0 left-0 z-10 rounded-md border border-popover-border bg-popover px-2.5 py-1 font-mono text-[0.7rem] whitespace-nowrap text-fg-secondary opacity-0 transition-opacity duration-200"
+      >
+        {named && (
+          <>
+            {named.repo ?? 'private'} <span className="text-fg-tertiary">{commits(named.commits)}, {when(named.at)}</span>
+          </>
+        )}
+      </div>
     </div>
   );
 }
 
-/** Depth lines, soundings and the graticule: printed under the swell */
+const commits = (n: number) => `${n} commit${n === 1 ? '' : 's'}`;
+
+const when = (ms: number) =>
+  new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric' });
+
+/** Beside the pointer, on whichever side has room */
+function placeTag(tag: HTMLElement, { x, y, touch }: { x: number; y: number; touch: boolean }, port: HTMLElement) {
+  const { offsetWidth: w, offsetHeight: h } = tag;
+  const right = port.scrollLeft + port.clientWidth;
+  const left = touch
+    ? Math.max(port.scrollLeft + 8, Math.min(right - w - 8, x - w / 2))
+    : x + 14 + w > right - 8 ? x - 14 - w : x + 14;
+  tag.style.transform = `translate(${left}px, ${touch ? y - h - 22 : y - h / 2}px)`;
+}
+
+/** Depth lines and soundings: printed under the swell */
 function Seabed({ layout: { frame, blocks, print } }: { layout: Layout }) {
   const spots = useMemo(() => {
     const kept: { x: number; y: number; fm: number }[] = [];
-    const apart = Math.max(64, frame.w / 18);
+    const apart = 84;
     for (let i = 0; i < soundings.length; i += 3) {
       const [x, y] = toPage(frame, soundings[i], soundings[i + 1]);
       if (x < 12 || y < 12 || x > frame.w - 12 || y > frame.h - 12) continue;
-      if (blocks.some((b) => inside(b, x, y, 22))) continue;
+      if (blocks.some((b) => inside(b, x, y, 14))) continue;
       if (print.some((p) => inside(p, x, y, 8))) continue;
       if (kept.some((k) => Math.abs(k.x - x) < apart && Math.abs(k.y - y) < apart * 0.72)) continue;
       kept.push({ x, y, fm: soundings[i + 2] });
@@ -371,77 +418,82 @@ function Seabed({ layout: { frame, blocks, print } }: { layout: Layout }) {
   );
 }
 
-/** Type on a chart breaks the lines it crosses */
-const HALO = { strokeWidth: 4, strokeLinejoin: 'round', style: { paintOrder: 'stroke' } } as const;
-
-/** Land, place names and the buoy: printed over it */
-function Ashore({ layout: { frame, blocks, names } }: { layout: Layout }) {
-  const { report } = useChart();
-  const buoy = report?.buoy;
-  const [bx, by] = toPage(frame, ...BUOY);
+/** The edge of the map, ticked in minutes of latitude and longitude */
+function Border({ frame }: { frame: Frame }) {
+  const { w, h } = frame;
+  const { ticks, words } = useMemo(() => {
+    const words: { x: number; y: number; text: string; turned: boolean }[] = [];
+    const name = (m: number, side: string) => `${Math.floor(m / 60)}°${String(m % 60).padStart(2, '0')}′${side}`;
+    let ticks = '';
+    // Every minute the map covers, counted from the whole degree
+    for (let m = 122 * 60; m < 123 * 60; m++) {
+      const [x] = toPage(frame, ...fromLatLon(37.76, -m / 60));
+      if (x < 0 || x > w) continue;
+      const size = m % 5 ? 5 : 10;
+      ticks += `M${x} 0v${size}M${x} ${h}v${-size}`;
+      if (m % 5 || x < 40 || x > w - 40) continue;
+      for (const y of [22, h - 15]) words.push({ x, y, text: name(m, 'W'), turned: false });
+    }
+    for (let m = 37 * 60; m < 38 * 60 + 10; m++) {
+      const [, y] = toPage(frame, ...fromLatLon(m / 60, -122.51));
+      if (y < 0 || y > h) continue;
+      const size = m % 5 ? 5 : 10;
+      ticks += `M0 ${y}h${size}M${w} ${y}h${-size}`;
+      if (m % 5 || y < 40 || y > h - 40) continue;
+      for (const x of [15, w - 15]) words.push({ x, y, text: name(m, 'N'), turned: true });
+    }
+    return { ticks, words };
+  }, [frame, w, h]);
   return (
     <svg aria-hidden="true" className="absolute inset-0 size-full">
-      <path
-        d={COAST}
-        transform={`matrix(${toMatrix(frame).join(' ')})`}
-        fillRule="evenodd"
-        fill="var(--chart-land)"
-        stroke="var(--chart-coast)"
-        strokeWidth="1.25"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-      />
-      {names.map(({ name, x, y, water, anchor = 'middle' }) => (
-          <text
-            key={name}
-            x={x}
-            y={y}
-            textAnchor={anchor}
-            className={water ? 'fill-fg-quaternary text-[11px] italic' : 'fill-fg-tertiary text-[11px]'}
-            {...HALO}
-            stroke={water ? 'var(--background)' : 'var(--chart-land)'}
-          >
-            {name}
+      <path d={`M.5 .5H${w - 0.5}V${h - 0.5}H.5Z${ticks}`} fill="none" stroke="var(--chart-coast)" />
+      <g className="fill-fg-quaternary font-mono text-[9px]" textAnchor="middle" stroke="var(--background)" strokeWidth="3" strokeLinejoin="round" style={{ paintOrder: 'stroke' }}>
+        {words.map(({ x, y, text, turned }) => (
+          <text key={`${x} ${y}`} transform={`translate(${x} ${y})${turned ? ` rotate(${x < w / 2 ? -90 : 90})` : ''}`} dy={turned ? 3 : 0}>
+            {text}
           </text>
-      ))}
-      {isOpen(frame, blocks, bx, by) && (
-        <g transform={`translate(${bx} ${by})`} className="text-[10px]">
-          <circle r="3" fill="var(--background)" stroke="var(--orange)" strokeWidth="1.5" />
-          {buoy && (
-            <text
-              x="9"
-              y="3.5"
-              className="fill-fg-secondary font-mono"
-              stroke="var(--background)"
-              {...HALO}
-            >
-              {Math.round(buoy.height * 3.281)} ft {Math.round(buoy.period)} s
-            </text>
-          )}
-        </g>
-      )}
+        ))}
+      </g>
     </svg>
   );
 }
 
-function SwellTag({ tag: { x, y, swell }, width }: { tag: Tag; width: number }) {
-  // Beside the pointer, or above the finger where there is no room beside it
-  const place =
-    width < 640
-      ? { left: Math.max(8, Math.min(width - 212, x - 102)), top: y - 24, transform: 'translateY(-100%)' }
-      : x > width - 230
-        ? { left: x - 14, top: y, transform: 'translate(-100%, -50%)' }
-        : { left: x + 14, top: y, transform: 'translateY(-50%)' };
+/** Land, its lakes and the names of places: printed over the swell */
+function Ashore({ layout: { frame, names } }: { layout: Layout }) {
   return (
-    <div
-      className="pointer-events-none absolute z-10 rounded-md border border-popover-border bg-popover px-2.5 py-1.5 font-mono text-[0.7rem] leading-[1.5] whitespace-nowrap text-fg-tertiary"
-      style={place}
-    >
-      <div className="text-fg-secondary">
-        {swell.repo ?? 'private repos'}, {plural(swell.commits)}
-      </div>
-      <div>sent {when(swell.at)}</div>
-      <div>lands {when(swell.at + TRAVEL)}</div>
-    </div>
+    <svg aria-hidden="true" className="absolute inset-0 size-full">
+      <g transform={`matrix(${toMatrix(frame).join(' ')})`} strokeLinejoin="round">
+        <path
+          d={COAST}
+          fillRule="evenodd"
+          fill="var(--chart-land)"
+          stroke="var(--chart-coast)"
+          strokeWidth="1.1"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d={LAKES}
+          fill="var(--background)"
+          stroke="var(--chart-line)"
+          vectorEffect="non-scaling-stroke"
+        />
+      </g>
+      {names.map(({ name, x, y, water, anchor = 'middle' }) => (
+        <text
+          key={name}
+          x={x}
+          y={y}
+          textAnchor={anchor}
+          className={water ? 'fill-fg-quaternary text-[11px] italic' : 'fill-fg-quaternary text-[11px]'}
+          // Type on a chart breaks the lines it crosses
+          strokeWidth="4"
+          strokeLinejoin="round"
+          style={{ paintOrder: 'stroke' }}
+          stroke={water ? 'var(--background)' : 'var(--chart-land)'}
+        >
+          {name}
+        </text>
+      ))}
+    </svg>
   );
 }

@@ -1,13 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { TRAVEL, type Swell } from '@/lib/voyage';
+import { LOOP, TRAVEL, type Swell } from '@/lib/voyage';
 import type { SwellReport } from '@/pages/api/swells';
 import type { Rect } from './frame';
 import type { Layout } from './swell-chart';
 import type { Line } from './trace';
 
-/** Undefined lights every swell; null lights the private ones; a name lights that repo's. */
-export type Focus = string | null | undefined;
+/** Undefined lights every swell; a name lights that repo's. */
+export type Focus = string | undefined;
 
 /**
  * What the chart and the page around it share. The offset and focus change every frame
@@ -16,19 +16,20 @@ export type Focus = string | null | undefined;
 export interface ChartState {
   report: SwellReport | null;
   swells: Swell[];
-  /** ms between the time on the chart and the time now */
+  /** ms between the time on the chart and the time now, half a loop either way */
   offset: { current: number };
   focus: { current: Focus };
+  /** Whether the swells are coming in by themselves */
+  running: { current: boolean };
+  setRunning: (running: boolean) => void;
   setOffset: (ms: number) => void;
-  /** Run the clock to an offset */
-  runTo: (ms: number, duration?: number) => void;
+  /** Let this much time go by, ms. Called for every frame the swells are drawn in. */
+  pass: (ms: number) => void;
   setFocus: (focus: Focus) => void;
   /** Where everything on the chart is, once it has been solved */
   layout: Layout | null;
   setLayout: (layout: Layout) => void;
-  /** The space taken by names riding in on the swells */
-  riders: { current: Rect[] };
-  /** Called after the offset or focus changes */
+  /** Called after the offset, the focus or the running changes */
   subscribe: (listener: () => void) => () => void;
   /** For the zoom into the project web */
   zoom: {
@@ -51,40 +52,54 @@ export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: r
 
 const NONE: Swell[] = [];
 
+/** An hour on the chart goes by in a second */
+const PACE = 3600;
+/** The week just gone runs in first, in this long, ms */
+const ARRIVAL = 3200;
+
+/** Keep to one loop, centered on now */
+const wrap = (ms: number) => ((((ms + TRAVEL) % LOOP) + LOOP) % LOOP) - TRAVEL;
+
 export function ChartProvider({ children }: { children: ReactNode }) {
   const [report, setReport] = useState<SwellReport | null>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
   const offset = useRef(0);
   const focus = useRef<Focus>(undefined);
-  const riders = useRef<Rect[]>([]);
+  const running = useRef(true);
   const listeners = useRef(new Set<() => void>());
   const zoom = useRef<ChartState['zoom']>({
     near: false, lent: false, away: false, trace: () => [],
   }).current;
-  const frame = useRef(0);
 
   const controls = useMemo(() => {
     const tell = () => listeners.current.forEach((listener) => listener());
-    const set = (ms: number) => {
-      offset.current = ms;
-      tell();
-    };
+    /** ms of the arrival still to come */
+    let arriving = 0;
     return {
       setOffset(ms: number) {
-        cancelAnimationFrame(frame.current);
-        set(ms);
+        arriving = 0;
+        offset.current = wrap(ms);
+        tell();
       },
-      runTo(ms: number, duration = 900) {
-        cancelAnimationFrame(frame.current);
-        if (reducedMotion()) return set(ms);
-        const from = offset.current;
-        const start = performance.now();
-        const step = (now: number) => {
-          const p = Math.min(1, Math.max(0, (now - start) / duration));
-          set(from + (ms - from) * (1 - (1 - p) ** 4));
-          if (p < 1) frame.current = requestAnimationFrame(step);
-        };
-        frame.current = requestAnimationFrame(step);
+      arrive() {
+        offset.current = -TRAVEL;
+        arriving = ARRIVAL;
+      },
+      pass(ms: number) {
+        let by = running.current ? ms * PACE : 0;
+        if (arriving > 0) {
+          const left = (at: number) => TRAVEL * (at / ARRIVAL) ** 4;
+          const before = arriving;
+          arriving = Math.max(0, arriving - ms);
+          by += left(before) - left(arriving);
+        }
+        if (by === 0) return;
+        offset.current = wrap(offset.current + by);
+        tell();
+      },
+      setRunning(next: boolean) {
+        running.current = next;
+        tell();
       },
       setFocus(next: Focus) {
         focus.current = next;
@@ -101,6 +116,7 @@ export function ChartProvider({ children }: { children: ReactNode }) {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
     let arrived = false;
+    if (reducedMotion()) controls.setRunning(false);
     const load = async () => {
       let next = 5 * 60_000;
       try {
@@ -110,10 +126,8 @@ export function ChartProvider({ children }: { children: ReactNode }) {
         setReport(body);
         if (!body.swells) next = 5_000;
         else if (!arrived) {
-          // The week just gone runs in, and comes to rest at now
           arrived = true;
-          controls.setOffset(reducedMotion() ? 0 : -TRAVEL);
-          controls.runTo(0, 3200);
+          if (!reducedMotion()) controls.arrive();
         }
       } catch {
         next = 60_000;
@@ -124,13 +138,12 @@ export function ChartProvider({ children }: { children: ReactNode }) {
     return () => {
       live = false;
       clearTimeout(timer);
-      cancelAnimationFrame(frame.current);
     };
   }, [controls]);
 
   const value = useMemo(
     () => ({
-      report, swells: report?.swells ?? NONE, offset, focus, riders, layout, setLayout, zoom, ...controls,
+      report, swells: report?.swells ?? NONE, offset, focus, running, layout, setLayout, zoom, ...controls,
     }),
     [report, layout, zoom, controls],
   );

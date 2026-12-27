@@ -168,12 +168,11 @@ function Dots() {
 
 const BOX_DOT = { green: 'bg-[#22c55e]', yellow: 'bg-[#eab308]', red: 'bg-[#ef4444]' };
 
-/** The newest public push, or how much private work there was. */
+/** What was pushed to last */
 function BuildingRow() {
   const { activity } = useSiteData();
-  const latest = activity?.repos[0];
-  const hidden = activity?.private?.repos ?? 0;
-  if (activity !== undefined && !latest && !hidden) return null;
+  const latest = activity?.latest;
+  if (activity !== undefined && !latest) return null;
 
   return (
     <div>
@@ -182,7 +181,6 @@ function BuildingRow() {
         currently building
         {latest && <span className="text-fg-tertiary"> {latest.name}</span>}
         {latest && ` · ${timeAgo(latest.pushedAt)}`}
-        {!latest && hidden > 0 && ` · ${hidden} private ${hidden === 1 ? 'repo' : 'repos'}`}
       </span>
       {activity === undefined && <Dots />}
     </div>

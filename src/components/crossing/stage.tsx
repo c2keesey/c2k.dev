@@ -22,7 +22,11 @@ export interface WebState extends Timing {
 export const RISE =
   'transition-opacity duration-700 ease-out group-data-[phase=water]/stage:opacity-0 group-data-[phase=in]/stage:delay-(--rise) group-data-[phase=out]/stage:opacity-0 group-data-[phase=out]/stage:duration-200 group-data-[held]/stage:opacity-0 group-data-[held]/stage:duration-200';
 
-const LAYER =
+/** The map scrolls both ways inside its bounds, and `usePan` adds dragging to that */
+const MAP_LAYER =
+  'absolute inset-0 overflow-auto overscroll-none cursor-grab outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden data-dragging:cursor-grabbing';
+
+const WEB_LAYER =
   'absolute inset-0 overflow-x-hidden overflow-y-auto [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]';
 
 /** Whatever Escape should close before it leaves the web */
@@ -116,7 +120,10 @@ export function Stage({
         ref={waterLayer}
         data-layer="water"
         inert={inWeb}
-        className={cn(LAYER, 'group-data-[phase=web]/stage:invisible')}
+        tabIndex={0}
+        role="region"
+        aria-label="Map"
+        className={cn(MAP_LAYER, 'group-data-[phase=web]/stage:invisible')}
       >
         <PanelContext value={waterPanel}>{water}</PanelContext>
       </div>
@@ -133,7 +140,7 @@ export function Stage({
           data-layer="web"
           inert={!inWeb}
           className={cn(
-            LAYER,
+            WEB_LAYER,
             'group-data-[phase=water]/stage:invisible lg:overflow-hidden',
             // The cards on a narrow page have to scroll, pointed at or not
             !awake && 'lg:pointer-events-none',

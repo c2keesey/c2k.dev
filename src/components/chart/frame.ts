@@ -1,11 +1,33 @@
+import type { CSSProperties } from 'react';
+
 import seafloor from '@/data/chart/seafloor.json';
 import depthUrl from '@/data/chart/depth.bin?url';
 
 /** Positions on the ground are tens of meters east and north of Ocean Beach. */
-export const { coast, fathoms, soundings } = seafloor;
+export const { coast, lakes, fathoms, soundings } = seafloor;
 const { cols, rows, west, east, south, north } = seafloor;
 
-/** Where on the page the ground sits */
+/** The part of the world on the map, in kilometers from Ocean Beach */
+export const BOUNDS = { west: -36, east: 32, south: -31, north: 25 };
+const WIDE = BOUNDS.east - BOUNDS.west;
+const TALL = BOUNDS.north - BOUNDS.south;
+
+/**
+ * A little larger than the window whichever way that is shaped, so there is always somewhere
+ * to drag to. `--km` is how many pixels a kilometer takes.
+ */
+export const MAP = {
+  '--km': `max(var(--km-least), 115vw / ${WIDE}, 115dvh / ${TALL})`,
+  '--west': BOUNDS.west,
+  '--north': BOUNDS.north,
+  width: `calc(var(--km) * ${WIDE})`,
+  height: `calc(var(--km) * ${TALL})`,
+} as CSSProperties;
+
+/** With the `on-map` class, puts something at a place: kilometers from Ocean Beach */
+export const at = (e: number, n: number) => ({ '--e': e, '--n': n }) as CSSProperties;
+
+/** Where on the map the ground sits */
 export interface Frame {
   w: number;
   h: number;
@@ -14,8 +36,6 @@ export interface Frame {
   /** Ocean Beach, in pixels */
   x: number;
   y: number;
-  /** Phones turn the chart so the swell comes down the page */
-  up: 'north' | 'west';
 }
 
 export interface Rect {
@@ -25,27 +45,34 @@ export interface Rect {
   h: number;
 }
 
+export function frameOf(w: number, h: number): Frame {
+  const scale = (WIDE * 100) / w;
+  return { w, h, scale, x: (-BOUNDS.west * 100) / scale, y: (BOUNDS.north * 100) / scale };
+}
+
 export function toPage(f: Frame, e: number, n: number): [number, number] {
-  return f.up === 'north'
-    ? [f.x + e / f.scale, f.y - n / f.scale]
-    : [f.x + n / f.scale, f.y + e / f.scale];
+  return [f.x + e / f.scale, f.y - n / f.scale];
 }
 
 export function toGround(f: Frame, x: number, y: number): [number, number] {
-  return f.up === 'north'
-    ? [(x - f.x) * f.scale, (f.y - y) * f.scale]
-    : [(y - f.y) * f.scale, (x - f.x) * f.scale];
+  return [(x - f.x) * f.scale, (f.y - y) * f.scale];
 }
 
 /** Ground to page, as the six numbers of a 2D matrix */
 export function toMatrix(f: Frame): number[] {
   const k = 1 / f.scale;
-  return f.up === 'north' ? [k, 0, 0, -k, f.x, f.y] : [0, k, k, 0, f.x, f.y];
+  return [k, 0, 0, -k, f.x, f.y];
 }
 
 export function fromLatLon(lat: number, lon: number): [number, number] {
   return [((lon + 122.51) * 111320 * Math.cos((37.76 * Math.PI) / 180)) / 10, (lat - 37.76) * 11100];
 }
+
+/** The same, for `at` */
+export const placeAt = (lat: number, lon: number) => {
+  const [e, n] = fromLatLon(lat, lon);
+  return at(e / 100, n / 100);
+};
 
 /** Delta-coded points to an SVG path */
 export function toPath(lines: number[][], closed = false): string {

@@ -318,6 +318,13 @@
   opacity: 0.15;
 }
 
+/* Fixed to a place on the map: `--e` and `--n`, kilometers east and north of Ocean Beach */
+@utility on-map {
+  position: absolute;
+  left: calc(var(--km) * (var(--e) - var(--west)));
+  top: calc(var(--km) * (var(--north) - var(--n)));
+}
+
 /* Type on a chart breaks the lines it crosses */
 @utility halo {
   paint-order: stroke fill;
@@ -326,10 +333,6 @@
 @utility halo-land {
   paint-order: stroke fill;
   -webkit-text-stroke: 4px var(--chart-land);
-}
-@utility halo-shore {
-  paint-order: stroke fill;
-  -webkit-text-stroke: 3px color-mix(in srgb, var(--chart-land), var(--background));
 }
 
 /* The swell chart's clock: a needle over the landing bars */

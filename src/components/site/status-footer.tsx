@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useSiteData, type OnlineStatus } from '@/hooks/use-site-data';
 import { cn } from '@/lib/utils';
@@ -38,7 +38,7 @@ function readout({ overall, services, crons, cpu, memory, uptime }: OnlineStatus
   return segments.join(' · ');
 }
 
-export function StatusFooter() {
+export function StatusFooter({ children }: { children?: ReactNode }) {
   const { link, status, readings } = useSiteData();
   const [wide, setWide] = useState(true);
   useEffect(() => setWide(window.innerWidth >= 640), [readings]);
@@ -71,6 +71,7 @@ export function StatusFooter() {
         <span className="min-w-0 truncate font-mono text-[0.7rem] tracking-[0.05em] text-muted-foreground uppercase">
           {text}
         </span>
+        {children}
       </div>
     </footer>
   );

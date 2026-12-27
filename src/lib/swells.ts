@@ -1,5 +1,6 @@
 import { cached } from './cached';
 import { COMPANY, isCompany } from './company';
+import { nameOf } from './named';
 import { DAY, TRAVEL, type Swell } from './voyage';
 
 /** Far enough back that the sea is already full a week ago */
@@ -9,13 +10,13 @@ const SITTING = 1.5 * 3_600_000;
 
 interface RepoCommits {
   pushedAt: string;
-  /** What the page may call it: a public repo's name, the company, or null */
+  /** What the page may call it, or null */
   label: string | null;
   /** ms. A rebase keeps this time, so a commit on several branches counts once. */
   commits: number[];
 }
 
-/** By GitHub's opaque id, so no private name is written to disk */
+/** By GitHub's opaque id, so no name the page keeps to itself is written to disk */
 type Commits = Record<string, RepoCommits>;
 
 async function graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
@@ -124,7 +125,7 @@ async function readRepo(id: string, since: string, author?: string): Promise<num
 }
 
 // A refresh is one request, plus one for each repo pushed since the last one
-const readCommits = cached<Commits>('commits-v2', { ttl: 20 * 60_000 }, async (previous) => {
+const readCommits = cached<Commits>('commits-v3', { ttl: 20 * 60_000 }, async (previous) => {
   const cutoff = Date.now() - WINDOW;
   const since = new Date(cutoff).toISOString();
   const { viewer } = await graphql<{
@@ -139,13 +140,12 @@ const readCommits = cached<Commits>('commits-v2', { ttl: 20 * 60_000 }, async (p
 
   const read = await Promise.all(
     repos.map(async ({ id, name, description, owner, pushedAt, isPrivate }) => {
-      const company = isCompany(owner.login, name, description);
-      const label = company ? COMPANY : isPrivate ? null : name;
+      const label = nameOf({ owner: owner.login, name, description, isPrivate });
       const before = previous?.[id];
       const commits =
         before?.pushedAt === pushedAt
           ? before.commits
-          : await readRepo(id, since, company ? viewer.id : undefined);
+          : await readRepo(id, since, label === COMPANY ? viewer.id : undefined);
       return [id, { pushedAt, label, commits }] as const;
     }),
   );

@@ -1,19 +1,19 @@
-import { readBuoy, type Buoy } from '@/lib/buoy';
+import { readSurf, type Surf } from '@/lib/surf';
 import { readSwells } from '@/lib/swells';
 import type { Swell } from '@/lib/voyage';
 
 export const prerender = false;
 
 export interface SwellReport {
-  /** Null when GitHub has not answered yet */
+  /** Commits. Null when GitHub has not answered yet. */
   swells: Swell[] | null;
-  /** Null when the buoy is silent */
-  buoy: Buoy | null;
+  /** The real sea */
+  surf: Surf;
 }
 
 export async function GET() {
-  const [swells, buoy] = await Promise.all([readSwells(), readBuoy()]);
-  return new Response(JSON.stringify({ swells, buoy } satisfies SwellReport), {
+  const [swells, surf] = await Promise.all([readSwells(), readSurf()]);
+  return new Response(JSON.stringify({ swells, surf } satisfies SwellReport), {
     headers: {
       'Content-Type': 'application/json',
       'Cache-Control': swells ? 'public, max-age=300' : 'no-store',

@@ -1,4 +1,4 @@
-import { TRAVEL, type Swell } from '@/lib/voyage';
+import { BAY, TRAVEL, type Swell } from '@/lib/voyage';
 import { readTime, type Field } from './field';
 import type { Rect } from './frame';
 import { rippled, type Ripple } from './ripple';
@@ -6,9 +6,9 @@ import { rippled, type Ripple } from './ripple';
 /** Every traced line has this many points, evenly spaced along it */
 export const POINTS = 96;
 
-/** Shorter pieces, and swells already through the Gate, are left to fade with the water */
+/** Shorter pieces, and swells well into the Bay, are left to fade with the water */
 const SHORTEST = 90;
-const LAST = 1.06;
+const LAST = 1.1;
 
 /** One unbroken piece of a swell line, just as the water is drawing it */
 export interface Line {
@@ -157,7 +157,7 @@ export function traceLines(water: Water, view: Rect): Line[] {
       s > 0 ? times[s - 1] - t : 1,
       s < times.length - 1 ? t - times[s + 1] : 1,
     );
-    const reach = ramp(-0.03, 0.05, t) * (1 - ramp(1, 1.22, t));
+    const reach = ramp(-0.03, 0.05, t) * (1 - ramp(...BAY, t));
     for (let k = 0, at = 0; k < POINTS; k++) {
       const goal = (length * k) / (POINTS - 1);
       while (at < chain.length - 2 && run[at + 1] < goal) at++;
@@ -173,7 +173,7 @@ export function traceLines(water: Water, view: Rect): Line[] {
         (0.3 + 1.35 * weight) * stand,
         Math.max(0.3 + 0.35 * weight, (gap / Math.max(1e-5, data[i + 2])) * 0.5 - 0.5),
       );
-      let quiet = 1;
+      let quiet = ramp(0.3, 1.1, data[i + 1]);
       for (const b of clear) {
         const away = Math.hypot(Math.max(b.x - x, x - b.x - b.w, 0), Math.max(b.y - y, y - b.y - b.h, 0));
         quiet = Math.min(quiet, 0.12 + 0.88 * ramp(0, 64, away));

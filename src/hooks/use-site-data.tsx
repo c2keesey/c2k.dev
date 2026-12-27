@@ -11,10 +11,8 @@ export interface OnlineStatus {
 }
 
 export interface Activity {
-  repos: { name: string; url: string; description: string; lastCommit: string; pushedAt: string }[];
-  /** Pushes to MAIA's repos, counted together */
-  company?: { pushes: number; pushedAt: string };
-  private?: { repos: number; pushes: number };
+  /** The newest push to something the page may name */
+  latest?: { name: string; pushedAt: string } | null;
   totalPushes?: number;
   pushesByDay?: number[];
 }

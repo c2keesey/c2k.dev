@@ -120,9 +120,9 @@ export function useZoom(refs: {
   const prepare = useCallback(
     (from: 0 | 1) => {
       const layer = water.current!;
-      const { clientWidth: w, clientHeight: h, scrollTop: y } = layer;
+      const { clientWidth: w, clientHeight: h, scrollLeft: x, scrollTop: y } = layer;
       strokes.current!.resize(w, h, Math.min(2, window.devicePixelRatio || 1));
-      return createCrossing(drawPlan(layer, web.current!, zoom.trace({ x: 0, y, w, h })), from);
+      return createCrossing(drawPlan(layer, web.current!, zoom.trace({ x, y, w, h })), from);
     },
     [water, web, zoom],
   );
@@ -201,7 +201,7 @@ export function useZoom(refs: {
       cooled.current = run.start;
       const cool = () => lines.forEach((el) => (el.style.opacity = String(cooled.current)));
       cool();
-      const { clientWidth, clientHeight, scrollTop: waterTop } = water.current!;
+      const { clientWidth, clientHeight, scrollLeft: waterLeft, scrollTop: waterTop } = water.current!;
       const { scrollTop: webTop } = web.current!;
       let last: number | null = null;
       // The water's text decodes as it comes back, if it was ever out of sight
@@ -226,10 +226,10 @@ export function useZoom(refs: {
         const camera = run.camera();
         move(camera.e, camera);
         // Either side can be scrolled before the lines are home, and they go with it
-        const slid = run.goal
-          ? webTop - web.current!.scrollTop
-          : (waterTop - water.current!.scrollTop) * camera.zoom;
-        canvas.current!.style.translate = `0 ${slid}px`;
+        const [x, y] = run.goal
+          ? [0, webTop - web.current!.scrollTop]
+          : [waterLeft - water.current!.scrollLeft, waterTop - water.current!.scrollTop].map((d) => d * camera.zoom);
+        canvas.current!.style.translate = `${x}px ${y}px`;
         trail(run);
         strokes.current?.draw(run.render(cooled.current));
         gone ||= camera.e > 0.2;
