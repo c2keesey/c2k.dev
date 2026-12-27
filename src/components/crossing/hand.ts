@@ -11,9 +11,12 @@ interface Hand {
   drop: () => void;
 }
 
-/** Scrolling this far shrinks everything to about a third, px */
-const REACH = 260;
-/** A wheel says nothing when it stops, so it has once it has been quiet this long, ms */
+/**
+ * Scrolling this far shrinks everything to about a third, px. One notch of a mouse wheel is
+ * then a look, which springs back, and two are enough to go.
+ */
+const REACH = 320;
+/** A wheel says nothing when it stops. It has stopped once it has been quiet this long, ms. */
 const QUIET = 150;
 
 export function watchHand(el: HTMLElement, { way, scroller, pull, drop }: Hand): () => void {
@@ -35,14 +38,8 @@ export function watchHand(el: HTMLElement, { way, scroller, pull, drop }: Hand):
   // starts, so a flick that reaches the end of the page does not run on into a zoom.
   let wheel: { going: 'in' | 'out' | null; amount: number; sign: number } | null = null;
   let quiet: ReturnType<typeof setTimeout>;
-  listen('wheel', (e: WheelEvent) => {
+  const turned = (e: WheelEvent) => {
     const px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1);
-    clearTimeout(quiet);
-    quiet = setTimeout(() => {
-      if (wheel?.going) drop();
-      wheel = null;
-    }, QUIET);
-
     // A trackpad's pinch arrives as a wheel with the control key down
     const pinch = e.ctrlKey;
     if (!wheel) {
@@ -58,6 +55,15 @@ export function watchHand(el: HTMLElement, { way, scroller, pull, drop }: Hand):
     const step = pinch ? -px / 100 : (-px * wheel.sign) / REACH;
     wheel.amount = toward(wheel.going, wheel.amount + step);
     pull(wheel.amount);
+  };
+  listen('wheel', (e: WheelEvent) => {
+    clearTimeout(quiet);
+    turned(e);
+    // Counted from here, because the first pull has all the lines to take off the chart
+    quiet = setTimeout(() => {
+      if (wheel?.going) drop();
+      wheel = null;
+    }, QUIET);
   });
 
   // ── Fingers: two that pinch, or one that pulls the page down from its top ──

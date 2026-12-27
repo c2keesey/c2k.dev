@@ -128,7 +128,9 @@ export function Stage({
           className={cn(
             LAYER,
             'group-data-[phase=water]/stage:invisible lg:overflow-hidden',
-            (!awake || held) && 'pointer-events-none',
+            // The cards on a narrow page have to scroll, pointed at or not
+            !awake && 'lg:pointer-events-none',
+            held && 'pointer-events-none',
           )}
         >
           {web({ phase, ...timing })}

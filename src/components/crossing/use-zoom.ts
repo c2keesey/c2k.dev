@@ -21,8 +21,11 @@ export interface Timing {
 /** Seconds a connection takes to cool from a swell line into its resting look */
 const COOL = 0.8;
 
-/** Let go this far into its grip or farther, and the zoom goes on. Short of it, it springs back. */
-const ENOUGH = 0.45;
+/**
+ * Let go with everything a third smaller, or half as large again, and the zoom goes on by
+ * itself. Short of that it springs back. The natural log of the change in size.
+ */
+const ENOUGH = 0.42;
 
 /** A link straight to the web skips the zoom, and the projects show one after another */
 const DIRECT: Timing = {
@@ -64,6 +67,8 @@ export function useZoom(refs: {
   const shown = useRef<View | null>(null);
   const strokes = useRef<Strokes | null>(null);
   const crossing = useRef<Crossing | null>(null);
+  /** Where the camera was when a hand last took hold of it */
+  const grip = useRef<number | null>(null);
   /** A hand has let go of the crossing for good, and the view is about to change */
   const parted = useRef(false);
   /** How far the web's own lines have taken over from the moving ones */
@@ -280,19 +285,23 @@ export function useZoom(refs: {
           const side = shown.current!;
           if (parted.current || (now.current !== 'web' && now.current !== 'water')) return;
           const run = crossing.current ?? leave(side);
-          const far = run ? run.pulled() >= 1 : Math.abs(amount) > 0.6;
+          const far = run ? run.pulled() >= 1 : Math.abs(amount) > ENOUGH;
           if (far) {
             parted.current = true;
             return go(other(side));
           }
           if (!run) return;
-          run.hold(run.start + amount / Math.log(run.zoom));
+          // Taking hold again while it springs back carries on from there, so a wheel turned
+          // slowly gets somewhere too
+          grip.current ??= run.camera().e;
+          run.hold(grip.current + amount / Math.log(run.zoom));
           setHeld(true);
         },
         drop() {
+          grip.current = null;
           const run = crossing.current;
           if (!run?.held || parted.current) return;
-          if (run.reached() > ENOUGH) {
+          if (run.reached() * Math.log(run.zoom) > ENOUGH) {
             parted.current = true;
             return go(other(shown.current!));
           }

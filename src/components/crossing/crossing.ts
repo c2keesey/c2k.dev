@@ -216,8 +216,8 @@ export function createCrossing(plan: Plan, start: 0 | 1) {
 
   /** How much of its grip a hand has used: at 1 it is time to let the zoom go on by itself */
   const pulled = () => Math.abs(e - start) / GRIP;
-  /** The same, for where it is going and not where it has got to */
-  const reached = () => (hand === null ? 0 : Math.abs(hand - start) / GRIP);
+  /** How far from its rest a hand wants it, whether or not it has got there yet */
+  const reached = () => (hand === null ? 0 : Math.abs(hand - start));
 
   function step(dt: number) {
     t += dt;
