@@ -4,6 +4,7 @@ import { QUOTES } from '@/data/quotes';
 import { scramble } from '@/lib/scramble';
 
 const INTERVAL = 12_000;
+const AUTHOR = 'mt-[0.35rem] text-[0.65rem] text-fg-faint';
 
 const textLine = (i: number) => `// ${QUOTES[i].text}`;
 const authorLine = (i: number) => `// — ${QUOTES[i].author}`;
@@ -35,22 +36,21 @@ export function RotatingQuote() {
 
   return (
     <div className="mt-3 pt-2 opacity-80">
-      {/* Invisible copies overlap the live line, so the longest quote reserves its
+      {/* Invisible copies overlap the live quote, so the longest one reserves its
           wrapped height at every width and nothing shifts on rotation. */}
       <div className="grid font-mono text-[0.75rem] leading-[1.6] wrap-anywhere text-fg-quaternary *:min-w-0 *:[grid-area:1/1]">
-        <span ref={text}>{textLine(0)}</span>
+        <div>
+          <span ref={text}>{textLine(0)}</span>
+          <div ref={author} className={AUTHOR}>
+            {authorLine(0)}
+          </div>
+        </div>
         {QUOTES.map((quote, i) => (
-          <span
-            key={quote.author}
-            aria-hidden="true"
-            className="pointer-events-none invisible select-none"
-          >
+          <div key={quote.author} aria-hidden="true" className="pointer-events-none invisible select-none">
             {textLine(i)}
-          </span>
+            <div className={AUTHOR}>{authorLine(i)}</div>
+          </div>
         ))}
-      </div>
-      <div ref={author} className="mt-[0.35rem] font-mono text-[0.65rem] text-fg-faint">
-        {authorLine(0)}
       </div>
     </div>
   );
