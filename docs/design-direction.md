@@ -97,7 +97,11 @@ Status: idea, proposed for the home page's ocean background.
 ### Swell lines again (2026-12-26)
 > "Then I do miss the Swell Lines design. Could you make three versions that are different enough?"
 
-Status: three versions being built to compare. Nothing replaces the live site until he picks.
+Three were built: A Horizon (wt/swell-horizon), B Chart (wt/swell-chart), C Ridgelines (wt/swell-ridges).
+
+> "i like B lets use that as a base. kill the others."
+
+Status: B, the chart of the water off Ocean Beach (wt/swell-chart), is the base. A and C are rejected.
 
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
