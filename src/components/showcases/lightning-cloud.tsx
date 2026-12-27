@@ -129,10 +129,14 @@ export function LightningCloudShowcase() {
   const canvas = useCanvas(lightningAnimation);
 
   return (
-    <ShowcaseShell tint="165, 180, 255" cardClassName="border-[rgba(100,120,180,0.12)]">
+    <ShowcaseShell
+      tint="165, 180, 255"
+      className="warm:[--tint:79,94,176]!"
+      cardClassName="border-[rgba(100,120,180,0.12)]"
+    >
       <ShowcaseHeader
         name="LightningCloud"
-        nameClassName="text-[rgba(200,210,255,0.9)]"
+        nameClassName="text-[rgba(200,210,255,0.9)] warm:text-[rgba(var(--tint),0.9)]"
         badge="hardware"
       />
       <ShowcaseTagline>LED lightning cloud</ShowcaseTagline>
@@ -151,9 +155,14 @@ export function LightningCloudShowcase() {
 
       <ShowcaseFooter>
         <Badge variant="note">hand-written · 2021 · pre-LLM</Badge>
-        <ShowcaseLink href="https://github.com/c2keesey/LightningCloud">
-          github.com/c2keesey/LightningCloud ↗
-        </ShowcaseLink>
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
+          <ShowcaseLink href="https://www.reddit.com/r/FastLED/comments/pptclq/my_first_fastled_project_lightning_cloud_with_4/">
+            see it on r/FastLED ↗
+          </ShowcaseLink>
+          <ShowcaseLink href="https://github.com/c2keesey/LightningCloud">
+            github/LightningCloud ↗
+          </ShowcaseLink>
+        </div>
       </ShowcaseFooter>
     </ShowcaseShell>
   );

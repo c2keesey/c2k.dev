@@ -22,6 +22,8 @@ export interface Project {
   linkText?: string;
   /** "r, g, b" */
   color: string;
+  /** Stands in for `color` on card text in the light theme, for colors too pale to read there */
+  warmColor?: string;
   hero?: 'maia' | 'flux';
   /** Position on the desktop map, in percent */
   x: number;
@@ -118,7 +120,8 @@ export const PROJECTS: Project[] = [
     description: 'A cloud lamp that makes its own lightning. Bolts are generated at runtime with branching forks, then flashed and faded. No animation files, just an ESP32 doing math.',
     badge: 'hardware', status: 'STANDBY', pulseRate: 8,
     tech: ['C++', 'FastLED', 'ESP32'],
-    color: '200, 210, 255', x: 70.5, y: 91.5,
+    link: 'https://www.reddit.com/r/FastLED/comments/pptclq/my_first_fastled_project_lightning_cloud_with_4/', linkText: 'reddit/r/FastLED',
+    color: '200, 210, 255', warmColor: '79, 94, 176', x: 70.5, y: 91.5,
   },
   {
     id: 'propeller', kind: 'satellite', name: 'Propeller Scrape', tagline: 'Concert ticket monitor',
