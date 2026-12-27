@@ -305,7 +305,7 @@ export function DesktopNetwork({ phase, arrivals, settle }: WebState) {
           <ProjectNode
             key={project.id}
             project={project}
-            arrival={arrivals[project.id]}
+            arrival={arrivals[project.id] ?? 0}
             expanded={expanded === project.id}
             dimmed={!!near && !near.projects.has(project.id)}
             behind={expanded !== null && expanded !== project.id}

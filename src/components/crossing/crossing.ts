@@ -14,7 +14,7 @@ import type { Runs } from './strokes';
  * number is on a spring. So the zoom can turn round at any moment and nothing jumps.
  */
 
-export interface Spot {
+interface Spot {
   /** On the map, as a share of its width and height */
   at: [number, number];
   /** Where it ends up on the stage, px */
