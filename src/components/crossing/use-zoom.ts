@@ -199,7 +199,8 @@ export function useZoom(refs: {
       cooled.current = run.start;
       const cool = () => lines.forEach((el) => (el.style.opacity = String(cooled.current)));
       cool();
-      const { clientWidth, clientHeight } = water.current!;
+      const { clientWidth, clientHeight, scrollTop: waterTop } = water.current!;
+      const { scrollTop: webTop } = web.current!;
       let last: number | null = null;
       // The water's text decodes as it comes back, if it was ever out of sight
       let gone = side === 'web';
@@ -222,6 +223,11 @@ export function useZoom(refs: {
 
         const camera = run.camera();
         move(camera.e, camera);
+        // Either side can be scrolled before the lines are home, and they go with it
+        const slid = run.goal
+          ? webTop - web.current!.scrollTop
+          : (waterTop - water.current!.scrollTop) * camera.zoom;
+        canvas.current!.style.translate = `0 ${slid}px`;
         trail(run);
         strokes.current?.draw(run.render(cooled.current));
         gone ||= camera.e > 0.2;
@@ -283,7 +289,7 @@ export function useZoom(refs: {
     () =>
       watchHand(stage.current!, {
         way: () => (parted.current ? null : now.current === 'web' ? 'out' : now.current === 'water' ? 'in' : null),
-        scroller: () => web.current!,
+        leaving: () => crossing.current !== null && now.current === 'out',
         pull(amount) {
           const side = shown.current!;
           if (parted.current || (now.current !== 'web' && now.current !== 'water')) return;
@@ -312,7 +318,7 @@ export function useZoom(refs: {
           setHeld(false);
         },
       }),
-    [stage, web, leave, go],
+    [stage, leave, go],
   );
 
   return { phase: phase ?? 'water', held, timing, visits };

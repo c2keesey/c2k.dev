@@ -45,7 +45,6 @@ export function Company() {
   const { view } = useView();
   const [open, setOpen] = useState(false);
   const point = useRef<SVGCircleElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
   const [stage, setStage] = useState<HTMLElement | null>(null);
 
   // Its own swells stay lit while it is open
@@ -61,13 +60,16 @@ export function Company() {
 
   if (!layout) return null;
   return (
-    <Dialog modal={false} open={open} onOpenChange={setOpen}>
+    <Dialog
+      modal={false}
+      open={open}
+      onOpenChange={(next) => {
+        setStage(point.current!.closest<HTMLElement>('[data-phase]'));
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <button
-          ref={(el) => {
-            button.current = el;
-            setStage(el?.closest<HTMLElement>('[data-phase]') ?? null);
-          }}
           type="button"
           data-slot="company"
           onPointerEnter={() => setFocus(COMPANY)}
