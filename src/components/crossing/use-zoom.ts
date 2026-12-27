@@ -26,6 +26,8 @@ const COOL = 0.8;
  * itself. Short of that it springs back. The natural log of the change in size.
  */
 const ENOUGH = 0.42;
+/** Where there can only be a cut there is nothing to look at first, so one notch of a wheel will do */
+const CUT = 0.3;
 
 /** A link straight to the web skips the zoom, and the projects show one after another */
 const DIRECT: Timing = {
@@ -292,9 +294,11 @@ export function useZoom(refs: {
         leaving: () => crossing.current !== null && now.current === 'out',
         pull(amount) {
           const side = shown.current!;
-          if (parted.current || (now.current !== 'web' && now.current !== 'water')) return;
+          if (parted.current || now.current !== side) return;
+          // What is left of a scroll that has got across already is not a pull back
+          if (side === 'web' ? amount > 0 : amount < 0) return;
           const run = crossing.current ?? leave(side);
-          const far = run ? run.pulled() >= 1 : Math.abs(amount) > ENOUGH;
+          const far = run ? run.pulled() >= 1 : Math.abs(amount) > CUT;
           if (far) {
             parted.current = true;
             return go(other(side));
