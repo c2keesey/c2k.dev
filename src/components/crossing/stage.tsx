@@ -1,6 +1,7 @@
 import {
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -85,17 +86,23 @@ export function Stage({
     return () => document.removeEventListener('keydown', onKey, true);
   }, [inWeb, go]);
 
-  // Hand the keyboard the way back to where it came from
+  // Hand the keyboard the way back to where it came from. Not after a scroll or a pinch: that
+  // would put a ring round a button nobody has touched.
   const last = useRef(phase);
-  useEffect(() => {
+  const keyed = useRef(false);
+  useLayoutEffect(() => {
     const from = last.current;
     last.current = phase;
-    if (from === phase || moving || timing.settle === 0) return;
+    if (from === phase) return;
+    if (from === 'water' || from === 'web') {
+      keyed.current = stage.current!.contains(document.activeElement);
+    }
+    if (moving || !keyed.current) return;
     const [here, there] = phase === 'web' ? ['way-out', 'web-mark'] : ['web-mark', 'way-out'];
     const on = document.activeElement;
     if (on && on !== document.body && !on.matches(`[data-slot=${there}]`)) return;
     document.querySelector<HTMLElement>(`[data-slot=${here}]`)?.focus({ preventScroll: true });
-  }, [phase, moving, timing]);
+  }, [phase, moving]);
 
   return (
     <div

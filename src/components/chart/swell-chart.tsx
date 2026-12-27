@@ -16,7 +16,6 @@ import { CALM, createRipples } from './ripple';
 import { traceLines } from './trace';
 import { createWater, type Water } from './water';
 
-
 const COAST = toPath(coast, true);
 const FATHOMS = Object.entries(fathoms).map(([fm, lines]) => ({ fm: Number(fm), d: toPath(lines) }));
 
@@ -28,8 +27,10 @@ export interface Layout {
   /** Everything on the page, to keep small print clear of */
   blocks: Rect[];
   /** Place names that fit, and the space they and the buoy take up */
-  names: (Place & { x: number; y: number })[];
+  names: (Place & { x: number; y: number; box: Rect })[];
   print: Rect[];
+  /** What the names riding in on the swell give way to: the cards, the marks and the land's names */
+  solid: Rect[];
   /** What sits on open water, for the swell lines to keep out of */
   clear: Rect[];
   /** The open water that the week's work is named on */
@@ -70,14 +71,15 @@ function measure(root: HTMLElement): Omit<Layout, 'field'> {
   const home = spot(HOME);
   const office = spot(OFFICE);
   const [sea] = rects('[data-chart-part="sea"]');
+  const marks = [
+    { x: home.x - 26, y: home.y - 32, w: 150, h: 66 },
+    { x: office.x - 10, y: office.y - 48, w: 120, h: 58 },
+  ];
+  const { names, print } = setType(frame, blocks, [...namesOn({ frame, sea }), ...marks]);
   return {
-    frame, blocks, sea, home, office,
+    frame, blocks, names, print, sea, home, office,
     clear: rects('[data-chart-block="afloat"]'),
-    ...setType(frame, blocks, [
-      ...namesOn({ frame, sea }),
-      { x: home.x - 26, y: home.y - 32, w: 150, h: 66 },
-      { x: office.x - 10, y: office.y - 48, w: 120, h: 58 },
-    ]),
+    solid: [...blocks, ...marks, ...names.filter((n) => !n.water).map((n) => n.box)],
   };
 }
 
@@ -97,7 +99,7 @@ function setType(frame: Frame, blocks: Rect[], taken: Rect[]): Pick<Layout, 'nam
     if (![0, w / 2, w].every((d) => isOpen(frame, blocks, left + d, y))) continue;
     if (print.some((p) => overlaps(p, box))) continue;
     print.push(box);
-    names.push({ ...place, x, y });
+    names.push({ ...place, x, y, box });
   }
   return { names, print };
 }
@@ -320,7 +322,7 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       {layout && frame && <Seabed layout={layout} />}
       <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 size-full" />
       <svg aria-hidden="true" className="absolute inset-0 size-full">
-        <g ref={labels} data-slot="swell-names" className="transition-opacity duration-150 group-data-[phase=in]/stage:opacity-0 fill-fg-secondary font-mono text-[10px] [paint-order:stroke]" stroke="var(--background)" strokeWidth="4" strokeLinejoin="round" />
+        <g ref={labels} data-slot="swell-names" className="transition-opacity duration-150 group-data-[phase=in]/stage:opacity-0 group-data-[held]/stage:opacity-0 fill-fg-secondary font-mono text-[10px] [paint-order:stroke]" stroke="var(--background)" strokeWidth="4" strokeLinejoin="round" />
       </svg>
       {layout && <Ashore layout={layout} />}
       {tag && layout && <SwellTag tag={tag} width={layout.frame.w} />}

@@ -201,6 +201,8 @@ export function useZoom(refs: {
       cool();
       const { clientWidth, clientHeight } = water.current!;
       let last: number | null = null;
+      // The water's text decodes as it comes back, if it was ever out of sight
+      let gone = side === 'web';
       let greeted = false;
       raf.current = requestAnimationFrame(function frame(now) {
         const dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
@@ -222,7 +224,8 @@ export function useZoom(refs: {
         move(camera.e, camera);
         trail(run);
         strokes.current?.draw(run.render(cooled.current));
-        if (!run.goal && !run.held && !greeted && camera.e < 0.3) {
+        gone ||= camera.e > 0.2;
+        if (gone && !run.goal && !run.held && !greeted && camera.e < 0.3) {
           greeted = true;
           setVisits((v) => ({ ...v, water: v.water + 1 }));
         }

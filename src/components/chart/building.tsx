@@ -59,8 +59,30 @@ const HEAD = 56;
 const COLUMN = 280;
 /** The newest swells are barely on the page. Their points wait this far in, px. */
 const EDGE = 9;
+/** How far a name and what is under it reach, either side of the rule */
+const REACH = 20;
 
 const ramp = (a: number, b: number, x: number) => Math.max(0, Math.min(1, (x - a) / (b - a)));
+
+/** Fades a name out before it runs into anything in its way */
+const clearOf = (box: Rect, others: Rect[]) =>
+  others.reduce((least, o) => {
+    if (o.y >= box.y + box.h || o.y + o.h <= box.y) return least;
+    return Math.min(least, ramp(0, 24, Math.max(o.x - box.x - box.w, box.x - o.x - o.w)));
+  }, 1);
+
+/**
+ * From one name down to the next. On a wide page they ride in past the clock, so they keep
+ * above it: all of them where there is room, and otherwise all but the last.
+ */
+function pitch({ frame, sea, blocks }: Layout, rows: number) {
+  const even = (sea.h - HEAD) / Math.max(5, rows);
+  if (frame.up !== 'north') return even;
+  const clock = blocks.filter((b) => b.x >= sea.x + sea.w && b.y > sea.y + HEAD).map((b) => b.y);
+  const above = (n: number) => (Math.min(...clock) - 2 - REACH - sea.y - HEAD) / Math.max(1, n - 1);
+  const least = 2 * REACH - 2;
+  return Math.min(even, Math.max(least, above(above(rows) < least ? rows - 1 : rows)));
+}
 
 /**
  * Where a name goes. On a wide page its rule rises from the point and rides along with it.
@@ -68,8 +90,9 @@ const ramp = (a: number, b: number, x: number) => Math.max(0, Math.min(1, (x - a
  * each point to its name: on the right of a phone, where the text leaves room, and on the
  * left of anything wider, where there is open water.
  */
-function berth({ frame, sea }: Layout, row: number, rows: number) {
-  const top = sea.y + HEAD + (row * (sea.h - HEAD)) / Math.max(5, rows);
+function berth(layout: Layout, row: number, rows: number) {
+  const { frame, sea } = layout;
+  const top = sea.y + HEAD + row * pitch(layout, rows);
   if (frame.up === 'north') {
     return {
       across: top + RISE,
@@ -112,7 +135,7 @@ export function Building() {
 
   useEffect(() => {
     if (!layout || riders.length === 0) return;
-    const along = layout.frame.up === 'north' ? 0 : 1;
+    const wide = layout.frame.up === 'north';
     const names = [...list.current!.children] as HTMLElement[];
     const marks = [...lines.current!.children] as SVGGElement[];
     const place = () => {
@@ -120,21 +143,25 @@ export function Building() {
       boxes.current = [];
       riders.forEach((r, i) => {
         const time = (now - r.at) / TRAVEL;
-        const seen = ramp(-0.004, 0.002, time) * (1 - ramp(0.8, 0.93, time));
         const el = names[i];
         const mark = marks[i];
+        const { across, left, line, top } = berth(layout, i, riders.length);
+        const point = meet(layout, time, across);
+        point[wide ? 0 : 1] = Math.max(EDGE, point[wide ? 0 : 1]);
+        const x = left(point[0]);
+        const width = el.offsetWidth;
+        const box = { x: x - 8, y: top - REACH, w: width + 16, h: 2 * REACH };
+        const seen =
+          ramp(-0.004, 0.002, time) *
+          (1 - ramp(0.8, 0.93, time)) *
+          (wide ? clearOf(box, layout.solid) : 1);
         el.style.opacity = mark.style.opacity = String(seen);
         el.style.visibility = mark.style.visibility = seen > 0 ? '' : 'hidden';
         if (seen === 0) return;
-        const { across, left, line, top } = berth(layout, i, riders.length);
-        const point = meet(layout, time, across);
-        point[along] = Math.max(EDGE, point[along]);
-        const x = left(point[0]);
-        const width = el.offsetWidth;
         el.style.transform = `translate(${x}px, ${top}px)`;
         mark.firstElementChild!.setAttribute('d', line(...point, width));
         mark.lastElementChild!.setAttribute('transform', `translate(${point.join()})`);
-        boxes.current.push({ x: x - 8, y: top - 20, w: width + 16, h: 42 });
+        boxes.current.push(box);
       });
     };
     place();
