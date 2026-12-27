@@ -110,6 +110,9 @@ Status: B, the chart of the water off Ocean Beach (wt/swell-chart), is the base.
 ### Copy (2026-12-26)
 > "rewrite all the copy. i hate this claudespeak like "Made-up songs, real rules. My own library stays private." Also, why would anyone need to know this? And I actually do want to share some of my songs"
 
+### Light mode (2026-12-26)
+> "after web is done. rebuild light mode"
+
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
 
