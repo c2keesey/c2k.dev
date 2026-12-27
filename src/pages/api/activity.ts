@@ -33,7 +33,28 @@ interface PublicRepo {
 
 const MAX_REPOS = 4;
 
+/** Every answer costs about a dozen GitHub calls, so visitors share one for 10 minutes. */
+const FRESH = 10 * 60_000;
+let answer: { at: number; body: Promise<Answer> } | null = null;
+
+interface Answer {
+  repos: object[];
+  private: { repos: number; pushes: number };
+  totalPushes: number;
+  pushesByDay: number[];
+}
+
+const NOTHING: Answer = { repos: [], private: { repos: 0, pushes: 0 }, totalPushes: 0, pushesByDay: [0, 0, 0, 0, 0, 0, 0] };
+
 export async function GET() {
+  if (!answer || Date.now() - answer.at > FRESH) answer = { at: Date.now(), body: read() };
+  const body = await answer.body;
+  // No repos means GitHub did not answer, so ask again next time
+  if (body.repos.length === 0) answer = null;
+  return json(body);
+}
+
+async function read(): Promise<Answer> {
   try {
     const headers: Record<string, string> = { 'User-Agent': 'c2k.dev' };
     const token = process.env.GITHUB_TOKEN;
@@ -157,9 +178,9 @@ export async function GET() {
     }));
 
     const privateActivity = { repos: privateRepos, pushes: privatePushes };
-    return json({ repos, private: privateActivity, totalPushes, pushesByDay });
+    return { repos, private: privateActivity, totalPushes, pushesByDay };
   } catch {
-    return json({ repos: [], private: { repos: 0, pushes: 0 }, totalPushes: 0, pushesByDay: [0,0,0,0,0,0,0] });
+    return NOTHING;
   }
 }
 
