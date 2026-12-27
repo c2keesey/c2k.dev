@@ -300,6 +300,7 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
         shown = offset.current;
         lent = zoom.lent;
         draw(gone / 1000);
+        if (!lent) zoom.back?.();
       }
       raf = requestAnimationFrame(loop);
     };

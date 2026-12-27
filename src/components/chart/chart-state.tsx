@@ -41,6 +41,8 @@ export interface ChartState {
     away: boolean;
     /** The lines in view as they are drawn right now, in page pixels */
     trace: (view: Rect) => Line[];
+    /** Called in the frame the chart draws its lines again, for whoever had them */
+    back: (() => void) | null;
   };
 }
 
@@ -68,7 +70,7 @@ export function ChartProvider({ children }: { children: ReactNode }) {
   const running = useRef(true);
   const listeners = useRef(new Set<() => void>());
   const zoom = useRef<ChartState['zoom']>({
-    near: false, lent: false, away: false, trace: () => [],
+    near: false, lent: false, away: false, trace: () => [], back: null,
   }).current;
 
   const controls = useMemo(() => {

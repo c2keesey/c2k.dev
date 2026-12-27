@@ -179,10 +179,16 @@ export function useZoom(refs: {
       linesOf(web.current!).forEach((el) => (el.style.opacity = ''));
       move(goal);
       trail(null);
+      // Unseen from now on, though the page only hears of it a frame later
+      if (!goal) web.current!.style.opacity = '0';
       setHeld(false);
       setPhase(side);
-      // The chart needs a frame to pick its lines back up
-      requestAnimationFrame(() => !crossing.current && strokes.current?.clear());
+      // Ours go in the very frame the chart draws its own again. A frame with both is a flash.
+      zoom.back = () => {
+        zoom.back = null;
+        if (!crossing.current) strokes.current?.clear();
+      };
+      if (goal) zoom.back();
     },
     [web, move, trail, zoom],
   );
