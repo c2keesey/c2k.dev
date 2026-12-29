@@ -53,13 +53,17 @@ export function Legend() {
           ))}
       </div>
 
-      <ul className="mt-2 grid gap-x-3 gap-y-0.5 border-t border-(--chart-line) pt-2 lg:grid-flow-col lg:grid-cols-[auto_1fr] lg:grid-rows-3">
+      <ul className="mt-2 grid gap-x-3 gap-y-0.5 border-t border-(--chart-line) pt-2 lg:grid-flow-col lg:grid-cols-[auto_1fr] lg:grid-rows-4">
         <Entry name="My projects">
           <Web />
         </Entry>
         <Entry name="My company">
           <circle r="6" fill="none" stroke="var(--cyan)" strokeOpacity="0.5" />
           <circle r="2.5" fill="var(--cyan)" />
+        </Entry>
+        <Entry name="My school">
+          <circle r="6" fill="none" stroke="var(--gold)" strokeOpacity="0.5" />
+          <circle r="2.5" fill="var(--gold)" />
         </Entry>
         <Entry name="Depth in fathoms" className="max-md:hidden">
           <text y="3.5" textAnchor="middle" className="fill-fg-tertiary font-mono text-[10px]">

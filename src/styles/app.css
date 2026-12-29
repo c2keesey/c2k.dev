@@ -54,6 +54,7 @@
   --yellow-glow: rgba(234, 179, 8, 0.4);
   --cyan: rgba(6, 182, 212, 0.7);
   --cyan-hover: rgba(6, 182, 212, 1);
+  --gold: rgba(253, 181, 21, 0.85);
   --red: #ef4444;
   --gradient-text: linear-gradient(90deg, var(--purple), #d946ef, var(--orange));
 
@@ -158,6 +159,7 @@
   --yellow-glow: rgba(214, 150, 0, 0.25);
   --cyan: #0e7490;
   --cyan-hover: #0b5a70;
+  --gold: #8a5a00;
   --red: #c81e1e;
   --gradient-text: linear-gradient(90deg, #6a1fd0, #b5179e 52%, #d5450b);
 
