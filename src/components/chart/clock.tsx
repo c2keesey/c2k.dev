@@ -64,10 +64,10 @@ export function Clock() {
         <svg aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
           <defs>
             <linearGradient id="landing" x1="0" x2="1">
-              <stop stopColor="var(--orange)" />
-              <stop offset="0.5" stopColor="var(--orange)" />
+              <stop stopColor="var(--swell-near)" />
+              <stop offset="0.5" stopColor="var(--swell-near)" />
               <stop offset="0.75" stopColor="var(--swell-mid)" />
-              <stop offset="1" stopColor="var(--purple)" />
+              <stop offset="1" stopColor="var(--swell-far)" />
             </linearGradient>
             <mask id="landing-bars">
               {bars.map((b, i) => (

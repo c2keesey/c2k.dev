@@ -15,7 +15,7 @@ import { clock, createSearchLoop, type Candidate, type Step } from './spotify-dl
 
 // spotify-dl's own green and amber, "r, g, b", shared with the canvas
 const INKS =
-  '[--pass:74,222,128] [--fail:255,180,84] [--ink:240,240,244] [--ground:14,14,16] warm:[--pass:21,128,61] warm:[--fail:180,83,9] warm:[--ink:44,37,32] warm:[--ground:242,237,231]';
+  '[--pass:74,222,128] [--fail:255,180,84] [--ink:240,240,244] [--ground:14,14,16] warm:[--pass:21,128,61] warm:[--fail:180,83,9] warm:[--ink:27,26,54] warm:[--ground:255,255,255]';
 
 /** What is happening, in a sentence. */
 function lineFor({ kind, search, index }: Step) {
@@ -93,7 +93,7 @@ export function SpotifyDlShowcase() {
         </ShowcaseLink>
         <ShowcaseLink
           href="https://github.com/c2keesey/spotify-dl"
-          className="text-[0.7rem] text-[rgba(var(--pass),0.85)] hover:text-[rgb(var(--pass))]"
+          className="text-[0.7rem] text-[rgba(var(--pass),calc(0.85*var(--press)))] hover:text-[rgb(var(--pass))]"
         >
           Source on GitHub ↗
         </ShowcaseLink>

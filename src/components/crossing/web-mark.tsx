@@ -6,8 +6,9 @@ import { HOME } from '@/components/chart/places';
 import { EDGES, PROJECTS } from '@/data/projects';
 import { useView } from '@/hooks/use-view';
 import { CARDS } from '@/lib/mobile-network';
-import { blendColors } from '@/lib/network';
+import { blendColors, inkOf } from '@/lib/network';
 import { scramble } from '@/lib/scramble';
+import { cn } from '@/lib/utils';
 
 /** The web as it looks from out here, px. The zoom starts from exactly this. */
 const W = 40;
@@ -17,7 +18,7 @@ const H = 23;
 export const dotSize = (small: boolean) => (small ? 0.6 : 0.95);
 
 const SPOT = Object.fromEntries(
-  PROJECTS.map((p) => [p.id, { x: (p.x / 100) * W, y: (p.y / 100) * H, color: p.color }]),
+  PROJECTS.map((p) => [p.id, { x: (p.x / 100) * W, y: (p.y / 100) * H, color: p.color, ink: inkOf(p) }]),
 );
 
 /** How the picture hangs over the neighborhood, set by eye, px */
@@ -33,6 +34,10 @@ const TRAFFIC = [0, 3, 7, 13, 21, 30, 36].map((edge, i) => ({ ...EDGES[edge], tr
 /** Small screens leave a couple of projects out, here as in the web itself */
 const LEFT_OUT = new Set(PROJECTS.filter((p) => p.desktopOnly).map((p) => p.id));
 const wideOnly = (...ids: string[]) => (ids.some((id) => LEFT_OUT.has(id)) ? 'max-lg:hidden' : undefined);
+
+/** A color for each theme, for CSS to pick from */
+const paint = (color: string, ink: string) => ({ '--paint': color, '--ink': ink }) as CSSProperties;
+const dye = ({ color, ink }: { color: string; ink: string }) => paint(`rgb(${color})`, `rgb(${ink})`);
 
 const REST = `${PROJECTS.length} projects`;
 
@@ -96,7 +101,7 @@ export function WebMark() {
           aria-hidden="true"
           className="block overflow-visible"
         >
-          <g className="opacity-50 transition-opacity duration-300 group-hover/mark:opacity-80">
+          <g className="opacity-50 transition-opacity duration-300 group-hover/mark:opacity-80 warm:opacity-80">
             {EDGES.map(({ from, to }) => (
               <line
                 key={`${from}-${to}`}
@@ -104,9 +109,12 @@ export function WebMark() {
                 y1={SPOT[from].y}
                 x2={SPOT[to].x}
                 y2={SPOT[to].y}
-                stroke={blendColors(SPOT[from].color, SPOT[to].color)}
+                style={paint(
+                  blendColors(SPOT[from].color, SPOT[to].color),
+                  blendColors(SPOT[from].ink, SPOT[to].ink),
+                )}
                 strokeWidth="0.4"
-                className={wideOnly(from, to)}
+                className={cn('stroke-(--paint) warm:stroke-(--ink)', wideOnly(from, to))}
               />
             ))}
           </g>
@@ -114,15 +122,15 @@ export function WebMark() {
             <circle
               key={`${from}-${to}`}
               r="0.55"
-              fill={`rgb(${SPOT[from].color})`}
               style={
                 {
+                  ...dye(SPOT[from]),
                   '--from': `${SPOT[from].x}px ${SPOT[from].y}px`,
                   '--to': `${SPOT[to].x}px ${SPOT[to].y}px`,
                   animationDuration: `${trip}s`,
                 } as CSSProperties
               }
-              className="animate-[mark-traffic_3s_linear_infinite] motion-reduce:hidden"
+              className="animate-[mark-traffic_3s_linear_infinite] fill-(--paint) warm:fill-(--ink) motion-reduce:hidden"
             />
           ))}
           {PROJECTS.map((p) => (
@@ -131,8 +139,8 @@ export function WebMark() {
               cx={SPOT[p.id].x}
               cy={SPOT[p.id].y}
               r={dotSize(p.kind === 'satellite')}
-              fill={`rgb(${p.color})`}
-              className={wideOnly(p.id)}
+              style={dye(SPOT[p.id])}
+              className={cn('fill-(--paint) warm:fill-(--ink)', wideOnly(p.id))}
             />
           ))}
         </svg>

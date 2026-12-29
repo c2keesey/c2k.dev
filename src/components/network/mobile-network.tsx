@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 
 import { RISE, type WebState } from '@/components/crossing/stage';
 import { SHOWCASES } from '@/components/showcases';
@@ -139,8 +139,8 @@ export function MobileNetwork({ arrivals }: WebState) {
       />
 
       <div className={cn('relative z-2 flex items-center gap-[0.6rem] pt-6 pb-4', RISE, RECEDE)}>
-        <span className="font-mono text-[0.8rem] font-medium tracking-[0.14em] text-fg-tertiary [text-shadow:0_0_12px_var(--purple-glow)]">
-          PROJECT NETWORK
+        <span className="font-mono text-[0.8rem] font-medium tracking-[0.14em] text-fg-tertiary [text-shadow:0_0_12px_var(--purple-glow)] warm:[text-shadow:none]">
+          MY PROJECTS
         </span>
         <span className="rounded-xs border border-green-border px-[0.4rem] py-[0.1rem] font-mono text-[0.5rem] tracking-[0.08em] text-green-dim">
           {STATUS_TEXT}
@@ -157,12 +157,12 @@ export function MobileNetwork({ arrivals }: WebState) {
           <line
             key={`${edge.from}-${edge.to}`}
             data-state={edgeState(edge)}
-            stroke={edge.color}
+            style={{ '--line': edge.color, '--line-ink': edge.ink } as CSSProperties}
             strokeWidth="1"
             opacity="0.18"
             strokeDasharray="4 3"
             strokeLinecap="round"
-            className="animate-[mn-edge-flow_3.5s_linear_infinite] transition-opacity ease-out data-[state=dimmed]:opacity-4 data-[state=highlighted]:stroke-[1.5] data-[state=highlighted]:opacity-50"
+            className="animate-[mn-edge-flow_3.5s_linear_infinite] stroke-(--line) transition-opacity ease-out warm:stroke-(--line-ink) warm:data-[state=dimmed]:opacity-10 warm:data-[state=highlighted]:opacity-100 warm:data-[state=idle]:opacity-45 data-[state=dimmed]:opacity-4 data-[state=highlighted]:stroke-[1.5] data-[state=highlighted]:opacity-50"
           />
         ))}
       </svg>
@@ -187,8 +187,8 @@ export function MobileNetwork({ arrivals }: WebState) {
                   <span
                     key={`${edge.from}-${edge.to}`}
                     data-state={edgeState(edge)}
-                    className="font-mono text-[0.42rem] tracking-[0.06em] whitespace-nowrap opacity-0 transition-opacity duration-250 ease-out data-[state=highlighted]:opacity-55"
-                    style={{ color: edge.color }}
+                    className="font-mono text-[0.42rem] tracking-[0.06em] whitespace-nowrap opacity-0 transition-opacity duration-250 ease-out data-[state=highlighted]:opacity-55 text-(--line) warm:text-(--line-ink) warm:data-[state=highlighted]:opacity-100"
+                    style={{ '--line': edge.color, '--line-ink': edge.ink } as CSSProperties}
                   >
                     {edge.label}
                   </span>

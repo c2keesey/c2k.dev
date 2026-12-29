@@ -62,9 +62,9 @@ function useDetailBar() {
 
 const MOD_STYLE: Record<NonNullable<Key['mod']>, string> = {
   hrm: 'border-purple-glow bg-purple-bg-subtle',
-  mod: 'border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.08)]',
-  nav: 'border-[rgba(var(--tint),0.2)] bg-[rgba(var(--tint),0.08)]',
-  active: 'border-[rgba(var(--tint),0.4)] bg-[rgba(var(--tint),0.15)]',
+  mod: 'border-[rgba(59,130,246,calc(0.2*var(--press)))] bg-[rgba(59,130,246,0.08)]',
+  nav: 'border-[rgba(var(--tint),calc(0.2*var(--press)))] bg-[rgba(var(--tint),0.08)]',
+  active: 'border-[rgba(var(--tint),calc(0.4*var(--press)))] bg-[rgba(var(--tint),0.15)]',
 };
 
 function Keycap({
@@ -82,7 +82,7 @@ function Keycap({
   return (
     <div
       className={cn(
-        'flex h-7 w-8 cursor-default flex-col items-center justify-center rounded-sm border border-fg-ghost bg-[rgba(255,255,255,0.04)] transition-[background,border-color] duration-150 max-[500px]:h-6 max-[500px]:w-[26px]',
+        'flex h-7 w-8 cursor-default flex-col items-center justify-center rounded-sm border border-fg-ghost bg-[rgba(255,255,255,0.04)] warm:bg-white transition-[background,border-color] duration-150 max-[500px]:h-6 max-[500px]:w-[26px]',
         thumb &&
           'h-[26px] w-[34px] rounded-[4px_4px_8px_8px] max-[500px]:h-[22px] max-[500px]:w-7',
         value.mod && MOD_STYLE[value.mod],
@@ -231,7 +231,7 @@ function Board({ view, decode, hint }: { view: View; decode: boolean; hint: Hint
               className="flex cursor-default items-center gap-[0.4rem] rounded-xs px-2 py-1 font-mono text-[0.65rem] transition-[background] duration-150 hover:bg-[rgba(var(--tint),0.08)] max-[500px]:px-[0.4rem] max-[500px]:py-[0.2rem] max-[500px]:text-[0.6rem]"
               {...hint(combo.detail)}
             >
-              <span className="min-w-[42px] font-medium text-[rgba(var(--tint),0.8)]">
+              <span className="min-w-[42px] font-medium text-[rgba(var(--tint),calc(0.8*var(--press)))]">
                 {comboLabel(combo)}
               </span>
               <span className="text-[0.55rem] text-fg-ghost">→</span>
@@ -268,7 +268,7 @@ function Keymap() {
             className={cn(
               'flex-1 border-r p-[0.4rem] font-mono text-[0.6rem] tracking-[0.05em] uppercase transition-[background,color] duration-150 last:border-r-0',
               id === view
-                ? 'bg-[rgba(var(--tint),0.1)] text-[rgba(var(--tint),0.9)]'
+                ? 'bg-[rgba(var(--tint),0.1)] text-[rgba(var(--tint),calc(0.9*var(--press)))]'
                 : 'text-fg-quaternary hover:bg-[rgba(var(--tint),0.06)] hover:text-fg-tertiary',
             )}
           >
@@ -308,7 +308,7 @@ function RepoStats() {
     };
   }, []);
   return (
-    <span className="font-mono text-[0.7rem] whitespace-nowrap text-[rgba(var(--tint),0.5)]">
+    <span className="font-mono text-[0.7rem] whitespace-nowrap text-[rgba(var(--tint),calc(0.5*var(--press)))]">
       {stats}
     </span>
   );
@@ -343,7 +343,7 @@ export function CorneShowcase() {
           <Badge
             key={feature}
             variant="tech"
-            className="border border-[rgba(var(--tint),0.12)] bg-[rgba(var(--tint),0.08)] py-[0.12rem] text-[0.6rem] text-[rgba(var(--tint),0.6)]"
+            className="border border-[rgba(var(--tint),calc(0.12*var(--press)))] bg-[rgba(var(--tint),0.08)] py-[0.12rem] text-[0.6rem] text-[rgba(var(--tint),calc(0.6*var(--press)))]"
           >
             {feature}
           </Badge>
@@ -355,7 +355,7 @@ export function CorneShowcase() {
       <ShowcaseFooter>
         <Badge
           variant="note"
-          className="border-[rgba(var(--tint),0.12)] bg-[rgba(var(--tint),0.06)] text-[rgba(var(--tint),0.45)]"
+          className="border-[rgba(var(--tint),0.12)] bg-[rgba(var(--tint),0.06)] text-[rgba(var(--tint),calc(0.45*var(--press)))]"
         >
           Built in 2024
         </Badge>

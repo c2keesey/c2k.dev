@@ -98,12 +98,13 @@ function token(name: string): [number, number, number] {
 export function inkFromTheme() {
   const warm = isWarmTheme();
   return {
-    far: token('--purple'),
+    far: token('--swell-far'),
     mid: token('--swell-mid'),
-    near: token('--orange'),
-    shallows: token('--purple'),
-    ink: warm ? 0.92 : 1,
-    tint: warm ? 0.09 : 0.11,
+    near: token('--swell-near'),
+    shallows: token('--chart-shoal'),
+    // Orange light over blue water goes gray
+    haze: warm ? 0.5 : 1,
+    tint: warm ? 0.54 : 0.11,
   };
 }
 
@@ -493,7 +494,7 @@ function Ashore({ layout: { frame, names, openLakes } }: { layout: Layout }) {
         />
         <path
           d={openLakes}
-          fill="var(--background)"
+          fill="var(--chart-lake)"
           stroke="var(--chart-line)"
           vectorEffect="non-scaling-stroke"
         />

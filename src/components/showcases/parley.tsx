@@ -26,7 +26,7 @@ import { drawTrace, readInks } from './parley-trace';
 
 // One color per voice, "r, g, b", shared by the sessions, the words and the canvas
 const INKS =
-  '[--checkout:96,165,250] [--docs:232,121,249] [--search:251,146,60] [--you:228,228,231] warm:[--checkout:29,78,216] warm:[--docs:162,28,175] warm:[--search:180,70,10] warm:[--you:44,37,32]';
+  '[--checkout:96,165,250] [--docs:232,121,249] [--search:251,146,60] [--you:228,228,231] warm:[--checkout:29,78,216] warm:[--docs:162,28,175] warm:[--search:180,70,10] warm:[--you:27,26,54]';
 
 const stillness = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 

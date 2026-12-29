@@ -58,7 +58,7 @@ function PushRate() {
       <span className="min-w-16 text-right font-mono text-[0.625rem] tracking-[0.1em] text-fg-tertiary">
         PUSHES/DAY
       </span>
-      <span className="font-mono text-[0.75rem] font-semibold text-[rgba(249,115,22,0.6)]">
+      <span className="font-mono text-[0.75rem] font-semibold text-[rgba(249,115,22,0.6)] warm:text-orange">
         {activity?.totalPushes != null ? Math.round(activity.totalPushes / 7) : '--'}
       </span>
       <svg className="h-3 w-[42px] shrink-0" viewBox="0 0 42 12" preserveAspectRatio="none">
@@ -89,7 +89,7 @@ function PushRate() {
                       className={cn(
                         'min-h-0.5 w-full rounded-[2px] transition-[height] duration-400 ease-snap',
                         today
-                          ? 'bg-[rgba(249,115,22,0.7)] shadow-[0_0_6px_rgba(249,115,22,0.3)]'
+                          ? 'bg-[rgba(249,115,22,0.7)] warm:bg-orange shadow-[0_0_6px_rgba(249,115,22,0.3)]'
                           : 'bg-[rgba(249,115,22,0.4)]',
                       )}
                       style={{ height: `${(daily[i] / max) * 100}%` }}
@@ -98,7 +98,7 @@ function PushRate() {
                   <span
                     className={cn(
                       'font-mono text-[0.625rem] uppercase',
-                      today ? 'text-[rgba(249,115,22,0.8)]' : 'text-fg-tertiary',
+                      today ? 'text-[rgba(249,115,22,0.8)] warm:text-orange' : 'text-fg-tertiary',
                     )}
                   >
                     {day}

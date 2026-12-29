@@ -131,12 +131,12 @@ export function LightningCloudShowcase() {
   return (
     <ShowcaseShell
       tint="165, 180, 255"
-      className="warm:[--tint:79,94,176]!"
-      cardClassName="border-[rgba(100,120,180,0.12)]"
+      className="warm:[--tint-ink:79,94,176]!"
+      cardClassName="border-[rgba(100,120,180,calc(0.12*var(--press)))]"
     >
       <ShowcaseHeader
         name="Lightning Cloud"
-        nameClassName="text-[rgba(200,210,255,0.9)] warm:text-[rgba(var(--tint),0.9)]"
+        nameClassName="text-[rgba(200,210,255,0.9)] warm:text-[rgb(var(--tint))]"
         badge="hardware"
       />
       <ShowcaseTagline>My first FastLED project</ShowcaseTagline>
@@ -147,7 +147,8 @@ export function LightningCloudShowcase() {
 
       <ShowcasePhoto src="/lightning-cloud.gif" alt="Lightning flashing inside the cloud lamp" />
 
-      <div className="mb-3 overflow-hidden rounded-lg border bg-overlay">
+      {/* Lightning wants a night to strike in, whatever the page around it is doing */}
+      <div data-lit className="mb-3 overflow-hidden rounded-lg border bg-overlay warm:bg-[#0f1026]">
         <canvas ref={canvas} className="block h-[120px] w-full" />
       </div>
 

@@ -25,7 +25,7 @@ import { SorterLoop, type Step } from './spotify-macro-loop';
 
 // One stain per folder, "r, g, b", shared by the canvas and the meters
 const INKS =
-  '[--alive:192,132,252] [--electronic:244,114,182] [--house:251,146,60] [--funk:74,222,128] [--rock:56,189,248] [--vibes:250,204,21] [--ink:240,240,244] [--ground:14,14,16] warm:[--alive:126,34,206] warm:[--electronic:190,24,93] warm:[--house:180,70,10] warm:[--funk:21,128,61] warm:[--rock:3,105,161] warm:[--vibes:146,86,0] warm:[--ink:44,37,32] warm:[--ground:242,237,231]';
+  '[--alive:192,132,252] [--electronic:244,114,182] [--house:251,146,60] [--funk:74,222,128] [--rock:56,189,248] [--vibes:250,204,21] [--ink:240,240,244] [--ground:14,14,16] warm:[--alive:126,34,206] warm:[--electronic:190,24,93] warm:[--house:180,70,10] warm:[--funk:21,128,61] warm:[--rock:3,105,161] warm:[--vibes:146,86,0] warm:[--ink:27,26,54] warm:[--ground:255,255,255]';
 
 function caption({ kind, song, into }: Step) {
   if (kind === 'arrive') return 'The songs I like on Spotify go into a playlist called New.';

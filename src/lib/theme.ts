@@ -15,5 +15,18 @@ export function setTheme(theme: Theme) {
   localStorage.setItem('c2k-theme', theme);
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', theme === 'warm' ? '#9333ea' : '#7c3aed');
+    ?.setAttribute('content', theme === 'warm' ? '#f8fcfe' : '#7c3aed');
+}
+
+/**
+ * Day and night both come out of the east, which is the bottom of the map: the new theme
+ * climbs the page behind a band of sunset. The motion is in app.css, under `data-sun`.
+ */
+export function turnTheme(theme: Theme) {
+  const root = document.documentElement;
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still || !document.startViewTransition) return setTheme(theme);
+  root.dataset.sun = '';
+  const turn = document.startViewTransition(() => setTheme(theme));
+  turn.finished.finally(() => delete root.dataset.sun);
 }
