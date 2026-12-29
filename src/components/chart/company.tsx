@@ -121,7 +121,7 @@ export function Company() {
             <Button
               variant="outline"
               size="none"
-              aria-label="Close"
+              aria-label="Close MAIA"
               title="Close (Esc)"
               className="absolute -top-2 -right-2 z-1 grid size-6 place-items-center rounded-full bg-background focus-visible:outline-2 focus-visible:outline-primary"
             >

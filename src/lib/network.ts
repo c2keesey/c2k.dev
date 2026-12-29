@@ -23,10 +23,10 @@ export function edgesByProject(projects: Project[], edges: EdgeSpec[]): Record<s
   return map;
 }
 
-/** "22 SYSTEMS NOMINAL", or "15/22 NOMINAL" when some are not online. */
+/** "22 ONLINE", or "15/22 ONLINE" when some are not online. */
 export function nominalSummary(projects: Project[]): string {
   const online = projects.filter((p) => p.status === 'ONLINE').length;
   return online === projects.length
-    ? `${projects.length} SYSTEMS NOMINAL`
-    : `${online}/${projects.length} NOMINAL`;
+    ? `${projects.length} ONLINE`
+    : `${online}/${projects.length} ONLINE`;
 }

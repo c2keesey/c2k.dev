@@ -135,17 +135,17 @@ export function LightningCloudShowcase() {
       cardClassName="border-[rgba(100,120,180,0.12)]"
     >
       <ShowcaseHeader
-        name="LightningCloud"
+        name="Lightning Cloud"
         nameClassName="text-[rgba(200,210,255,0.9)] warm:text-[rgba(var(--tint),0.9)]"
         badge="hardware"
       />
-      <ShowcaseTagline>LED lightning cloud</ShowcaseTagline>
+      <ShowcaseTagline>My first FastLED project</ShowcaseTagline>
       <ShowcaseText>
-        A cloud that makes its own lightning. Four WS2812 strips, and bolts generated at runtime with
-        branching forks, strobe and fade. No animation files, just an ESP32 doing math.
+        I wanted a lamp that could do thunderstorms. Each time the ESP32 draws a bolt,
+        it picks where the branches split, then flashes the LEDs and lets them fade.
       </ShowcaseText>
 
-      <ShowcasePhoto src="/lightning-cloud.gif" alt="Lightning cloud in action" />
+      <ShowcasePhoto src="/lightning-cloud.gif" alt="Lightning flashing inside the cloud lamp" />
 
       <div className="mb-3 overflow-hidden rounded-lg border bg-overlay">
         <canvas ref={canvas} className="block h-[120px] w-full" />
@@ -154,13 +154,13 @@ export function LightningCloudShowcase() {
       <TechStack items={['C++', 'Arduino', 'FastLED', 'ESP32', 'WS2812']} />
 
       <ShowcaseFooter>
-        <Badge variant="note">hand-written · 2021 · pre-LLM</Badge>
+        <Badge variant="note">Built in 2021</Badge>
         <div className="flex flex-wrap gap-x-4 gap-y-2">
           <ShowcaseLink href="https://www.reddit.com/r/FastLED/comments/pptclq/my_first_fastled_project_lightning_cloud_with_4/">
-            see it on r/FastLED ↗
+            Watch the lamp on r/FastLED ↗
           </ShowcaseLink>
           <ShowcaseLink href="https://github.com/c2keesey/LightningCloud">
-            github/LightningCloud ↗
+            Firmware on GitHub ↗
           </ShowcaseLink>
         </div>
       </ShowcaseFooter>

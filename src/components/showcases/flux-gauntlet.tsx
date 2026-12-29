@@ -17,20 +17,20 @@ import {
 } from './kit';
 
 const EFFECTS: { id: FluxEffect; title: string }[] = [
-  { id: 'blast', title: 'Ring-by-ring expanding pulse' },
-  { id: 'lightning', title: 'Jagged bolt with flash' },
-  { id: 'fire', title: 'Heat simulation' },
-  { id: 'firework', title: 'Particle explosion' },
-  { id: 'casimir', title: 'Ring segments paint & erase' },
-  { id: 'twinkle', title: 'Fading stars' },
-  { id: 'pew', title: 'Projectile shot' },
+  { id: 'blast', title: 'Send a pulse down the rings' },
+  { id: 'lightning', title: 'Flash a lightning bolt' },
+  { id: 'fire', title: 'Simulate flames' },
+  { id: 'firework', title: 'Set off a firework' },
+  { id: 'casimir', title: 'Light up sections of each ring in turn' },
+  { id: 'twinkle', title: 'Fade individual lights in and out' },
+  { id: 'pew', title: 'Shoot a point of light' },
 ];
 
 const SPECS = [
   ['300', 'LEDs'],
   ['5', 'buttons'],
-  ['15+', 'effects'],
-  ['ESP32', 'brain'],
+  ['16', 'rings'],
+  ['ESP32', 'controller'],
 ];
 
 export function FluxGauntletShowcase() {
@@ -57,16 +57,15 @@ export function FluxGauntletShowcase() {
         badge="wearable"
         badgeClassName="text-[rgba(var(--ember-text),0.9)] warm:bg-[rgba(var(--tint),0.1)] warm:text-[rgba(var(--ember-text),0.85)]"
       />
-      <ShowcaseTagline>Wearable LED instrument</ShowcaseTagline>
+      <ShowcaseTagline>300 LEDs in 16 rings</ShowcaseTagline>
       <ShowcaseText>
-        300 WS2812 LEDs on my forearm, plus a button per finger, a rotary encoder and an OLED. The
-        LEDs are addressed as a 3D cylinder rather than a strip, so blasts and fire rings travel
-        around the arm. 15+ effects, switchable mid-song.
+        I address each LED by ring number and position around the ring.
+        Try Blast to send a pulse down my arm or Lightning to wrap a bolt around it.
       </ShowcaseText>
 
       <ShowcasePhoto
         src="/flux-gauntlet.gif"
-        alt="Flux Gauntlet in action"
+        alt="LED rings lit up around my forearm"
         className="border-[rgba(var(--tint),0.15)]"
       />
 
@@ -117,13 +116,13 @@ export function FluxGauntletShowcase() {
 
       <ShowcaseFooter>
         <Badge variant="note" className="text-[rgba(var(--ember-text),0.5)]">
-          hand-written · 2024
+          Built in 2024
         </Badge>
         <ShowcaseLink
           href="https://github.com/c2keesey/Flux-Gauntlet"
           className="text-[rgba(var(--ember-text),0.5)] hover:text-[rgba(var(--ember-text),0.9)] warm:hover:text-[rgba(var(--ember-text),1)]"
         >
-          github.com/c2keesey/Flux-Gauntlet ↗
+          Firmware on GitHub ↗
         </ShowcaseLink>
       </ShowcaseFooter>
     </ShowcaseShell>

@@ -138,8 +138,8 @@ function Tower({
 }) {
   const newest = flights.toReversed();
   const groups = [
-    { label: 'In flight', items: newest.filter((f) => !landed(f)) },
-    { label: 'Landed', items: newest.filter(landed) },
+    { label: 'In progress', items: newest.filter((f) => !landed(f)) },
+    { label: 'Live', items: newest.filter(landed) },
   ];
   const voice = shipped('voice');
   const done = groups[1].items.length === flights.length;
@@ -147,7 +147,7 @@ function Tower({
   return (
     <>
       <div className="rounded-xl border border-(--p-line) bg-(--p-card) p-1.5">
-        <span className="block px-1 pb-1 text-[0.55rem] font-semibold">Send work</span>
+        <span className="block px-1 pb-1 text-[0.55rem] font-semibold">Request a change</span>
         <div className="flex min-h-11 items-end gap-1 rounded-[10px] border border-(--p-line) p-1 pl-2">
           <span className="min-w-0 flex-1 self-center text-[0.68rem] leading-[1.3]">
             {draft && <Scramble key={draft.id} text={draft.ask} delay={150} />}
@@ -193,7 +193,7 @@ function Tower({
   );
 }
 
-const QUESTION = 'How are my requests doing?';
+const QUESTION = 'What’s still in progress?';
 const WORD_MS = 90;
 
 /** Ask, and the answer streams in a word at a time from where the flights are now. */
@@ -351,7 +351,7 @@ export function Phone({
   return (
     <div
       role="group"
-      aria-label="A small working model of Agent Console"
+      aria-label="Agent Console demo"
       className={cn(
         'flex flex-col overflow-hidden rounded-[26px] border border-(--p-line) bg-(--p-bg) text-(--p-ink) shadow-[0_0_0_4px_#1b1b20,0_0_0_5px_rgba(255,255,255,0.14),0_18px_40px_-18px_rgba(0,0,0,0.8)] transition-colors duration-700',
         className,

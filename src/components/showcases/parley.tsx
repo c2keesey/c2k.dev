@@ -64,7 +64,7 @@ export function ParleyShowcase() {
     <ShowcaseShell tint="59, 130, 246" className={INKS}>
       <ShowcaseHeader name="Parley" badge="open source" />
       <div className="mb-2 flex items-center justify-between gap-4">
-        <ShowcaseTagline className="mb-0">Three Claude Code sessions, one voice.</ShowcaseTagline>
+        <ShowcaseTagline className="mb-0">Talking to Claude Code</ShowcaseTagline>
         <div className="flex shrink-0 gap-2">
           <SoundToggle sound={state.sound} onClick={() => loop.toggleSound()} />
           <PauseToggle paused={state.paused} onClick={() => loop.togglePause()} />
@@ -74,9 +74,9 @@ export function ParleyShowcase() {
         {NOW[state.mode]}
       </ShowcaseText>
       <p className="sr-only">
-        A demo on a loop. Three sessions finish and their replies are read aloud one at a time. You
-        say “okay computer” to interrupt and dictate an answer, “send it” to type it into the
-        session, and “stop talking” to skip a reply.
+        In this recording, Parley reads replies from three Claude Code sessions in turn.
+        “Okay computer” starts dictation, “send it” submits the answer and “stop talking”
+        skips a reply.
       </p>
 
       <div className="grid grid-cols-3 gap-2" aria-hidden="true">
@@ -101,13 +101,13 @@ export function ParleyShowcase() {
 
       <ShowcaseFooter className="mt-4">
         <span className="text-[0.7rem] text-fg-tertiary">
-          Recorded demo. Your mic stays off.
+          Recorded conversation
         </span>
         <ShowcaseLink
           href="https://github.com/c2keesey/parley"
           className="text-[0.7rem] text-[rgba(var(--checkout),0.85)] hover:text-[rgb(var(--checkout))]"
         >
-          github/parley ↗
+          Source on GitHub ↗
         </ShowcaseLink>
       </ShowcaseFooter>
     </ShowcaseShell>
@@ -119,19 +119,19 @@ const FOCUS =
 
 /** What is happening, in a sentence. */
 const NOW: Record<Snapshot['mode'], string> = {
-  idle: 'Finished sessions read their replies aloud.',
-  speaking: 'Replies wait in line, one voice at a time.',
-  waking: '“Okay computer” pauses it and opens the mic.',
-  listening: 'You dictate your answer. The line waits.',
-  sending: '“Send it” types your answer into Claude Code.',
+  idle: 'I’ve got three sessions running.',
+  speaking: 'Parley reads each reply as the others wait.',
+  waking: 'I say “okay computer” to cut in.',
+  listening: 'Now I can dictate a reply.',
+  sending: '“Send it” sends my reply to this session.',
   stopping: '“Stop talking” skips to the next reply.',
 };
 
 const SOUND_LABEL: Record<Sound, string> = {
-  off: 'Turn sound on',
-  loading: 'Loading sound',
-  on: 'Sound is on',
-  failed: 'Sound failed, retry',
+  off: 'Listen',
+  loading: 'Loading…',
+  on: 'Mute',
+  failed: 'Retry audio',
 };
 
 function SoundToggle({ sound, onClick }: { sound: Sound; onClick: () => void }) {
@@ -163,7 +163,7 @@ function PauseToggle({ paused, onClick }: { paused: boolean; onClick: () => void
       size="none"
       type="button"
       onClick={onClick}
-      aria-label={paused ? 'Play' : 'Pause'}
+      aria-label={paused ? 'Resume conversation' : 'Pause conversation'}
       className={cn(
         'grid size-[1.9rem] place-items-center rounded-full border border-[rgba(var(--you),0.2)] text-fg-tertiary transition-[background,color] hover:bg-[rgba(var(--you),0.08)] hover:text-fg-secondary',
         FOCUS,
@@ -235,7 +235,7 @@ function Caption({ caption, spoken }: Snapshot) {
         </p>
       ) : (
         <p className="text-fg-tertiary">
-          All three are working. Nobody is talking yet.
+          Waiting for the first reply…
         </p>
       )}
     </div>

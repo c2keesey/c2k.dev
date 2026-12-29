@@ -20,10 +20,10 @@ export function DotfilesShowcase() {
         badge="config"
         badgeClassName="bg-purple-bg text-purple"
       />
-      <ShowcaseTagline>Developer environment as code</ShowcaseTagline>
+      <ShowcaseTagline>How I set up a new machine</ShowcaseTagline>
       <ShowcaseText className="mb-4">
-        Shell, editor, Claude Code setup, custom tools. All of it lives in one repo and gets
-        symlinked into place, so a new machine is a git clone and one script.
+        I link my settings back to this repo. When I change a shortcut or teach Claude a new
+        command, I can pull that change on my other machines.
       </ShowcaseText>
 
       <Collapsible className="contents">
@@ -39,7 +39,7 @@ export function DotfilesShowcase() {
                 <span className="font-mono text-[0.65rem] font-semibold text-fg-secondary">
                   skills
                 </span>
-                <span className="font-mono text-[0.55rem] text-fg-quaternary">slash commands</span>
+                <span className="font-mono text-[0.55rem] text-fg-quaternary">See my slash commands</span>
               </div>
             </Button>
           </CollapsibleTrigger>
@@ -61,7 +61,7 @@ export function DotfilesShowcase() {
           href="https://github.com/c2keesey/dotfiles"
           className="text-purple-dim hover:text-purple"
         >
-          github.com/c2keesey/dotfiles ↗
+          My dotfiles on GitHub ↗
         </ShowcaseLink>
       </ShowcaseFooter>
     </ShowcaseShell>

@@ -12,7 +12,7 @@ const hold = (page) =>
   });
 const expand = async (page, root) => {
   await hold(page);
-  await root.getByText('tap to explore').click();
+  await root.getByText(/tap to explore|What the numbers mean/).click();
 };
 
 export default showcase('statusline', '#sl-showcase', {
@@ -25,7 +25,7 @@ export default showcase('statusline', '#sl-showcase', {
     tooltip: {
       steps: async (page, root) => {
         await hold(page);
-        await root.getByText('~/repos/c2k.dev').hover();
+        await root.getByText(/~\/(repos\/c2k\.dev|projects\/site)/).hover();
       },
     },
   },

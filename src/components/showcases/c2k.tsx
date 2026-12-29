@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useSiteData } from '@/hooks/use-site-data';
-import { timeAgo } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import {
   ShowcaseFooter,
@@ -17,8 +16,8 @@ const DOT = { fill: 'currentColor', stroke: 'none' } as const;
 
 const PAGES: { name: string; desc: string; icon: ReactNode }[] = [
   {
-    name: 'Home',
-    desc: 'My name decodes in on load, then a quote, whatever I pushed most recently, how the machine serving this page is holding up, and a piece of MAIA.',
+    name: 'Swells',
+    desc: 'Drag the timeline a week ahead to see when today’s work reaches Ocean Beach.',
     icon: (
       <>
         <circle cx="8" cy="8" r="2" {...DOT} />
@@ -29,7 +28,7 @@ const PAGES: { name: string; desc: string; icon: ReactNode }[] = [
   },
   {
     name: 'Projects',
-    desc: 'Every project as a node on a map. Click one to open it, click again for the full thing. The lines between them are real connections.',
+    desc: 'Zoom in to see how my projects are related. I connected the keyboard to the gauntlet because I soldered both by hand.',
     icon: (
       <>
         <line x1="8" y1="4" x2="4" y2="10" />
@@ -44,60 +43,9 @@ const PAGES: { name: string; desc: string; icon: ReactNode }[] = [
 ];
 
 const FEATURES = [
-  'Text scramble/decode animations — characters resolve through random glyphs',
-  'Glassmorphic design — frosted glass cards, radial vignette, SVG glow filters',
-  'Statusline showcase — my Codex status line, each segment explained on hover',
-  'Mobile swipe nav — pill-shaped bottom bar with animated icon states',
-];
-
-/** The way a page load travels, visitor first. */
-const HOSTING: { name: string; desc: string }[] = [
-  {
-    name: 'Cloudflare',
-    desc: 'Your request lands on their edge first. It is the only address c2k.page has.',
-  },
-  {
-    name: 'Tunnel',
-    desc: 'cloudflared dials out from my side and requests come back down that connection. No open ports, nothing forwarded.',
-  },
-  {
-    name: 'Container',
-    desc: 'Astro on Bun in a Linux container I run, listening on loopback only. systemd brings it back if it falls over.',
-  },
-  {
-    name: 'Agent Console',
-    desc: 'Runs in the same container and writes its readings to a file once a minute. The site only ever reads that file. If the readings stop, the page still loads and says so.',
-  },
-];
-
-const CONSOLE = 'Agent Console';
-
-const CONNECTIONS: { name: string; route: string; desc: string }[] = [
-  {
-    name: 'Conductor',
-    route: 'CORE STACK',
-    desc: 'Orchestrates agent-deck sessions that build and deploy this site. Every feature starts as a conductor task.',
-  },
-  {
-    name: 'Agent Deck',
-    route: 'AUTOMATION',
-    desc: 'Claude Code sessions in managed terminals. Each feature branch gets its own worktree so nothing steps on anything.',
-  },
-  {
-    name: 'Beads',
-    route: 'AUTOMATION',
-    desc: 'Git-backed issue tracker. Tasks, bugs, and features for this site are tracked as beads with dependency chains.',
-  },
-  {
-    name: CONSOLE,
-    route: 'AUTOMATION',
-    desc: 'Watches the container this page is served from. The CPU, memory, service and cron numbers here are its readings.',
-  },
-  {
-    name: 'Dotfiles',
-    route: 'CONFIG',
-    desc: 'Claude settings, skills, hooks, shell config. Symlinked out of one repo so every machine matches.',
-  },
+  'I group up to ten commits on the same project into a wave. More commits make a thicker line.',
+  'I use readings from buoys off San Francisco for the swell direction and the time between waves.',
+  'The shallow parts slow a wave down first. That’s why the lines bend as they get closer to shore.',
 ];
 
 function SectionLabel({ children }: { children: string }) {
@@ -108,7 +56,7 @@ function SectionLabel({ children }: { children: string }) {
   );
 }
 
-/** Small copy of the site nav that steps through the pages, or follows the mouse. */
+/** Alternate between the chart and project notes, or follow the mouse. */
 function MiniNav({ active, onSelect }: { active: number; onSelect: (i: number) => void }) {
   const links = useRef<HTMLDivElement>(null);
   const paused = useRef(false);
@@ -168,31 +116,12 @@ function Dots() {
 
 const BOX_DOT = { green: 'bg-[#22c55e]', yellow: 'bg-[#eab308]', red: 'bg-[#ef4444]' };
 
-/** What was pushed to last */
-function BuildingRow() {
-  const { activity } = useSiteData();
-  const latest = activity?.latest;
-  if (activity !== undefined && !latest) return null;
-
-  return (
-    <div>
-      <span className="size-[5px] shrink-0 animate-[c2k-pulse_2s_ease-in-out_infinite] rounded-full bg-purple" />
-      <span className="min-w-0 truncate text-fg-quaternary">
-        currently building
-        {latest && <span className="text-fg-tertiary"> {latest.name}</span>}
-        {latest && ` · ${timeAgo(latest.pushedAt)}`}
-      </span>
-      {activity === undefined && <Dots />}
-    </div>
-  );
-}
-
 /** The machine serving this page, as /api/status last reported it. */
 function BoxRow() {
   const { link, status } = useSiteData();
   const parts = ['this server'];
-  if (link === 'offline') parts.push('no readings');
-  else if (link === 'lost') parts.push('no answer');
+  if (link === 'offline') parts.push('stats unavailable');
+  else if (link === 'lost') parts.push('couldn’t load stats');
   else if (status) {
     const { running, total } = status.services;
     parts.push(`${running === total ? total : `${running}/${total}`} services`);
@@ -216,21 +145,19 @@ function BoxRow() {
 
 export function C2kShowcase() {
   const [page, setPage] = useState(0);
-  const { link } = useSiteData();
 
   return (
     <ShowcaseShell tint="168, 85, 247" className="mb-0" cardClassName="border-glass-border">
       <ShowcaseHeader
-        name="C2K.page"
+        name="c2k.page"
         nameClassName="font-heading font-extrabold text-foreground text-sunset"
         badge="this site"
         badgeClassName="bg-purple-bg text-purple"
       />
-      <ShowcaseTagline>System monitor for my life</ShowcaseTagline>
+      <ShowcaseTagline>My git history on a surf map</ShowcaseTagline>
       <ShowcaseText className="mb-4">
-        The public readout of everything I run. Astro SSR in a Linux container I run myself, out
-        through a Cloudflare Tunnel. No templates and no generic project cards: every showcase on this page is
-        its own component.
+        I live in the Outer Sunset. Each wave on the map
+        starts when I commit code and takes a week to reach the beach.
       </ShowcaseText>
 
       <MiniNav active={page} onSelect={setPage} />
@@ -265,7 +192,7 @@ export function C2kShowcase() {
         ))}
       </div>
 
-      <SectionLabel>FEATURES</SectionLabel>
+      <SectionLabel>How I draw the waves</SectionLabel>
       <div className="mb-5 flex flex-col gap-[0.4rem]">
         {FEATURES.map((text) => (
           <div key={text} className="flex items-start gap-2">
@@ -275,64 +202,23 @@ export function C2kShowcase() {
         ))}
       </div>
 
-      <SectionLabel>HOW IT REACHES YOU</SectionLabel>
-      <ol className="mb-5 flex flex-col">
-        {HOSTING.map(({ name, desc }) => (
-          <li
-            key={name}
-            className="relative pb-3 pl-[0.9rem] before:absolute before:top-[0.6rem] before:bottom-[-0.35rem] before:left-[2px] before:w-px before:bg-[rgba(168,85,247,0.25)] last:pb-0 last:before:hidden"
-          >
-            <span className="absolute top-[0.35rem] left-0 size-[5px] rounded-full bg-purple" />
-            <span className="block font-mono text-[0.7rem] leading-[1rem] font-semibold text-fg-secondary">
-              {name}
-            </span>
-            <p className="text-[0.65rem] leading-[1.4] text-fg-quaternary">{desc}</p>
-          </li>
-        ))}
-      </ol>
-
-      <SectionLabel>SYSTEM CONNECTIONS</SectionLabel>
-      <div className="mb-5 flex flex-col gap-2">
-        {CONNECTIONS.map(({ name, route, desc }) => (
-          <div key={name} className="rounded-md border bg-overlay px-[0.65rem] py-2">
-            <div className="mb-[0.2rem] flex items-center gap-[0.4rem]">
-              <span
-                className={cn(
-                  'size-[5px] shrink-0 rounded-full',
-                  name === CONSOLE && link !== 'online'
-                    ? 'bg-orange shadow-[0_0_4px_rgba(249,115,22,0.4)]'
-                    : 'bg-green shadow-[0_0_4px_var(--green-glow)]',
-                )}
-              />
-              <span className="font-mono text-[0.7rem] font-semibold text-fg-secondary">{name}</span>
-              <span className="ml-auto rounded-xs bg-code px-[0.35rem] py-[0.05rem] font-mono text-[0.5rem] tracking-[0.06em] text-fg-quaternary uppercase">
-                {route}
-              </span>
-            </div>
-            <p className="pl-[0.9rem] text-[0.65rem] leading-[1.4] text-fg-quaternary">{desc}</p>
-          </div>
-        ))}
-      </div>
-
-      <SectionLabel>LIVE STATUS</SectionLabel>
+      <SectionLabel>Where the site runs</SectionLabel>
+      <ShowcaseText>
+        I run Astro in a Linux container behind a Cloudflare Tunnel. Agent Console checks
+        the machine once a minute.
+      </ShowcaseText>
       <div className="mb-4 flex flex-col gap-[0.3rem] rounded-lg border bg-overlay px-[0.8rem] py-[0.6rem] font-mono text-[0.7rem] *:flex *:items-center *:gap-2">
-        <div>
-          <span className="font-bold text-sunset">C2K</span>
-          <span className="text-fg-quaternary">CTO, context engineer</span>
-        </div>
-        <BuildingRow />
         <BoxRow />
       </div>
 
       <TechStack items={['Astro', 'TypeScript', 'Bun', 'Cloudflare', 'Tailscale', 'Canvas']} />
 
       <ShowcaseFooter className="flex-nowrap gap-0">
-        <span className="font-mono text-[0.6rem] text-fg-quaternary">self-hosted SSR</span>
         <ShowcaseLink
           href="https://c2k.page"
           className="text-purple-dim hover:text-purple"
         >
-          c2k.page ↗
+          Open the chart ↗
         </ShowcaseLink>
       </ShowcaseFooter>
     </ShowcaseShell>

@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 
+import { METADATA } from '@/lib/metadata';
+
 /** The home page is one chart. Out on the water, or zoomed in on the project web. */
 export type View = 'water' | 'web';
 
@@ -35,6 +37,12 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     window.addEventListener('popstate', read);
     return () => window.removeEventListener('popstate', read);
   }, []);
+
+  useEffect(() => {
+    if (!view) return;
+    document.title = METADATA[view].title;
+    document.querySelector('meta[name="description"]')?.setAttribute('content', METADATA[view].description);
+  }, [view]);
 
   const go = useCallback((next: View) => {
     if (next === readPath()) return setView(next);

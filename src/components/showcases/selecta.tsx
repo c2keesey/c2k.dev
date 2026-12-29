@@ -31,12 +31,12 @@ function lineFor({ phase, current, next, replay, joins }: MixView) {
   const title = (song: number) => SONGS[song].title;
   if (phase === 'replay' && replay !== null) {
     const { from, to } = joins[replay];
-    return `Going back over ${title(from)} into ${title(to)}.`;
+    return `Replaying the transition from ${title(from)} to ${title(to)}.`;
   }
-  if (phase === 'done') return 'That’s the end of the mix. It’s saved, and a new one is about to start.';
+  if (phase === 'done') return 'Starting a new mix…';
   if (phase === 'blending') return `Mixing into ${title(current)}.`;
-  if (phase === 'loaded' && next !== null) return `${title(next)} is up next. You can still pick another one.`;
-  return `${title(current)} is playing. Pick the next song, or it goes with the best match.`;
+  if (phase === 'loaded' && next !== null) return `${title(next)} is next. You can still switch tracks.`;
+  return 'Pick the next track or let Selecta choose one.';
 }
 
 export function SelectaShowcase() {
@@ -78,11 +78,11 @@ export function SelectaShowcase() {
       <ShowcaseHeader
         name="Selecta"
         nameClassName="text-[rgb(var(--amber))]"
-        badge="mac app"
+        badge="Mac app"
         badgeClassName="bg-[rgba(var(--amber),0.14)] text-[rgb(var(--amber))]"
       />
       <div className="mb-1 flex items-center justify-between gap-4">
-        <ShowcaseTagline className="mb-0">Rekordbox felt old, so I’m building my own.</ShowcaseTagline>
+        <ShowcaseTagline className="mb-0">Mixing by key and tempo</ShowcaseTagline>
         <PauseToggle paused={view.paused} onClick={mix.togglePause} />
       </div>
       <ShowcaseText className="mb-3 min-h-[1.5em] max-md:min-h-[3em]">
@@ -96,8 +96,8 @@ export function SelectaShowcase() {
       </div>
 
       <div className="mt-4 mb-1 flex justify-between gap-3 font-mono text-[0.65rem] text-fg-tertiary">
-        <span className="truncate">Best to play after {SONGS[current].title}</span>
-        <span className="max-md:hidden">how well it fits</span>
+        <span className="truncate">After {SONGS[current].title}</span>
+        <span className="max-md:hidden">Match</span>
       </div>
       <ul className="relative" style={{ height: ranked.length * ROW }}>
         {SONGS.map((song, i) => {
@@ -118,9 +118,9 @@ export function SelectaShowcase() {
       </ul>
 
       <div className="mt-3 mb-1.5 flex justify-between gap-3 font-mono text-[0.65rem] text-fg-tertiary">
-        <span>This mix so far</span>
+        <span>Mix history</span>
         <span className={cn('transition-opacity', joins.length === 0 && 'opacity-0')}>
-          Pick a transition to see it again
+          Replay a transition
         </span>
       </div>
       <div className="relative overflow-hidden rounded-lg border border-[rgba(var(--ink),0.12)]">
@@ -131,7 +131,7 @@ export function SelectaShowcase() {
             type="button"
             onClick={() => mix.replay(i)}
             aria-pressed={view.replay === i}
-            aria-label={`See ${SONGS[from].title} into ${SONGS[to].title} again`}
+            aria-label={`Replay the transition from ${SONGS[from].title} to ${SONGS[to].title}`}
             title={`${SONGS[from].title} into ${SONGS[to].title}`}
             style={{ left: `${(start / TAPE) * 100}%`, width: `${((end - start) / TAPE) * 100}%` }}
             className={cn(
@@ -168,11 +168,11 @@ function DeckRow({ deck, view }: { deck: 0 | 1; view: MixView }) {
             <Decoded text={song.title} className="truncate text-[0.8rem] font-semibold text-[rgb(var(--legend))]" />
             <span className="truncate max-md:hidden">{song.artist}</span>
           </span>
-          <span className="tabular-nums">{bpmText(view.bpm)}</span>
+          <span className="tabular-nums">{bpmText(view.bpm)} BPM</span>
           <Key name={song.key} light={0.78} />
         </>
       ) : (
-        <span>nothing loaded</span>
+        <span>Empty deck</span>
       )}
     </div>
   );

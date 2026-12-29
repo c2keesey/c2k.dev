@@ -22,7 +22,7 @@ function Meter({
 }) {
   return (
     <div className="flex items-center gap-[0.4rem]">
-      <span className="min-w-10 text-right font-mono text-[0.625rem] tracking-[0.1em] text-fg-tertiary">
+      <span className="min-w-16 text-right font-mono text-[0.625rem] tracking-[0.1em] text-fg-tertiary">
         {label}
       </span>
       <Progress className="flex-1" value={percent} tint={tint} aria-label={label} />
@@ -55,11 +55,11 @@ function PushRate() {
 
   return (
     <div className="group/rate relative flex items-center gap-2">
-      <span className="min-w-10 text-right font-mono text-[0.625rem] tracking-[0.1em] text-fg-tertiary">
-        PPD
+      <span className="min-w-16 text-right font-mono text-[0.625rem] tracking-[0.1em] text-fg-tertiary">
+        PUSHES/DAY
       </span>
       <span className="font-mono text-[0.75rem] font-semibold text-[rgba(249,115,22,0.6)]">
-        {activity ? Math.round((activity.totalPushes ?? 0) / 7) : '--'}
+        {activity?.totalPushes != null ? Math.round(activity.totalPushes / 7) : '--'}
       </span>
       <svg className="h-3 w-[42px] shrink-0" viewBox="0 0 42 12" preserveAspectRatio="none">
         {points && (
@@ -76,8 +76,9 @@ function PushRate() {
         )}
       </svg>
       <div className="pointer-events-none absolute top-[calc(100%+0.5rem)] right-0 z-20 min-w-[200px] transform-[translateY(-4px)] rounded-md border border-hud-tooltip-border bg-node-expanded px-[0.6rem] py-2 opacity-0 backdrop-blur-[12px] transition-[opacity,transform] ease-out group-hover/rate:pointer-events-auto group-hover/rate:transform-[translateY(0)] group-hover/rate:opacity-100">
-        <div className="mb-2 font-mono text-[0.625rem] tracking-[0.15em] text-fg-tertiary">PUSHES / 7D</div>
+        <div className="mb-2 font-mono text-[0.625rem] tracking-[0.15em] text-fg-tertiary">PUSHES IN THE LAST 7 DAYS</div>
         <div className="flex items-end gap-1">
+          {!daily && <span>{activity === undefined ? 'Loading…' : 'Push history unavailable'}</span>}
           {daily &&
             lastWeek().map((day, i) => {
               const today = i === 6;
@@ -133,21 +134,21 @@ export function ResourceHud({ className }: { className?: string }) {
         value={cpu !== null ? `${Math.round(cpu)}%` : '--'}
       />
       <Meter
-        label="MEM"
+        label="RAM"
         tint="139, 92, 246"
         offline={offline}
         percent={memory ?? 0}
         value={memory !== null ? `${Math.round(memory)}%` : '--'}
       />
       <Meter
-        label="SVC"
+        label="SERVICES"
         tint={GREEN}
         offline={offline}
         percent={services ? share(services.running, services.total) : 0}
         value={services ? `${services.running}/${services.total}` : '--'}
       />
       <Meter
-        label="CRON"
+        label="JOBS"
         tint={fault ? RED : GREEN}
         offline={offline}
         fault={fault}

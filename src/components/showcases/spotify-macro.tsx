@@ -5,6 +5,7 @@ import { Decoded, PauseToggle, useDemoCanvas, useStepLoop } from './demo-kit';
 import {
   ShowcaseFooter,
   ShowcaseHeader,
+  ShowcaseLink,
   ShowcaseShell,
   ShowcaseTagline,
   ShowcaseText,
@@ -15,26 +16,30 @@ import {
   FOLDER_NAMES,
   GATE,
   nearest,
+  SONGS,
+  passing,
   type FolderId,
   type Song,
 } from './spotify-macro-library';
-import { lineFor, SorterLoop, type Line } from './spotify-macro-loop';
+import { SorterLoop, type Step } from './spotify-macro-loop';
 
 // One stain per folder, "r, g, b", shared by the canvas and the meters
 const INKS =
-  '[--night:192,132,252] [--dance:244,114,182] [--guitars:251,146,60] [--outdoors:74,222,128] [--focus:56,189,248] [--ink:240,240,244] [--ground:14,14,16] warm:[--night:126,34,206] warm:[--dance:190,24,93] warm:[--guitars:180,70,10] warm:[--outdoors:21,128,61] warm:[--focus:3,105,161] warm:[--ink:44,37,32] warm:[--ground:242,237,231]';
+  '[--alive:192,132,252] [--electronic:244,114,182] [--house:251,146,60] [--funk:74,222,128] [--rock:56,189,248] [--vibes:250,204,21] [--ink:240,240,244] [--ground:14,14,16] warm:[--alive:126,34,206] warm:[--electronic:190,24,93] warm:[--house:180,70,10] warm:[--funk:21,128,61] warm:[--rock:3,105,161] warm:[--vibes:146,86,0] warm:[--ink:44,37,32] warm:[--ground:242,237,231]';
 
-/** What is happening, in a sentence. */
-const NOW: Record<Line, string> = {
-  arrive: 'Every morning, the songs I liked land in New.',
-  listen: 'It reads the label, the tags and 30 seconds of sound.',
-  score: 'Every folder scores it. Getting in takes 75%.',
-  filed: 'One folder is sure, so in it goes.',
-  both: 'Two folders are sure, so it lives in both.',
-  held: 'Nobody is sure. It waits outside the closest folder.',
-  hand: 'I file that one by hand.',
-  learned: 'The next sort learned from it. Same artist, straight in.',
-};
+function caption({ kind, song, into }: Step) {
+  if (kind === 'arrive') return 'The songs I like on Spotify go into a playlist called New.';
+  if (kind === 'listen') return song.caption;
+  if (kind === 'score') {
+    const best = nearest(song.scores);
+    const leaders = FOLDER_IDS.filter((id) => song.scores[id] === song.scores[best]);
+    const names = leaders.map((id) => FOLDER_NAMES[id]).join(' and ');
+    const score = Math.round(song.scores[best] * 100);
+    return leaders.length > 1 ? `${names} tied at ${score}%.` : `${names} scored highest at ${score}%.`;
+  }
+  if (!into.length) return `Nothing reached ${GATE * 100}%, so ${song.title} stayed in New.`;
+  return `${song.title} went into ${into.map((id) => FOLDER_NAMES[id]).join(' and ')}.`;
+}
 
 export function SpotifyMacroShowcase() {
   const [loop] = useState(() => new SorterLoop());
@@ -42,23 +47,24 @@ export function SpotifyMacroShowcase() {
   const { kind, song } = step;
   const canvas = useDemoCanvas(loop, INK_NAMES, (view, still) => culture(view, loop, still));
 
-  const scored = kind === 'score' || kind === 'settle' || kind === 'hand';
+  const scored = kind === 'score' || kind === 'settle';
 
   return (
     <ShowcaseShell tint="34, 197, 94" className={INKS}>
       <ShowcaseHeader name="Spotify Macro" badge="automation" />
       <div className="mb-1 flex items-center justify-between gap-4">
-        <ShowcaseTagline className="mb-0">My library sorts itself.</ShowcaseTagline>
+        <ShowcaseTagline className="mb-0">Five songs from my Spotify library</ShowcaseTagline>
         <PauseToggle paused={paused} onClick={loop.togglePause} />
       </div>
       <ShowcaseText aria-hidden="true" className="mb-2 min-h-[1.5em] max-md:min-h-[3em]">
-        {NOW[lineFor(step)]}
+        {caption(step)}
       </ShowcaseText>
       <p className="sr-only">
-        A demo on a loop. Songs arrive in a playlist called New. For each one the sorter reads its
-        record label, its artist’s tags and 30 seconds of its sound, then scores it against five
-        folders. It is filed in every folder that scores it {GATE} or better. A song under that in
-        every folder waits to be filed by hand, and the next sort learns from where it was put.
+        The sorter puts each song in every folder that scores at least {GATE * 100}%.
+        {SONGS.map((track) => {
+          const folders = passing(track.scores).map((id) => FOLDER_NAMES[id]);
+          return ` ${track.title} by ${track.artist} ${folders.length ? 'went into ' + folders.join(' and ') : 'stayed in New'}.`;
+        })}
       </p>
 
       <canvas
@@ -69,23 +75,30 @@ export function SpotifyMacroShowcase() {
 
       <div aria-hidden="true">
         <NowSorting song={kind === 'arrive' ? null : song} heard={kind !== 'listen'} />
-        <div className="grid grid-cols-5 gap-3 max-md:gap-2">
+        <div className="grid grid-cols-3 gap-x-4 gap-y-2">
           {FOLDER_IDS.map((id, i) => (
-            <Meter
-              key={id}
-              id={id}
-              order={i}
-              score={scored ? song.scores[id] : null}
-              byHand={kind === 'hand' && id === nearest(song.scores)}
-            />
+            <Meter key={id} id={id} order={i} score={scored ? song.scores[id] : null} />
           ))}
         </div>
       </div>
 
-      <ShowcaseFooter className="mt-4">
+      <ShowcaseFooter className="mt-4 flex-col items-start">
         <span className="text-[0.7rem] text-fg-tertiary">
-          Made-up songs, real rules. My own library stays private.
+          I use a {GATE * 100}% cutoff for each folder and sort the rest by hand.
         </span>
+        <div className="flex flex-wrap gap-x-3 gap-y-1">
+          <span className="text-[0.7rem] text-fg-tertiary">Listen on Spotify</span>
+          {SONGS.map((track) => (
+            <ShowcaseLink
+              key={track.spotifyId}
+              href={`https://open.spotify.com/track/${track.spotifyId}`}
+              aria-label={`Listen to ${track.title} by ${track.artist} on Spotify`}
+              className="text-[0.7rem] text-[rgba(var(--tint),0.9)] warm:text-green-800"
+            >
+              {track.title} ↗
+            </ShowcaseLink>
+          ))}
+        </div>
       </ShowcaseFooter>
     </ShowcaseShell>
   );
@@ -94,11 +107,11 @@ export function SpotifyMacroShowcase() {
 /** The song on the stage and what the sorter reads about it. */
 function NowSorting({ song, heard }: { song: Song | null; heard: boolean }) {
   return (
-    <div className="mt-1 mb-4 flex min-h-[2.4rem] items-end justify-between gap-4 font-mono text-[0.7rem] leading-[1.5]">
+    <div className="mt-1 mb-4 flex min-h-[2.4rem] items-end justify-between gap-2 max-[380px]:text-[0.6rem] font-mono text-[0.7rem] leading-[1.5]">
       {song && (
         <>
           <div className="min-w-0">
-            <Decoded text={song.title} className="block truncate text-[0.8rem] text-fg-secondary" />
+            <Decoded text={song.title} className="block truncate text-[0.8rem] max-[380px]:text-[0.7rem] text-fg-secondary" />
             <span className="block truncate text-fg-tertiary">{song.artist}</span>
           </div>
           <div
@@ -109,10 +122,10 @@ function NowSorting({ song, heard }: { song: Song | null; heard: boolean }) {
             )}
           >
             <span className="block truncate">
-              <span className="opacity-60">label</span> {song.label}
+              <span className="opacity-60 max-[440px]:hidden">label</span> {song.label}
             </span>
             <span className="block truncate">
-              <span className="opacity-60">tags</span> {song.tags}
+              <span className="opacity-60 max-[440px]:hidden">tag</span> {song.tag}
             </span>
           </div>
         </>
@@ -126,12 +139,10 @@ function Meter({
   id,
   order,
   score,
-  byHand,
 }: {
   id: FolderId;
   order: number;
   score: number | null;
-  byHand: boolean;
 }) {
   const passes = score !== null && score >= GATE;
   return (
@@ -139,10 +150,10 @@ function Meter({
       style={{ '--folder': `var(--${id})` } as CSSProperties}
       className="min-w-0 font-mono text-[0.65rem] max-md:text-[0.55rem]"
     >
-      <div className="flex justify-between gap-1 whitespace-nowrap max-md:flex-col max-md:gap-0">
+      <div className="flex justify-between gap-1 whitespace-nowrap max-[380px]:flex-col max-[380px]:gap-0">
         <span className="truncate text-[rgb(var(--folder))]">{FOLDER_NAMES[id]}</span>
-        <span className={passes || byHand ? 'text-fg-secondary' : 'text-fg-tertiary'}>
-          {byHand ? 'by me' : (score?.toFixed(2).slice(1) ?? '\u00a0')}
+        <span className={passes ? 'text-fg-secondary' : 'text-fg-tertiary'}>
+          {score === null ? '\u00a0' : `${Math.round(score * 100)}%`}
         </span>
       </div>
       <div className="relative mt-1.5 h-[5px]">

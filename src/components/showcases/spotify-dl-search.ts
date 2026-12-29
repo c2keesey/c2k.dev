@@ -1,97 +1,102 @@
+import { SOLACE, STARLIGHT, type Song } from './spotify-macro-library';
 import { StepLoop } from './step-loop';
 
-// Two searches, each with the impostors spotify-dl turns away. The songs are
-// made up. The verdicts are not: spotify-dl's own resolver was run on these
-// titles, artists and lengths, and it refused and approved the same ones.
-
-/** What a match must get right, in the order the record's rings check it. */
-export const CHECKS = ['artist', 'length', 'version', 'title'] as const;
+// A selection from two saved matches. The rings show one reason for skipping
+// a recording, with an explicit version mismatch ahead of a time difference.
+export const CHECKS = ['artist', 'version', 'length', 'title'] as const;
 export type Check = (typeof CHECKS)[number];
 
-export interface Track {
+interface Track {
   title: string;
   artist: string;
   seconds: number;
 }
 
 export interface Candidate extends Track {
-  /** The first check it fails; the real one fails none */
   stops?: Check;
-  /** Why, in a word or two */
   verdict: string;
-  /** Why, in a sentence */
   line: string;
 }
 
-export interface Search {
-  wanted: Track;
+interface Search {
+  wanted: Track & Pick<Song, 'spotifyId'>;
   playlist: string;
   found: Candidate[];
 }
 
-const REAL = { verdict: 'match', line: 'Everything lines up. This is the one.' };
-
 const SEARCHES: Search[] = [
   {
-    wanted: { title: 'Long Horizon', artist: 'The Salt Canyon', seconds: 241 },
-    playlist: 'Trailhead',
+    wanted: { ...SOLACE, seconds: 217 },
+    playlist: 'Electronic',
     found: [
       {
-        title: 'Long Horizon',
-        artist: 'Paper Lanterns',
-        seconds: 239,
-        stops: 'artist',
-        verdict: 'a cover',
-        line: 'Right song, wrong band. That’s a cover.',
+        title: 'TERR Remix',
+        artist: SOLACE.artist,
+        seconds: 402,
+        stops: 'version',
+        verdict: 'remix',
+        line: 'The TERR remix runs 3 minutes and 5 seconds longer.',
       },
       {
-        title: 'Long Horizon',
-        artist: 'The Salt Canyon',
-        seconds: 193,
-        stops: 'length',
-        verdict: 'sped up',
-        line: 'Right band, but 48 seconds short. Somebody sped it up.',
+        title: 'Lastlings Remix',
+        artist: SOLACE.artist,
+        seconds: 355,
+        stops: 'version',
+        verdict: 'remix',
+        line: 'Lastlings remixed this one. I saved the original.',
       },
       {
-        title: 'Long Horizon (Live)',
-        artist: 'The Salt Canyon',
-        seconds: 246,
+        title: 'Live from Joshua Tree',
+        artist: SOLACE.artist,
+        seconds: 292,
         stops: 'version',
         verdict: 'live',
-        line: 'Right length, but it’s the live take.',
+        line: 'This is the live recording from Joshua Tree.',
       },
-      { title: 'Long Horizon', artist: 'The Salt Canyon', seconds: 242, ...REAL },
+      {
+        title: SOLACE.title,
+        artist: SOLACE.artist,
+        seconds: 218,
+        verdict: 'match',
+        line: 'The original runs just one second longer than Spotify lists.',
+      },
     ],
   },
   {
-    wanted: { title: 'Burning Avenue', artist: 'Neon Parade', seconds: 312 },
-    playlist: 'Peak time',
+    wanted: { ...STARLIGHT, seconds: 240 },
+    playlist: 'Rock',
     found: [
       {
-        title: 'Burning Avenue',
-        artist: 'Neon Parade',
-        seconds: 30,
+        title: 'AOL Session',
+        artist: STARLIGHT.artist,
+        seconds: 272,
         stops: 'length',
-        verdict: 'a preview',
-        line: 'Right band, but it’s only a 30-second preview.',
+        verdict: 'too long',
+        line: 'The AOL session runs 32 seconds longer.',
       },
       {
-        title: 'Burning Avenue (Cobalt Remix)',
-        artist: 'Neon Parade',
-        seconds: 315,
+        title: 'Live at Wembley',
+        artist: STARLIGHT.artist,
+        seconds: 254,
         stops: 'version',
-        verdict: 'a remix',
-        line: 'Right length, but it’s somebody’s remix.',
+        verdict: 'live',
+        line: 'The Wembley recording is close in length, but it’s live.',
       },
       {
-        title: 'Burning Evenings',
-        artist: 'Neon Parade',
-        seconds: 309,
-        stops: 'title',
-        verdict: 'another song',
-        line: 'So close. It’s a different song.',
+        title: 'Live in Rome',
+        artist: STARLIGHT.artist,
+        seconds: 268,
+        stops: 'version',
+        verdict: 'live',
+        line: 'Muse played this one at Rome’s Olympic Stadium.',
       },
-      { title: 'Burning Avenue', artist: 'Neon Parade', seconds: 312, ...REAL },
+      {
+        title: STARLIGHT.title,
+        artist: STARLIGHT.artist,
+        seconds: 244,
+        verdict: 'match',
+        line: 'The right version is four seconds longer than Spotify lists.',
+      },
     ],
   },
 ];

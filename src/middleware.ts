@@ -1,6 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { METADATA } from './lib/metadata';
 import { isPrivate } from './lib/env';
 
 const panelRoutes = new Set([
@@ -19,7 +20,12 @@ function getIndexHtml(): string {
 export const onRequest = defineMiddleware(async (context, next) => {
   // Serve index.html for panel routes — client JS handles panel switching
   if (panelRoutes.has(context.url.pathname)) {
-    return new Response(getIndexHtml(), {
+    const html = getIndexHtml();
+    const page = context.url.pathname === '/projects'
+      ? html.replace(METADATA.water.title, METADATA.web.title)
+            .replace(METADATA.water.description, METADATA.web.description)
+      : html;
+    return new Response(page, {
       status: 200,
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
