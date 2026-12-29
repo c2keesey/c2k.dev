@@ -1,19 +1,21 @@
 # /// script
 # dependencies = ["numpy", "tifffile", "scipy", "scikit-image", "pyshp"]
 # ///
-"""Build the home chart from public surveys: where the land stops, how deep the water is.
+"""Build the home chart from public surveys: where the land stops, how deep the water is, how
+high the hills are.
 
     uv run scripts/chart/seafloor.py
 
   Shoreline   NOAA CUSP, mean high water, surveyed at 1:24,000 or finer
   Depths      NOAA NCEI's DEM mosaic. Inside 122.75 W that is the 3 m coastal model (2022)
+  Hills       the same mosaic, which carries on over the land
   Lakes       US Census TIGER/Line area water
 
 Downloads are kept in the temp dir, so a second run is quick. Writes, into src/data/chart/:
   depth.bin        the grid the swell solver reads, gzipped: one byte a cell, 0 = land,
                    else 1 + 254 * sqrt(depth / 200 m)
-  seafloor.json    the drawing: coast and lake rings, fathom lines, a sounding grid, and the
-                   depth grid's size and corners
+  seafloor.json    the drawing: coast and lake rings, fathom lines, contours in feet, a sounding
+                   grid, and the depth grid's size and corners
 
 Positions are tens of meters east and north of Ocean Beach (37.76 N, 122.51 W).
 """
@@ -31,6 +33,12 @@ FATHOM = 1.8288
 #: Heights are NAVD 88, which is within 2 cm of the chart's zero (mean lower low water) here.
 #: Mean high water, where the shoreline is drawn, stands this far above it at the Golden Gate.
 HIGH_WATER = 1.61
+
+#: A contour every this many feet, as far as the map reaches: `BOUNDS` in chart/frame.ts, and a
+#: little over. The hills are worn smooth first, or their gullies would fill the map with ink.
+FEET = 200
+HILLS = {"west": -49, "east": 24, "south": -32, "north": 26}  # km from Ocean Beach
+WORN = 5
 
 DEM = "https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_all/ImageServer/exportImage"
 CUSP = "https://nsde.ngs.noaa.gov/downloads/N35W125.zip"
@@ -124,6 +132,24 @@ def area(ring):
     return abs(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1))) / 2
 
 
+def contours(z):
+    """Lines of equal height, by feet"""
+    east, north = (lambda km: LON0 + km * 1000 / M_LON), (lambda km: LAT0 + km * 1000 / M_LAT)
+    corners = [(east(HILLS["west"]), north(HILLS["north"])), (east(HILLS["east"]), north(HILLS["south"]))]
+    (r0, c0), (r1, c1) = np.round(cells(corners, 1)).astype(int)
+    land = ndimage.gaussian_filter(np.maximum(z[r0:r1, c0:c1], 0), WORN)
+    out = {}
+    for ft in range(FEET, int(land.max() / 0.3048), FEET):
+        lines = [
+            encode(measure.approximate_polygon(line, 0.8) + [r0, c0], 1)
+            for line in measure.find_contours(land, ft * 0.3048)
+            if len(line) * 20 > 1_200
+        ]
+        if lines:
+            out[ft] = lines
+    return out
+
+
 def main():
     z = heights()
     sea = reach_of_the_sea(z)
@@ -163,6 +189,8 @@ def main():
             if len(line) * 20 > (3_000 if fm <= 30 else 6_000)
         ]
 
+    hills = contours(z)
+
     # Soundings, in fathoms, on a coarse grid. The page thins them to fit.
     sound = []
     step = 60
@@ -186,11 +214,12 @@ def main():
     meta = {
         "cols": code.shape[1], "rows": code.shape[0],
         "west": west, "east": east, "south": south, "north": north,
-        "coast": coast, "lakes": lakes, "fathoms": fathoms, "soundings": sound,
+        "coast": coast, "lakes": lakes, "fathoms": fathoms, "contours": hills, "soundings": sound,
     }
     (OUT / "seafloor.json").write_text(json.dumps(meta, separators=(",", ":")))
     print(len(coast), "rings,", sum(len(c) // 2 for c in coast), "coast points;", len(lakes), "lakes;",
-          {f: sum(len(x) // 2 for x in v) for f, v in fathoms.items()}, len(sound) // 3, "soundings;",
+          {f: sum(len(x) // 2 for x in v) for f, v in fathoms.items()},
+          sum(len(x) // 2 for v in hills.values() for x in v), "contour points;", len(sound) // 3, "soundings;",
           (OUT / "depth.bin").stat().st_size // 1024, "KB of depths,",
           (OUT / "seafloor.json").stat().st_size // 1024, "KB of drawing")
 

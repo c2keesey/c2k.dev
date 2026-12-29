@@ -6,7 +6,7 @@ import { isWarmTheme } from '@/lib/theme';
 import { reducedMotion, useChart } from './chart-state';
 import { readField, solveField, type Field } from './field';
 import {
-  coast, fathoms, frameOf, fromLatLon, lakes, loadDepths, soundings, toMatrix, toPage, toPath, within,
+  coast, contours, fathoms, frameOf, fromLatLon, lakes, loadDepths, soundings, toMatrix, toPage, toPath, within,
   type Frame, type Rect,
 } from './frame';
 import { createLabels } from './labels';
@@ -17,6 +17,12 @@ import { createWater, LIT, type Water } from './water';
 
 const COAST = toPath(coast, true);
 const FATHOMS = Object.entries(fathoms).map(([fm, lines]) => ({ fm: Number(fm), d: toPath(lines) }));
+/** Every fifth contour is printed heavier, so a hill can be read at a glance */
+const isIndex = (feet: string) => Number(feet) % 1000 === 0;
+const CONTOURS = [false, true].map((index) => ({
+  index,
+  d: Object.entries(contours).filter(([ft]) => isIndex(ft) === index).map(([, lines]) => toPath(lines)).join(''),
+}));
 
 /** Typical for this coast, when no buoy answers */
 const USUAL = { from: 290, period: 13 };
@@ -479,11 +485,41 @@ function Border({ frame }: { frame: Frame }) {
   );
 }
 
-/** Land, its lakes and the names of places: printed over the swell */
-function Ashore({ layout: { frame, names, openLakes } }: { layout: Layout }) {
+/** How far out from a block the contours fade, px, and in how many steps */
+const FADE = 36;
+const STEPS = 9;
+
+/** Contours fade out under the name, the quote and the panels, so nothing is read through them */
+function OffType({ frame: { w, h }, blocks }: { frame: Frame; blocks: Rect[] }) {
+  return (
+    <mask id="off-type" maskUnits="userSpaceOnUse" x="0" y="0" width={w} height={h}>
+      <rect width={w} height={h} fill="white" />
+      {/* A stack of outlines, not a blur, which would cost far more to draw */}
+      {Array.from({ length: STEPS }, (_, i) => {
+        const out = FADE * (1 - i / STEPS);
+        return blocks.map((b) => (
+          <rect
+            key={`${i} ${b.x} ${b.y}`}
+            x={b.x - out}
+            y={b.y - out}
+            width={b.w + 2 * out}
+            height={b.h + 2 * out}
+            rx={out + 6}
+            fillOpacity={1 / (STEPS - i)}
+          />
+        ));
+      })}
+    </mask>
+  );
+}
+
+/** Land, its hills and lakes and the names of places: printed over the swell */
+function Ashore({ layout: { frame, blocks, names, openLakes } }: { layout: Layout }) {
+  const matrix = `matrix(${toMatrix(frame).join(' ')})`;
   return (
     <svg aria-hidden="true" className="absolute inset-0 size-full">
-      <g transform={`matrix(${toMatrix(frame).join(' ')})`} strokeLinejoin="round">
+      <OffType frame={frame} blocks={blocks} />
+      <g transform={matrix} strokeLinejoin="round">
         <path
           d={COAST}
           fillRule="evenodd"
@@ -492,6 +528,20 @@ function Ashore({ layout: { frame, names, openLakes } }: { layout: Layout }) {
           strokeWidth="1.1"
           vectorEffect="non-scaling-stroke"
         />
+      </g>
+      <g mask="url(#off-type)">
+        <g data-slot="contours" transform={matrix} fill="none" strokeLinejoin="round">
+          {CONTOURS.map(({ index, d }) => (
+            <path
+              key={String(index)}
+              d={d}
+              stroke={index ? 'var(--chart-hill-index)' : 'var(--chart-hill)'}
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+        </g>
+      </g>
+      <g transform={matrix} strokeLinejoin="round">
         <path
           d={openLakes}
           fill="var(--chart-lake)"
