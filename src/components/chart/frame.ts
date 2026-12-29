@@ -4,7 +4,7 @@ import seafloor from '@/data/chart/seafloor.json';
 import depthUrl from '@/data/chart/depth.bin?url';
 
 /** Positions on the ground are tens of meters east and north of Ocean Beach. */
-export const { coast, lakes, fathoms, soundings } = seafloor;
+export const { coast, lakes, fathoms, contours, soundings } = seafloor;
 const { cols, rows, west, east, south, north } = seafloor;
 
 /**
