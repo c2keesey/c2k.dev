@@ -145,6 +145,11 @@ On private repos, which had no names on the swells: "Show the names". The ones h
 ### Light mode (2026-12-26)
 > "after web is done. rebuild light mode"
 
+### The map, next round (2026-12-29)
+> "make name bigger so its more focal, remove the timeline thing and isntead have more of like a map legend fo rwhat the site is. the stesms on the land is duplicatous of the footer, remove it. make all the quotes fit better and change stylijng to be more map like font and quote style. add a location for my education in berkeley. find my resume"
+
+> "add light topo lines to the map too"
+
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
 
