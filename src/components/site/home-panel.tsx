@@ -4,6 +4,7 @@ import { ChartProvider } from '@/components/chart/chart-state';
 import { Clock } from '@/components/chart/clock';
 import { Company } from '@/components/chart/company';
 import { MAP } from '@/components/chart/frame';
+import { School } from '@/components/chart/school';
 import { Surf } from '@/components/chart/surf';
 import { SwellChart } from '@/components/chart/swell-chart';
 import { usePan } from '@/components/chart/use-pan';
@@ -120,6 +121,7 @@ function Water() {
         <Surf />
         <WebMark />
         <Company />
+        <School />
       </div>
     </div>
   );
