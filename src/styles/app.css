@@ -194,6 +194,8 @@
 @theme {
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-heading: 'Satoshi', 'Outfit', -apple-system, sans-serif;
+  /* Lettering on the map: roman on land, italic on water */
+  --font-map: 'Libre Caslon Text', 'Iowan Old Style', Georgia, serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
 
   /* The corner sizes the site uses. */
@@ -338,8 +340,32 @@
 /* They are swapped every frame, and a press on one that is gone by the time it is let go is
    lost. So presses land on what holds them. */
 .scramble-glyph,
-.scramble-idle {
+.scramble-idle,
+.scramble-stand {
   pointer-events: none;
+}
+/* The letter holds the place, and the glyph is drawn in the middle of it */
+.scramble-word {
+  display: inline-block;
+}
+.scramble-stand {
+  position: relative;
+  visibility: hidden;
+}
+.scramble-stand::after {
+  position: absolute;
+  inset: 0 -0.5em;
+  display: grid;
+  place-content: center;
+  visibility: visible;
+}
+.scramble-stand[data-glyph]::after {
+  content: attr(data-glyph);
+  @apply text-sunset;
+}
+.scramble-stand[data-idle]::after {
+  content: attr(data-idle);
+  opacity: 0.15;
 }
 
 /* Fixed to a place on the map: `--e` and `--n`, kilometers east and north of Ocean Beach */
@@ -347,6 +373,13 @@
   position: absolute;
   left: calc(var(--km) * (var(--n) - var(--south)));
   top: calc(var(--km) * (var(--e) - var(--west)));
+}
+
+/* The same, but standing on that place and growing up the page from it */
+@utility on-map-foot {
+  position: absolute;
+  left: calc(var(--km) * (var(--n) - var(--south)));
+  bottom: calc(100% - var(--km) * (var(--e) - var(--west)));
 }
 
 /* Type on a chart breaks the lines it crosses */
@@ -357,37 +390,6 @@
 @utility halo-land {
   paint-order: stroke fill;
   -webkit-text-stroke: 4px var(--chart-land);
-}
-
-/* The swell chart's clock: a needle over the landing bars */
-.chart-clock {
-  appearance: none;
-  background: none;
-  cursor: ew-resize;
-  touch-action: pan-y;
-  outline: none;
-}
-.chart-clock::-webkit-slider-thumb {
-  appearance: none;
-  width: 3px;
-  height: 36px;
-  border-radius: 2px;
-  background: var(--text);
-  box-shadow: 0 0 0 3px var(--bg);
-}
-.chart-clock::-moz-range-thumb {
-  width: 3px;
-  height: 36px;
-  border: 0;
-  border-radius: 2px;
-  background: var(--text);
-  box-shadow: 0 0 0 3px var(--bg);
-}
-.chart-clock:focus-visible::-webkit-slider-thumb {
-  background: var(--orange);
-}
-.chart-clock:focus-visible::-moz-range-thumb {
-  background: var(--orange);
 }
 
 /* A link to the web shows no water while the page is still waking up */

@@ -1,9 +1,9 @@
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { ChartProvider } from '@/components/chart/chart-state';
-import { Clock } from '@/components/chart/clock';
 import { Company } from '@/components/chart/company';
 import { MAP } from '@/components/chart/frame';
+import { Legend } from '@/components/chart/legend';
 import { Surf } from '@/components/chart/surf';
 import { SwellChart } from '@/components/chart/swell-chart';
 import { usePan } from '@/components/chart/use-pan';
@@ -15,10 +15,9 @@ import { Button } from '@/components/ui/button';
 import { idleText, scramble } from '@/lib/scramble';
 import { RotatingQuote } from './rotating-quote';
 import { PanelContext, Scramble } from './scramble';
-import { SystemsCard } from './systems-card';
 import { ThemeToggle } from './theme-toggle';
 
-const NAME = 'CHRISTOPHER CARSON KEESEY';
+const NAME = ['CHRISTOPHER', 'CARSON', 'KEESEY'];
 
 const LINKS = [
   { text: 'GitHub', href: 'https://github.com/c2keesey' },
@@ -26,21 +25,32 @@ const LINKS = [
   { text: 'LinkedIn', href: 'https://linkedin.com/in/c2keesey' },
 ];
 
+/** A line never starts with the dot */
+const TAGLINE = 'Outer Sunset, SF · Ridiculous output · Living in agreement with nature'.replaceAll(' ·', '\u00a0·');
+
 /** The name decodes on every load and on every way back out of the web. */
 function HeroTitle() {
   const ref = useRef<HTMLHeadingElement>(null);
   const { visits } = useContext(PanelContext);
-  useEffect(
-    () => scramble(ref.current!, NAME, { glyphs: '0123456789ABCDEF~!@#$%^&*()+=_' }),
-    [visits],
-  );
+  useEffect(() => {
+    const stops = NAME.map((word, i) =>
+      scramble(ref.current!.children[i] as HTMLElement, word, {
+        glyphs: '0123456789ABCDEF~!@#$%^&*()+=_', delay: i * 90, steady: true,
+      }),
+    );
+    return () => stops.forEach((stop) => stop());
+  }, [visits]);
 
   return (
     <h1
       ref={ref}
-      className="mb-1.5 w-fit font-heading text-[1.15rem] leading-[1.25] font-semibold tracking-[0.03em] text-sunset md:text-[min(2rem,calc(var(--km)*0.86))] md:whitespace-nowrap"
+      className="mb-2 w-fit font-heading text-[1.55rem] leading-none font-bold tracking-[0.02em] whitespace-nowrap text-sunset *:max-md:block md:text-[calc(var(--km)*1.75)] lg:mb-3 lg:text-[calc(var(--km)*2.1)] md:*:first:block"
     >
-      {idleText(NAME)}
+      {NAME.map((word) => (
+        <Fragment key={word}>
+          <span>{idleText(word)}</span>{' '}
+        </Fragment>
+      ))}
     </h1>
   );
 }
@@ -65,10 +75,10 @@ function Hero() {
         </p>
         <Scramble
           as="p"
-          text="Outer Sunset, SF · Ridiculous output · Living in agreement with nature"
+          text={TAGLINE}
           delay={250}
           always
-          className="mt-1 font-mono text-[0.72rem] text-fg-quaternary md:text-[0.8rem]"
+          className="mt-1 font-mono text-[0.72rem] text-balance text-fg-quaternary md:text-[0.8rem]"
         />
         <div className="mt-2 flex gap-3">
           {LINKS.map(({ text, href }) => (
@@ -102,18 +112,21 @@ function Water() {
         <section
           data-chart-block="ashore"
           data-chart-part="name"
-          className="on-map w-[180px] [--e:1.9] [--n:-11.2] md:w-[328px] md:[--e:3] md:[--n:-20.5] lg:[--n:-27]"
+          className="on-map w-[196px] [--e:1.6] [--n:-12] md:w-[calc(var(--km)*17.6)] md:min-w-[380px] md:[--e:2] md:[--n:-20.5] lg:[--e:2.4] lg:[--n:-27]"
         >
           <Hero />
         </section>
-        <aside data-chart-block="ashore" className="on-map w-[190px] [--e:-6.4] [--n:11.9]">
+        <aside
+          data-chart-block="ashore"
+          className="on-map-foot h-[max(calc(var(--km)*5.4),11rem)] w-[calc(var(--km)*9)] [--e:-1.9] [--n:12.3] md:w-[calc(var(--km)*7.2)] md:max-lg:[--n:17.4] lg:max-[1072px]:w-[calc(var(--km)*6.8)]"
+        >
           <RotatingQuote />
         </aside>
-        <div data-chart-block="ashore" className="on-map w-[144px] [--e:2.2] [--n:-19.5] md:[--e:8.6] md:[--n:-20.5] lg:[--e:2.2] lg:[--n:-10.8]">
-          <SystemsCard />
-        </div>
-        <div data-chart-block="afloat" className="on-map w-[290px] [--e:-18.6] [--n:-11.2] md:[--e:-26.6] md:[--n:-20.5] lg:[--e:-14.6] lg:[--n:-27]">
-          <Clock />
+        <div
+          data-chart-block="afloat"
+          className="on-map-foot w-[200px] [--e:-4.7] [--n:-12] md:[--e:-4] md:[--n:-20.5] lg:w-[372px] lg:[--n:-27]"
+        >
+          <Legend />
         </div>
       </div>
       <div data-sheet="marks" className="pointer-events-none absolute inset-0">

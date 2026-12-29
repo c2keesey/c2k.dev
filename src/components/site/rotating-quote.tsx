@@ -1,57 +1,41 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { QUOTES } from '@/data/quotes';
 import { scramble } from '@/lib/scramble';
 
-const INTERVAL = 12_000;
-const AUTHOR = 'mt-[0.35rem] text-[0.65rem] text-fg-faint';
+/** Long enough to read the short ones twice, and more for the long ones, ms */
+const stay = (text: string) => Math.max(12_000, text.length * 75);
 
-const textLine = (i: number) => `// ${QUOTES[i].text}`;
-const authorLine = (i: number) => `// — ${QUOTES[i].author}`;
+/** Type size in kilometers. A longer quote is set smaller, so each covers the same ground. */
+const sizeOf = (text: string) => Math.min(0.64, Math.sqrt(44 / text.length));
 
+/** A quote at a time, lettered on the map like the name of a place */
 export function RotatingQuote() {
-  const text = useRef<HTMLSpanElement>(null);
-  const author = useRef<HTMLDivElement>(null);
+  const [index, setIndex] = useState(0);
+  const { text, author } = QUOTES[index];
 
   useEffect(() => {
-    let index = 0;
-    let stops: (() => void)[] = [];
-    const play = () => {
-      stops.forEach((stop) => stop());
-      stops = [
-        scramble(text.current!, textLine(index), { duration: 1200 }),
-        scramble(author.current!, authorLine(index), { duration: 1200 }),
-      ];
-    };
-    play();
-    const timer = setInterval(() => {
-      index = (index + 1) % QUOTES.length;
-      play();
-    }, INTERVAL);
-    return () => {
-      clearInterval(timer);
-      stops.forEach((stop) => stop());
-    };
-  }, []);
+    const timer = setTimeout(() => setIndex((index + 1) % QUOTES.length), stay(text));
+    return () => clearTimeout(timer);
+  }, [index, text]);
 
   return (
-    <div className="mt-3 pt-2 opacity-80 warm:opacity-100">
-      {/* Invisible copies overlap the live quote, so the longest one reserves its
-          wrapped height at every width and nothing shifts on rotation. */}
-      <div className="grid font-mono text-[0.75rem] leading-[1.6] wrap-anywhere text-fg-quaternary *:min-w-0 *:[grid-area:1/1]">
-        <div>
-          <span ref={text}>{textLine(0)}</span>
-          <div ref={author} className={AUTHOR}>
-            {authorLine(0)}
-          </div>
-        </div>
-        {QUOTES.map((quote, i) => (
-          <div key={quote.author} aria-hidden="true" className="pointer-events-none invisible select-none">
-            {textLine(i)}
-            <div className={AUTHOR}>{authorLine(i)}</div>
-          </div>
-        ))}
-      </div>
-    </div>
+    <figure className="flex h-full flex-col items-center justify-center text-center font-map text-fg-secondary">
+      <blockquote
+        style={{ fontSize: `clamp(0.6875rem, calc(var(--km) * ${sizeOf(text).toFixed(3)}), 1.75rem)` }}
+        className="leading-[1.28] text-balance italic"
+      >
+        <Decoded key={index} text={`“${text}”`} />
+      </blockquote>
+      <figcaption className="mt-[0.5em] text-[0.8125rem] whitespace-nowrap text-fg-tertiary">
+        <Decoded key={index} text={author} />
+      </figcaption>
+    </figure>
   );
+}
+
+function Decoded({ text }: { text: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => scramble(ref.current!, text, { duration: 1200, steady: true }), [text]);
+  return <span ref={ref}>{text}</span>;
 }

@@ -20,17 +20,13 @@ export interface ChartState {
   /** ms between the time on the chart and the time now, half a loop either way */
   offset: { current: number };
   focus: { current: Focus };
-  /** Whether the swells are coming in by themselves */
-  running: { current: boolean };
-  setRunning: (running: boolean) => void;
-  setOffset: (ms: number) => void;
   /** Let this much time go by, ms. Called for every frame the swells are drawn in. */
   pass: (ms: number) => void;
   setFocus: (focus: Focus) => void;
   /** Where everything on the chart is, once it has been solved */
   layout: Layout | null;
   setLayout: (layout: Layout) => void;
-  /** Called after the offset, the focus or the running changes */
+  /** Called after the offset or the focus changes */
   subscribe: (listener: () => void) => () => void;
   /** For the zoom into the project web */
   zoom: {
@@ -69,7 +65,6 @@ export function ChartProvider({ children }: { children: ReactNode }) {
   const [layout, setLayout] = useState<Layout | null>(null);
   const offset = useRef(0);
   const focus = useRef<Focus>(undefined);
-  const running = useRef(true);
   const listeners = useRef(new Set<() => void>());
   const zoom = useRef<ChartState['zoom']>({
     near: false, lent: false, away: false, trace: () => [], back: null,
@@ -80,29 +75,19 @@ export function ChartProvider({ children }: { children: ReactNode }) {
     /** ms of the arrival still to come */
     let arriving = 0;
     return {
-      setOffset(ms: number) {
-        arriving = 0;
-        offset.current = wrap(ms);
-        tell();
-      },
       arrive() {
         offset.current = -TRAVEL;
         arriving = ARRIVAL;
       },
       pass(ms: number) {
-        let by = running.current ? ms * PACE : 0;
+        let by = ms * PACE;
         if (arriving > 0) {
           const left = (at: number) => TRAVEL * (at / ARRIVAL) ** 4;
           const before = arriving;
           arriving = Math.max(0, arriving - ms);
           by += left(before) - left(arriving);
         }
-        if (by === 0) return;
         offset.current = wrap(offset.current + by);
-        tell();
-      },
-      setRunning(next: boolean) {
-        running.current = next;
         tell();
       },
       setFocus(next: Focus) {
@@ -120,7 +105,6 @@ export function ChartProvider({ children }: { children: ReactNode }) {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
     let arrived = false;
-    if (reducedMotion()) controls.setRunning(false);
     const load = async () => {
       let next = 5 * 60_000;
       try {
@@ -151,7 +135,7 @@ export function ChartProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     () => ({
-      report, loadFailed, swells: report?.swells ?? NONE, offset, focus, running, layout, setLayout, zoom, ...controls,
+      report, loadFailed, swells: report?.swells ?? NONE, offset, focus, layout, setLayout, zoom, ...controls,
     }),
     [report, loadFailed, layout, zoom, controls],
   );

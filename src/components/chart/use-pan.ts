@@ -10,9 +10,12 @@ const GLIDE = 0.28;
 /** What a press belongs to, rather than to the map under it */
 const OWN = 'a, button, input, [role=dialog]';
 
-/** As the map opens: how far the name is from the left, px, and how far past the beach it shows, km */
+/**
+ * As the map opens: how far the name is from the left, px, and how far past the beach it shows,
+ * km. Up to 1072px the map is as small as it gets, and the quote needs the room on the right.
+ */
 const INSET = { narrow: 10, wide: 30 };
-const ASHORE = 11.2;
+const ASHORE = { narrow: 12.6, wide: 11.2 };
 
 /**
  * Moves the map about. Fingers and trackpads scroll it already; this adds dragging with a
@@ -30,8 +33,9 @@ export function usePan(map: RefObject<HTMLElement | null>) {
     // ── Where it is ──
     const km = sheet.offsetHeight / (BOUNDS.east - BOUNDS.west);
     const name = sheet.querySelector<HTMLElement>('[data-chart-part=name]')!;
-    port.scrollLeft = name.offsetLeft - (port.clientWidth < 768 ? INSET.narrow : INSET.wide);
-    port.scrollTop = (ASHORE - BOUNDS.west) * km - port.clientHeight;
+    const wide = port.clientWidth;
+    port.scrollLeft = name.offsetLeft - (wide < 1072 ? INSET.narrow : INSET.wide);
+    port.scrollTop = ((wide < 768 ? ASHORE.narrow : ASHORE.wide) - BOUNDS.west) * km - port.clientHeight;
 
     /** The middle of the view, as shares of the map */
     let middle = [0.5, 0.5];

@@ -3,6 +3,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type PointerEvent } f
 import { PanelContext } from '@/components/site/scramble';
 import { ageOf, DAY, rounds, TRAVEL, type Swell } from '@/lib/voyage';
 import { isWarmTheme } from '@/lib/theme';
+import { cn } from '@/lib/utils';
 import { reducedMotion, useChart } from './chart-state';
 import { readField, solveField, type Field } from './field';
 import {
@@ -77,7 +78,7 @@ function setType(frame: Frame, blocks: Rect[], taken: Rect[]): Pick<Layout, 'nam
   const print = [...taken];
   for (const place of PLACES) {
     const [x, y] = toPage(frame, ...fromLatLon(place.lat, place.lon));
-    const w = place.name.length * 6;
+    const w = place.name.length * 6.5;
     const left = x - { start: 0, middle: w / 2, end: w }[place.anchor ?? 'middle'];
     const box = { x: left - 4, y: y - 14, w: w + 8, h: 20 };
     if ([...blocks, ...print].some((p) => overlaps(p, box))) continue;
@@ -505,7 +506,7 @@ function Ashore({ layout: { frame, names, openLakes } }: { layout: Layout }) {
           x={x}
           y={y}
           textAnchor={anchor}
-          className={water ? 'fill-fg-quaternary text-[11px] italic' : 'fill-fg-quaternary text-[11px]'}
+          className={cn('fill-fg-tertiary font-map text-[12px]', water && 'italic')}
           // Type on a chart breaks the lines it crosses
           strokeWidth="4"
           strokeLinejoin="round"

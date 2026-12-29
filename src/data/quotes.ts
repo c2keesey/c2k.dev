@@ -24,7 +24,7 @@ export const QUOTES: { text: string; author: string }[] = [
     author: "William Arthur Ward",
   },
   {
-    text: "Days of prosperity make us forget adversity. Good times seem out of reach during the bad ones. Both can seem like final destinations, the summation of our days. Then the cosmic joker plays with our ways. Yesterday's condition no longer remains. All commas, no periods, all stops, no stays, the pleasure's for rent, but so is the pain.",
+    text: "Days of prosperity make us forget adversity. Good times seem out of reach during the bad ones. Both can seem like final destinations, the summation of our days. Then the cosmic joker plays with our ways. Yesterday’s condition no longer remains. All commas, no periods, all stops, no stays, the pleasure’s for rent, but so is the pain.",
     author: "Matthew McConaughey",
   },
   {
