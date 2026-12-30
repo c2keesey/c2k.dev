@@ -114,6 +114,7 @@ export function Landmark({
         <button
           type="button"
           data-slot={slot}
+          data-landmark
           aria-label={`${name}: ${note}`}
           onPointerEnter={(e) => e.pointerType !== 'touch' && near(true)}
           onPointerLeave={(e) => e.pointerType !== 'touch' && near(false)}

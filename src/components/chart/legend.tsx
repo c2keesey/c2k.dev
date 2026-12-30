@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import { useChart } from './chart-state';
 import fog from './fog.svg?url';
@@ -16,15 +16,65 @@ export function NoWaves() {
   );
 }
 
+/** What the fog makes way for: a landmark, and the card that one opens */
+const UNDER = '[data-landmark], [data-slot=dialog-panel]';
+
+/** Whether any of those has come into the corner, by a drag or by opening */
+function useLifted(corner: RefObject<HTMLElement | null>) {
+  const [lifted, setLifted] = useState(false);
+  useEffect(() => {
+    const el = corner.current!;
+    const port = el.closest('[data-phase]')!.querySelector<HTMLElement>('[data-layer=water]')!;
+    const inside = new Set<Element>();
+    let watch: IntersectionObserver | undefined;
+    const start = () => {
+      watch?.disconnect();
+      inside.clear();
+      const [left, top] = [port.clientWidth - el.offsetWidth, port.clientHeight - el.offsetHeight];
+      watch = new IntersectionObserver(
+        (entries) => {
+          for (const { target, isIntersecting } of entries) inside[isIntersecting ? 'add' : 'delete'](target);
+          setLifted(inside.size > 0);
+        },
+        { root: port, rootMargin: `${-Math.max(0, top)}px 0px 0px ${-Math.max(0, left)}px` },
+      );
+      port.querySelectorAll(UNDER).forEach((under) => watch!.observe(under));
+    };
+    const size = new ResizeObserver(start);
+    size.observe(port);
+    size.observe(el);
+    const cards = new MutationObserver(start);
+    cards.observe(port.querySelector('[data-sheet=marks]')!, { childList: true });
+    return () => {
+      watch?.disconnect();
+      size.disconnect();
+      cards.disconnect();
+    };
+  }, [corner]);
+  return lifted;
+}
+
 /**
- * What everything on the map is, in a bank of fog in the corner. It keeps to the window, so it
- * is out of the way wherever the map is dragged. Narrow windows have it behind its name.
+ * What everything on the map is, in a bank of fog in the corner of the window. The fog lifts
+ * while a landmark is under it. Narrow windows have it behind its name, over whatever is there,
+ * until the map is moved.
  */
 export function Legend() {
+  const corner = useRef<HTMLElement>(null);
+  const lifted = useLifted(corner);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const port = corner.current!.closest('[data-phase]')!.querySelector('[data-layer=water]')!;
+    const stop = new AbortController();
+    for (const type of ['scroll', 'click']) port.addEventListener(type, () => setOpen(false), { signal: stop.signal });
+    return () => stop.abort();
+  }, [open]);
+
   return (
-    <aside aria-label="Legend" className="group/legend pointer-events-none relative font-mono text-[0.66rem] leading-none text-fg-quaternary">
+    <aside ref={corner} aria-label="Legend" data-lifted={lifted || undefined} className="group/legend pointer-events-none relative transition-opacity duration-300 xl:data-lifted:opacity-0 font-mono text-[0.66rem] leading-none text-fg-quaternary">
       <Fog />
-      <input id="legend" type="checkbox" className="peer sr-only xl:hidden" />
+      <input id="legend" type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} className="peer sr-only xl:hidden" />
       <label
         htmlFor="legend"
         className="pointer-events-auto absolute right-4 bottom-3 cursor-pointer p-2 peer-checked:text-fg-secondary peer-focus-visible:outline-1 peer-focus-visible:outline-purple xl:hidden"
