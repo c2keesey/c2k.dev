@@ -1,15 +1,19 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogPanel, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useView } from '@/hooks/use-view';
+import { scramble } from '@/lib/scramble';
+import { cn } from '@/lib/utils';
 import { useChart } from './chart-state';
 import { at } from './frame';
 
-/** The point, inside its button, px */
-const POINT = { x: 14, y: 42 };
-/** From the point across to the rule, and so to the card's near edge */
+/** Where the symbol stands, inside its button, px */
+const FOOT = { x: 20, y: 52 };
+/** From there across to the card's near edge */
 const LEAD = 26;
+/** Between the symbol and its name */
+const SPACE = 7;
 /** Between the card and the edges of the window */
 const GAP = 10;
 const WIDEST = 400;
@@ -42,27 +46,38 @@ function unfold(card: HTMLElement, point: Element) {
 }
 
 /**
- * A place of mine on the map: a point, a line, and a name on a short rule. Pressing it opens
- * a card out of the point, the way projects open on the web.
+ * A place of mine on the map: its symbol, standing on the spot, and its name on a short rule.
+ * Pressing it opens a card out of the symbol, the way projects open on the web.
  */
 export function Landmark({
   slot,
   place: [e, n],
-  label,
-  title,
-  color,
+  name,
+  note,
+  hint,
+  symbol,
+  reach,
+  lift = 0,
+  className,
   swells,
   children,
 }: {
   slot: string;
   /** On the ground, from `places.ts` */
   place: [number, number];
-  /** Printed on the map */
-  label: string;
-  /** What the card is about, for its name and its close button */
-  title: string;
-  /** Of the point, as CSS */
-  color: string;
+  name: string;
+  /** What it is to me, under the name */
+  note: string;
+  /** What there is to do in the card. The note turns into this when it is pointed at. */
+  hint: string;
+  /** From `symbols.tsx` */
+  symbol: ReactNode;
+  /** Half the width of the symbol, px */
+  reach: number;
+  /** How far the name is raised beside a tall one, px */
+  lift?: number;
+  /** Colors the symbol */
+  className: string;
   /** Whose swells stay lit while it is pointed at or open */
   swells?: string;
   /** The card */
@@ -72,6 +87,8 @@ export function Landmark({
   const { view } = useView();
   const [open, setOpen] = useState(false);
   const point = useRef<SVGCircleElement>(null);
+  const line = useRef<HTMLSpanElement>(null);
+  const stop = useRef<() => void>(undefined);
   const [sheet, setSheet] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -83,6 +100,12 @@ export function Landmark({
   useEffect(() => {
     if (view === 'web') setOpen(false);
   }, [view]);
+
+  const near = (on: boolean) => {
+    if (swells && (on || !open)) setFocus(on ? swells : undefined);
+    stop.current?.();
+    stop.current = scramble(line.current!, on ? hint : note, { duration: 420 });
+  };
 
   return (
     <Dialog
@@ -97,28 +120,37 @@ export function Landmark({
         <button
           type="button"
           data-slot={slot}
-          onPointerEnter={() => swells && setFocus(swells)}
-          onPointerLeave={() => swells && !open && setFocus(undefined)}
-          style={{ ...at(e / 100, n / 100), marginTop: -POINT.y, '--mark': color } as CSSProperties}
-          className="group/landmark pointer-events-auto on-map -ml-3.5 h-14 w-32 cursor-pointer rounded-lg font-mono outline-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-1 focus-visible:outline-(--mark)"
+          aria-label={`${name}: ${note}`}
+          onPointerEnter={(e) => e.pointerType !== 'touch' && near(true)}
+          onPointerLeave={(e) => e.pointerType !== 'touch' && near(false)}
+          style={{
+            ...at(e / 100, n / 100),
+            marginLeft: -FOOT.x,
+            marginTop: -FOOT.y,
+            paddingLeft: FOOT.x + reach + SPACE,
+          }}
+          className={cn(
+            'group/landmark pointer-events-auto on-map flex h-[60px] cursor-pointer flex-col justify-end rounded-lg pr-3 pb-1.5 text-left whitespace-nowrap outline-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-1 focus-visible:outline-current',
+            className,
+          )}
         >
           <svg aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
-            <g transform={`translate(${POINT.x} ${POINT.y})`}>
-              <path
-                d={`M0 0L${LEAD - 4} ${4 - LEAD}H${LEAD + 78}`}
-                fill="none"
-                stroke="var(--chart-coast)"
-                className="transition-[stroke] group-hover/landmark:stroke-foreground"
-              />
-              <circle r="6" fill="var(--chart-land)" stroke="var(--mark)" strokeOpacity="0.5" className="origin-center [transform-box:fill-box] transition-[scale] duration-200 ease-snap group-hover/landmark:scale-130" />
-              <circle ref={point} r="2.5" fill="var(--mark)" />
+            <g transform={`translate(${FOOT.x} ${FOOT.y})`}>
+              <circle ref={point} r="1" cy="-10" fill="none" />
+              <g className="transition-[scale] duration-300 ease-snap group-hover/landmark:scale-112 group-active/landmark:scale-100">
+                {/* Clears the contours from around it */}
+                <g className="stroke-(--chart-land) stroke-[5] text-(--chart-land) [stroke-linejoin:round]">{symbol}</g>
+                {symbol}
+              </g>
             </g>
           </svg>
-          <span
-            style={{ bottom: 56 - POINT.y + LEAD }}
-            className="absolute left-[38px] text-[0.7rem] whitespace-nowrap text-fg-secondary transition-[color,opacity] group-hover/landmark:text-foreground group-data-[state=open]/landmark:opacity-0 halo-land"
-          >
-            {label}
+          <span style={{ marginBottom: lift }} className="flex flex-col transition-opacity group-data-[state=open]/landmark:opacity-0">
+            <span className="border-b border-(--chart-coast) pb-px font-map text-[1.0625rem] leading-[1.2] text-foreground transition-[border-color] group-hover/landmark:border-foreground halo-land">
+              {name}
+            </span>
+            <span ref={line} className="pt-0.5 font-mono text-[0.65rem] leading-[1.3] text-fg-tertiary transition-colors group-hover/landmark:text-foreground halo-land">
+              {note}
+            </span>
           </span>
         </button>
       </DialogTrigger>
@@ -134,12 +166,12 @@ export function Landmark({
           }}
           className="pointer-events-auto z-20 flex cursor-default flex-col *:mb-0"
         >
-          <DialogTitle className="sr-only">{title}</DialogTitle>
+          <DialogTitle className="sr-only">{name}</DialogTitle>
           <DialogClose asChild>
             <Button
               variant="outline"
               size="none"
-              aria-label={`Close ${title}`}
+              aria-label={`Close ${name}`}
               title="Close (Esc)"
               className="absolute -top-2 -right-2 z-1 grid size-6 place-items-center rounded-full bg-background focus-visible:outline-2 focus-visible:outline-primary"
             >
