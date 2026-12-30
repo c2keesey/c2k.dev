@@ -10,15 +10,18 @@ const HOUR = 3_600_000;
 /** Which way north is on the page, degrees */
 const NORTH = 90;
 
-/** Where each spot's name goes from its point: ashore, except at Bolinas, which has its lagoon */
+/**
+ * Where each spot's name goes from its point: ashore, except at Bolinas, which has its lagoon.
+ * Contours run on behind a name, so the only one ashore with a halo is the one on the coastline.
+ */
 const SIDE: Record<string, string> = {
   bolinas: 'right-3 -top-3.5 text-right halo',
-  stinson: 'left-3 -top-2 halo-land',
-  rodeo: 'left-3 -top-2 halo-land',
+  stinson: 'left-3 -top-2',
+  rodeo: 'left-3 -top-2',
   'fort-point': 'right-2.5 top-1 text-right halo-land',
-  'ocean-beach': 'left-3.5 top-[37px] halo-land',
-  'linda-mar': 'right-3 -top-1 text-right halo-land',
-  montara: 'right-0 top-2 text-right halo-land',
+  'ocean-beach': 'left-3.5 top-[37px]',
+  'linda-mar': 'right-3 -top-1 text-right',
+  montara: 'right-0 top-2 text-right',
 };
 
 /** Buoys on the map, by the name of their data */

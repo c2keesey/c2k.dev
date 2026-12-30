@@ -83,8 +83,8 @@
   --chart-shoal: var(--purple);
   --chart-coast: rgba(255, 255, 255, 0.34);
   --chart-line: rgba(255, 255, 255, 0.1);
-  --chart-hill: rgba(255, 255, 255, 0.09);
-  --chart-hill-index: rgba(255, 255, 255, 0.19);
+  --chart-hill: rgba(255, 255, 255, 0.06);
+  --chart-hill-index: rgba(255, 255, 255, 0.125);
 
   /* Tints and hairlines in a project's color are mixed for a black page. Ink on a white one
      has to go down this many times heavier to be seen as well. */
@@ -186,8 +186,8 @@
   --chart-coast: rgba(27, 26, 54, 0.72);
   --chart-line: rgba(34, 112, 156, 0.42);
   /* The brown that maps have always drawn hills in */
-  --chart-hill: rgba(150, 92, 28, 0.26);
-  --chart-hill-index: rgba(150, 92, 28, 0.48);
+  --chart-hill: rgba(150, 92, 28, 0.17);
+  --chart-hill-index: rgba(150, 92, 28, 0.31);
   --press: 2.4;
 
   --popover: #ffffff;

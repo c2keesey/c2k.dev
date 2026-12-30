@@ -116,7 +116,7 @@ export function Landmark({
           </svg>
           <span
             style={{ bottom: 56 - POINT.y + LEAD }}
-            className="absolute left-[38px] text-[0.7rem] whitespace-nowrap text-fg-secondary transition-[color,opacity] group-hover/landmark:text-foreground group-data-[state=open]/landmark:opacity-0 halo-land"
+            className="absolute left-[38px] text-[0.7rem] whitespace-nowrap text-fg-secondary transition-[color,opacity] group-hover/landmark:text-foreground group-data-[state=open]/landmark:opacity-0"
           >
             {label}
           </span>
