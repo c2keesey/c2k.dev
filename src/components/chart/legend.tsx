@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { useChart } from './chart-state';
+import fog from './fog.svg?url';
 
 /** Where the sea would have been drawn, when there is nothing to draw on it */
 export function NoWaves() {
@@ -67,20 +68,16 @@ export function Legend() {
   );
 }
 
-/** Runs off the corner of the window, and is torn along the edge that it creeps in by */
+/**
+ * Runs off the corner of the window, and is torn along the edge that it creeps in by. Its shape
+ * is a picture, so it is worked out once and not on every frame of the water under it.
+ */
 function Fog() {
   return (
-    <svg
-      aria-hidden="true"
-      className="absolute inset-0 size-full overflow-visible transition-opacity will-change-transform duration-300 max-xl:opacity-0 max-xl:group-has-checked/legend:opacity-100"
-    >
-      <filter id="torn" x="-60%" y="-60%" width="220%" height="220%" colorInterpolationFilters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.009 0.016" numOctaves="3" seed="7" />
-        <feDisplacementMap in="SourceGraphic" scale="120" xChannelSelector="R" yChannelSelector="G" />
-        <feGaussianBlur stdDeviation="20" />
-      </filter>
-      <rect x="8%" y="0" width="130%" height="130%" className="fill-background opacity-92 max-xl:opacity-98" filter="url(#torn)" />
-    </svg>
+    <div
+      style={{ mask: `url("${fog}") 0 0 / 100% 100% no-repeat` }}
+      className="absolute -top-20 right-0 bottom-[calc(-1*var(--dock,0px))] -left-24 bg-background opacity-92 transition-opacity duration-300 max-xl:opacity-0 max-xl:group-has-checked/legend:opacity-98"
+    />
   );
 }
 
