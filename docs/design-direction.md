@@ -160,6 +160,12 @@ On the first version of all that:
 On the landmarks redrawn with their real names, a logo and a bell tower for markers, and a book face:
 > "I don't like the font. I liked the old kind of dot with a line kind of thing. Keep those two, but maybe keep the logo somehow. I like the subtitle"
 
+On the Berkeley card, which had a maze from the lab he worked in:
+> "I don't think we should focus on the research I did because it was so early on and small. So let's remove the game, remake the component, just maybe have the notable classes. I think maybe the coolest project I did, and maybe we can showcase this, was the RISC-V processor I designed in my integrated circuits class."
+
+On the topo lines:
+> "Make the turbo lines a little fainter and then don't blur them out from the other text that's overlaying"
+
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
 
