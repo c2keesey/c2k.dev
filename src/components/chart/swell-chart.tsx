@@ -84,7 +84,7 @@ function setType(frame: Frame, blocks: Rect[], taken: Rect[]): Pick<Layout, 'nam
   const print = [...taken];
   for (const place of PLACES) {
     const [x, y] = toPage(frame, ...fromLatLon(place.lat, place.lon));
-    const w = place.name.length * 6.5;
+    const w = place.name.length * 6;
     const left = x - { start: 0, middle: w / 2, end: w }[place.anchor ?? 'middle'];
     const box = { x: left - 4, y: y - 14, w: w + 8, h: 20 };
     if ([...blocks, ...print].some((p) => overlaps(p, box))) continue;
@@ -556,7 +556,7 @@ function Ashore({ layout: { frame, blocks, names, openLakes } }: { layout: Layou
           x={x}
           y={y}
           textAnchor={anchor}
-          className={cn('fill-fg-tertiary font-map text-[12px]', water && 'italic')}
+          className={cn('fill-fg-quaternary text-[11px]', water && 'italic')}
           // Type on a chart breaks the lines it crosses
           strokeWidth="4"
           strokeLinejoin="round"

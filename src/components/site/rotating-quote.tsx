@@ -20,10 +20,10 @@ export function RotatingQuote() {
   }, [index, text]);
 
   return (
-    <figure className="flex h-full flex-col items-center justify-center text-center font-map text-fg-secondary">
+    <figure className="flex h-full flex-col items-center justify-center text-center font-quote text-fg-secondary">
       <blockquote
         style={{ fontSize: `clamp(0.6875rem, calc(var(--km) * ${sizeOf(text).toFixed(3)}), 1.75rem)` }}
-        className="leading-[1.28] text-balance italic"
+        className="leading-[1.28] text-balance"
       >
         <Decoded key={index} text={`“${text}”`} />
       </blockquote>

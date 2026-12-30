@@ -3,7 +3,7 @@ import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactN
 import { ChartProvider } from '@/components/chart/chart-state';
 import { Company } from '@/components/chart/company';
 import { MAP } from '@/components/chart/frame';
-import { Legend } from '@/components/chart/legend';
+import { Legend, NoWaves } from '@/components/chart/legend';
 import { School } from '@/components/chart/school';
 import { Surf } from '@/components/chart/surf';
 import { SwellChart } from '@/components/chart/swell-chart';
@@ -45,7 +45,7 @@ function HeroTitle() {
   return (
     <h1
       ref={ref}
-      className="mb-2 w-fit font-heading text-[1.55rem] leading-none font-bold tracking-[0.02em] whitespace-nowrap text-sunset *:max-md:block md:text-[calc(var(--km)*1.75)] lg:mb-3 lg:text-[calc(var(--km)*2.1)] md:*:first:block"
+      className="mb-2 w-fit font-heading text-[1.4rem] leading-none font-bold tracking-[0.02em] whitespace-nowrap text-sunset *:max-md:block md:text-[calc(var(--km)*1.4)] lg:mb-3 lg:text-[calc(var(--km)*1.6)] md:*:first:block"
     >
       {NAME.map((word) => (
         <Fragment key={word}>
@@ -113,22 +113,17 @@ function Water() {
         <section
           data-chart-block="ashore"
           data-chart-part="name"
-          className="on-map w-[196px] [--e:1.6] [--n:-12] md:w-[calc(var(--km)*17.6)] md:min-w-[380px] md:[--e:2] md:[--n:-20.5] lg:[--e:2.4] lg:[--n:-27]"
+          className="on-map w-[196px] [--e:1.6] [--n:-12] md:w-[calc(var(--km)*17.6)] md:min-w-[380px] md:[--e:2] md:[--n:-20.5] lg:[--e:2.4] lg:[--n:-25.2]"
         >
           <Hero />
         </section>
         <aside
           data-chart-block="ashore"
-          className="on-map-foot h-[max(calc(var(--km)*5.4),11rem)] w-[calc(var(--km)*9)] [--e:-1.9] [--n:12.3] md:w-[calc(var(--km)*7.2)] md:max-lg:[--n:17.4] lg:max-[1072px]:w-[calc(var(--km)*6.8)]"
+          className="on-map-foot h-[max(calc(var(--km)*5.4),11rem)] w-[calc(var(--km)*9)] [--e:-1.7] [--n:13.1] md:w-[calc(var(--km)*7.5)] md:max-lg:[--n:17.2]"
         >
           <RotatingQuote />
         </aside>
-        <div
-          data-chart-block="afloat"
-          className="on-map-foot w-[200px] [--e:-4.7] [--n:-12] md:[--e:-4] md:[--n:-20.5] lg:w-[372px] lg:[--n:-27]"
-        >
-          <Legend />
-        </div>
+        <NoWaves />
       </div>
       <div data-sheet="marks" className="pointer-events-none absolute inset-0">
         <Surf />
@@ -162,6 +157,7 @@ export function HomePanel() {
     <ChartProvider>
       <Stage
         water={<Water />}
+        corner={<Legend />}
         web={(state) => (
           <>
             <Shown at="(min-width: 1024px)">
