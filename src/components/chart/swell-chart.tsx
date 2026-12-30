@@ -363,6 +363,10 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
     // During the zoom the lines are not ours, and the frames are better spent on it.
     const loop = (time = 0) => {
       if (waking && last) wake();
+      if (waking && last) {
+        raf = requestAnimationFrame(loop);
+        return;
+      }
       // Anyone who goes to the web before they are all in finds them there on the way back
       if (zoom.lent && front.current < Infinity) land();
       const gone = Math.min(100, time - last);
