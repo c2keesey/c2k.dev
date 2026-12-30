@@ -166,6 +166,9 @@ On the Berkeley card, which had a maze from the lab he worked in:
 On the topo lines:
 > "Make the turbo lines a little fainter and then don't blur them out from the other text that's overlaying"
 
+On four new fonts for the quotes (Marcellus, National Park, Architects Daughter, Barlow Condensed), after Libre Caslon:
+> "i dont like any fonts. put back to what i had originally"
+
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
 
