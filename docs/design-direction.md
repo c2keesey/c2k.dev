@@ -150,6 +150,13 @@ On private repos, which had no names on the swells: "Show the names". The ones h
 
 > "add light topo lines to the map too"
 
+On the first version of all that:
+> "It's pretty laggy and not smooth when things first render."
+
+> "I think the name is a little bit too big now, and I don't like the legend at all. The styling is not great. I want it to be a lot more subtle, mokey, and maybe out of the way. I don't want it to be at the top left where someone first looks."
+
+> "I don't like the font of the quotes. Give me a few versions of that to preview, and then I can choose. Rename the landmarks for my school and my company. Maybe I feel like I should call it something else or make those a little bit nicer components too"
+
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
 
