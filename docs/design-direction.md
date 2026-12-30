@@ -157,6 +157,9 @@ On the first version of all that:
 
 > "I don't like the font of the quotes. Give me a few versions of that to preview, and then I can choose. Rename the landmarks for my school and my company. Maybe I feel like I should call it something else or make those a little bit nicer components too"
 
+On the landmarks redrawn with their real names, a logo and a bell tower for markers, and a book face:
+> "I don't like the font. I liked the old kind of dot with a line kind of thing. Keep those two, but maybe keep the logo somehow. I like the subtitle"
+
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
 
