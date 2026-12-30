@@ -1,218 +1,179 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { COLS, colOf, createMaze, isChoice, isDepthFirst, ROWS, rowOf } from './berkeley-maze';
-import {
-  ShowcaseFooter,
-  ShowcaseHeader,
-  ShowcaseLink,
-  ShowcaseShell,
-  ShowcaseTagline,
-  ShowcaseText,
-} from './kit';
+import { cn } from '@/lib/utils';
+import { COUNT, print, PROGRAM, run, shuffled, type Cycle, type Flight } from './berkeley-cpu';
+import { ShowcaseHeader, ShowcaseShell, ShowcaseTagline, ShowcaseText } from './kit';
 
-/** How often the kids' choices were a depth-first search's while they looked for the gummy */
-const KIDS = 96;
-const STUDY = 'https://arxiv.org/abs/2005.02880';
+const CLASSES = [
+  { code: 'EECS 151', name: 'Integrated circuits' },
+  { code: 'CS 162', name: 'Operating systems' },
+  { code: 'CS 161', name: 'Computer security' },
+  { code: 'CS 188', name: 'Artificial intelligence' },
+  { code: 'CS 170', name: 'Algorithms' },
+  { code: 'CS 61C', name: 'Machine structures' },
+  { code: 'PHILOS 107', name: 'Moral psychology' },
+  { code: 'TIBETAN C114', name: 'Tibetan Buddhism' },
+];
 
-/** Size of a cell in the drawing, and how long a step takes, ms */
-const CELL = 30;
-const STEP = 70;
+/** Clock cycles a second */
+const SPEEDS = { Pause: 0, Slow: 1.5, Fast: 24 };
+type Speed = keyof typeof SPEEDS;
 
-const KEYS: Record<string, [number, number]> = {
-  ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
-};
+/** How long the sorted numbers stay up before the next run, ms */
+const REST = 2600;
 
-const middle = (cell: number) => [(colOf(cell) + 0.5) * CELL, (rowOf(cell) + 0.5) * CELL];
+/** Runs the processor over and over, on new numbers each time */
+function useProcessor(speed: Speed) {
+  const program = useRef<Generator<Cycle, void>>(undefined);
+  const [cycle, setCycle] = useState<Cycle>(() => {
+    program.current = run(shuffled());
+    return program.current.next().value!;
+  });
+  const [done, setDone] = useState(false);
 
-/** The sides of a cell that do not open */
-function walls(cell: number, open: number[]): string {
-  const [x, y] = [colOf(cell) * CELL, rowOf(cell) * CELL];
-  return [
-    open.includes(cell - 1) ? '' : `M${x} ${y}v${CELL}`,
-    open.includes(cell + 1) ? '' : `M${x + CELL} ${y}v${CELL}`,
-    open.includes(cell - COLS) ? '' : `M${x} ${y}h${CELL}`,
-    open.includes(cell + COLS) ? '' : `M${x} ${y + CELL}h${CELL}`,
-  ].join('');
+  const shuffle = () => {
+    program.current = run(shuffled());
+    setCycle(program.current.next().value!);
+    setDone(false);
+  };
+
+  useEffect(() => {
+    if (!SPEEDS[speed]) return;
+    if (done) {
+      const timer = setTimeout(shuffle, REST);
+      return () => clearTimeout(timer);
+    }
+    const timer = setInterval(() => {
+      const { value } = program.current!.next();
+      if (value) setCycle(value);
+      else setDone(true);
+    }, 1000 / SPEEDS[speed]);
+    return () => clearInterval(timer);
+  }, [speed, done]);
+
+  return { cycle, done, shuffle };
 }
 
-/**
- * The lab's maze, seen from above and in the dark: walk it to find the gummy, and see how much
- * you searched like the algorithm the kids were compared with.
- */
-function Maze() {
-  const [maze, setMaze] = useState(createMaze);
-  const [trail, setTrail] = useState([maze.start]);
-  const [choices, setChoices] = useState({ made: 0, same: 0 });
-  /** Where the hall leads next, while walking down one */
-  const [ahead, setAhead] = useState<number | null>(null);
-  const board = useRef<HTMLDivElement>(null);
-
-  const here = trail[trail.length - 1];
-  const found = here === maze.goal;
-  const resting = ahead === null && !found;
-
-  const restart = () => {
-    const next = createMaze();
-    setMaze(next);
-    setTrail([next.start]);
-    setChoices({ made: 0, same: 0 });
-    setAhead(null);
-  };
-
-  /** Down a hall to its next fork or its end */
-  useEffect(() => {
-    if (ahead === null) return;
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const timer = setTimeout(() => {
-      setTrail((was) => [...was, ahead]);
-      const on = maze.open[ahead].find((cell) => cell !== here);
-      setAhead(ahead === maze.goal || isChoice(maze, ahead) ? null : on!);
-    }, still ? 0 : STEP);
-    return () => clearTimeout(timer);
-  }, [ahead, here, maze]);
-
-  /** Whichever way out of here is nearest to that direction */
-  const walk = (dx: number, dy: number) => {
-    if (!resting) return;
-    const toward = (cell: number) => (colOf(cell) - colOf(here)) * dx + (rowOf(cell) - rowOf(here)) * dy;
-    const [to] = maze.open[here].filter((cell) => toward(cell) > 0).sort((a, b) => toward(b) - toward(a));
-    if (to === undefined) return;
-    if (isChoice(maze, here)) {
-      const same = isDepthFirst(maze, trail, to);
-      setChoices((was) => ({ made: was.made + 1, same: was.same + Number(same) }));
-    }
-    setAhead(to);
-  };
-
-  // The arrows work as soon as the card is open, wherever in it the focus is
-  const latest = useRef(walk);
-  latest.current = walk;
-  useEffect(() => {
-    const card = board.current!.closest<HTMLElement>('[role=dialog]') ?? board.current!;
-    const press = (e: KeyboardEvent) => {
-      const way = KEYS[e.key];
-      if (!way || e.metaKey || e.ctrlKey || e.altKey) return;
-      e.preventDefault();
-      latest.current(...way);
-    };
-    card.addEventListener('keydown', press);
-    return () => card.removeEventListener('keydown', press);
-  }, []);
-
-  const been = useMemo(() => new Set(trail), [trail]);
-  const [x, y] = middle(here);
-  const [gx, gy] = middle(maze.goal);
-  const matched = choices.made ? Math.round((choices.same / choices.made) * 100) : 0;
+function Processor() {
+  const [speed, setSpeed] = useState<Speed>(() =>
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'Pause' : 'Fast',
+  );
+  const { cycle, done, shuffle } = useProcessor(speed);
+  const { access } = cycle;
 
   return (
-    <>
+    <div
+      data-lit
+      className="mb-4 overflow-hidden rounded-lg border border-[rgba(253,181,21,0.2)] bg-[#04182c] font-mono text-foreground"
+    >
       <div
-        ref={board}
-        tabIndex={0}
-        role="group"
-        aria-label="A maze with a gummy in it. Walk with the arrow keys."
-        onClick={(e) => {
-          const box = e.currentTarget.getBoundingClientRect();
-          const cell = box.width / COLS;
-          walk(e.clientX - box.x - (colOf(here) + 0.5) * cell, e.clientY - box.y - (rowOf(here) + 0.5) * cell);
-        }}
-        className="mb-3 cursor-pointer touch-manipulation outline-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-(--gold)"
+        role="img"
+        aria-label="Sixteen numbers in memory, drawn as bars, being sorted"
+        className="flex h-[84px] items-end gap-[3px] px-3 pt-3"
       >
-        <svg viewBox={`0 0 ${COLS * CELL} ${ROWS * CELL}`} aria-hidden="true" className="block w-full overflow-visible">
-          {maze.open.map((open, cell) => {
-            const [cx, cy] = middle(cell);
-            return (
-              <g key={cell}>
-                <circle cx={cx} cy={cy} r="1" className="fill-fg-faint" />
-                <path
-                  d={walls(cell, open)}
-                  fill="none"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  data-seen={been.has(cell)}
-                  data-over={found}
-                  className="stroke-(--gold) opacity-0 transition-opacity duration-300 data-[over=true]:opacity-25 data-[seen=true]:opacity-80"
-                />
-              </g>
-            );
-          })}
-          <polyline
-            points={trail.map((cell) => middle(cell).join(' ')).join(' ')}
-            fill="none"
-            stroke="var(--gold)"
-            strokeOpacity="0.35"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        {cycle.numbers.map((n, i) => (
+          <span
+            key={i}
+            style={{ height: `${(n / COUNT) * 100}%` }}
+            data-on={!done && access?.at === i}
+            className={cn(
+              'flex-1 rounded-t-[1px] bg-(--gold) opacity-45 data-[on=true]:opacity-100',
+              done && 'opacity-90 transition-opacity duration-500',
+              !done && access?.at === i && !access.write && 'bg-foreground',
+            )}
           />
-          {resting &&
-            maze.open[here].map((cell) => {
-              const [dx, dy] = [colOf(cell) - colOf(here), rowOf(cell) - rowOf(here)];
-              return (
-                <path
-                  key={cell}
-                  d="M10 -3L13 0L10 3"
-                  transform={`translate(${x} ${y}) rotate(${(Math.atan2(dy, dx) * 180) / Math.PI})`}
-                  fill="none"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="stroke-foreground"
-                />
-              );
-            })}
-          {found && <Gummy x={gx} y={gy} />}
-          {!found && (
-            <circle
-              r="5"
-              style={{ transform: `translate(${x}px, ${y}px)`, transitionDuration: `${STEP}ms` }}
-              className="fill-foreground transition-transform ease-linear motion-reduce:transition-none"
-            />
-          )}
-        </svg>
+        ))}
       </div>
 
-      <p role="status" className="mb-3 min-h-[3em] text-[0.8rem] leading-[1.5] text-fg-secondary">
-        {found ? (
-          <>
-            You moved like a depth-first search {matched}% of the time. The kids in the study did {KIDS}%.
-          </>
-        ) : (
-          <>
-            There’s a gummy in here. Find it{' '}
-            <span className="pointer-coarse:hidden">with the arrow keys, or by clicking where to go.</span>
-            <span className="hidden pointer-coarse:inline">by tapping where to go.</span>
-          </>
-        )}
-      </p>
+      <div className="border-t border-[rgba(253,181,21,0.2)] px-3 pt-2.5 pb-1">
+        <Pipeline cycle={cycle} done={done} smooth={speed === 'Slow'} />
+      </div>
 
-      <ShowcaseFooter>
-        <Button variant="link" size="none" className="text-[0.75rem]" onClick={restart}>
-          New maze
-        </Button>
-        <ShowcaseLink href={STUDY} className="text-(--gold) hover:text-foreground">
-          Read the study ↗
-        </ShowcaseLink>
-      </ShowcaseFooter>
-    </>
+      <div className="flex items-center justify-between border-t border-[rgba(253,181,21,0.12)] px-3 py-2 text-[0.65rem] text-fg-tertiary">
+        <span className="tabular-nums">Cycle {cycle.count}</span>
+        <span className="flex gap-3">
+          {(Object.keys(SPEEDS) as Speed[]).map((name) => (
+            <Button
+              key={name}
+              variant="ghost"
+              size="none"
+              aria-pressed={speed === name}
+              onClick={() => setSpeed(name)}
+              className="transition-colors hover:text-foreground aria-pressed:text-(--gold)"
+            >
+              {name}
+            </Button>
+          ))}
+          <Button variant="ghost" size="none" onClick={shuffle} className="transition-colors hover:text-foreground">
+            Shuffle
+          </Button>
+        </span>
+      </div>
+    </div>
   );
 }
 
-/** A gummy bear */
-function Gummy({ x, y }: { x: number; y: number }) {
+const STAGES = ['Fetch', 'Execute', 'Memory'] as const;
+
+/** The three stages, each with the instruction it is on, and the two shortcuts between them */
+function Pipeline({ cycle, done, smooth }: { cycle: Cycle; done: boolean; smooth: boolean }) {
+  const { fetch, execute, memory, taken, forwarded } = cycle;
+  const flights = done
+    ? []
+    : [fetch, execute, memory].flatMap((flight, stage) => (flight ? [{ ...flight, stage }] : []));
   return (
-    <g transform={`translate(${x} ${y})`} fill="var(--red)">
-      <g className="origin-center animate-in duration-300 ease-snap zoom-in-0 [transform-box:fill-box] motion-reduce:animate-none">
-        <circle cx="-3.6" cy="-8.6" r="2" />
-        <circle cx="3.6" cy="-8.6" r="2" />
-        <circle cy="-5.4" r="4.4" />
-        <ellipse cy="3" rx="5" ry="6" />
-        <circle cx="-5" cy="0.6" r="2.1" />
-        <circle cx="5" cy="0.6" r="2.1" />
-        <circle cx="-3.4" cy="8.4" r="2.5" />
-        <circle cx="3.4" cy="8.4" r="2.5" />
-      </g>
+    <div aria-hidden="true" className="relative">
+      <div className="grid grid-cols-3 gap-2">
+        {STAGES.map((name) => (
+          <div key={name} className="h-[46px] rounded-sm border border-[rgba(253,181,21,0.22)] px-1.5 pt-1 text-[0.6rem] text-fg-tertiary">
+            {name}
+          </div>
+        ))}
+      </div>
+      {flights
+        .sort((a, b) => a.id - b.id)
+        .map(({ id, line, stage }: Flight & { stage: number }) => (
+          <span
+            key={id}
+            style={{ left: `calc(${stage} * (100% + 8px) / 3 + 7px)` }}
+            className={cn(
+              'absolute top-[23px] text-[0.625rem] whitespace-nowrap',
+              stage === 1 ? 'text-(--gold)' : 'text-fg-secondary',
+              stage === 0 && taken && 'text-fg-tertiary line-through',
+              smooth && 'transition-[left,color] duration-300 ease-snap',
+            )}
+          >
+            {print(PROGRAM[line])}
+          </span>
+        ))}
+      <svg viewBox="0 0 318 24" className="mt-0.5 block w-full overflow-visible">
+        <Shortcut from={148} to={51} on={!done && taken} label="branch" />
+        <Shortcut from={267} to={170} on={!done && forwarded} label="forward" />
+      </svg>
+    </div>
+  );
+}
+
+/** A wire back to the stage before */
+function Shortcut({ from, to, on, label }: { from: number; to: number; on: boolean; label: string }) {
+  return (
+    <g data-on={on} className="group/wire opacity-35 data-[on=true]:opacity-100">
+      <path
+        d={`M${from} 0V11H${to}V2M${to - 3} 5L${to} 1.5L${to + 3} 5`}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="stroke-foreground group-data-[on=true]/wire:stroke-(--gold)"
+      />
+      <text
+        x={(from + to) / 2}
+        y="21"
+        textAnchor="middle"
+        className="fill-foreground text-[9px] group-data-[on=true]/wire:fill-(--gold)"
+      >
+        {label}
+      </text>
     </g>
   );
 }
@@ -223,13 +184,27 @@ export function BerkeleyShowcase() {
       tint="253, 181, 21"
       cardClassName="border-[rgba(253,181,21,0.22)] bg-[rgba(0,50,98,0.5)] warm:border-[rgba(0,50,98,0.35)] warm:bg-[#f3f8fd]"
     >
-      <ShowcaseHeader name="UC Berkeley" nameClassName="text-(--gold)" badge="2018–2022" badgeClassName="text-(--gold)" />
+      <ShowcaseHeader
+        name="UC Berkeley"
+        nameClassName="text-(--gold)"
+        badge="2018–2022"
+        badgeClassName="text-(--gold)"
+      />
       <ShowcaseTagline className="text-balance">B.S. Electrical Engineering & Computer Science</ShowcaseTagline>
       <ShowcaseText>
-        I was also a research assistant in the Cognitive Development & Learning Lab. We had kids
-        explore a virtual maze and compared how they searched it with how algorithms do.
+        The coolest thing I made there was a RISC-V processor, with a partner, in my integrated
+        circuits class. Here’s how it sorts 16 numbers.
       </ShowcaseText>
-      <Maze />
+      <Processor />
+      <h3 className="mb-1.5 text-[0.8rem] font-semibold text-fg-secondary">Notable classes</h3>
+      <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[0.75rem] leading-[1.3] text-fg-secondary">
+        {CLASSES.map(({ code, name }) => (
+          <li key={code}>
+            {name}
+            <span className="block font-mono text-[0.6rem] text-fg-tertiary">{code}</span>
+          </li>
+        ))}
+      </ul>
     </ShowcaseShell>
   );
 }
