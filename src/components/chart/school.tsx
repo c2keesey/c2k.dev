@@ -11,10 +11,12 @@ export function School() {
       place={CAMPUS}
       name="UC Berkeley"
       note="EECS, 2018–2022"
-      hint="Walk the maze"
-      symbol={<Campanile />}
-      reach={7}
-      lift={8}
+      hint="Watch it sort"
+      symbol={
+        <svg width="9" height="29" viewBox="-7 -45 14 45">
+          <Campanile />
+        </svg>
+      }
       className="text-(--gold)"
     >
       <BerkeleyShowcase />

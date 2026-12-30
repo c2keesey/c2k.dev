@@ -8,12 +8,12 @@ import { cn } from '@/lib/utils';
 import { useChart } from './chart-state';
 import { at } from './frame';
 
-/** Where the symbol stands, inside its button, px */
-const FOOT = { x: 20, y: 52 };
-/** From there across to the card's near edge */
+/** The point, inside its button, px */
+const POINT = { x: 14, y: 53.5 };
+/** From the point across and up to the rule */
+const RISE = 19;
+/** From the point across to the card's near edge */
 const LEAD = 26;
-/** Between the symbol and its name */
-const SPACE = 7;
 /** Between the card and the edges of the window */
 const GAP = 10;
 const WIDEST = 400;
@@ -46,8 +46,8 @@ function unfold(card: HTMLElement, point: Element) {
 }
 
 /**
- * A place of mine on the map: its symbol, standing on the spot, and its name on a short rule.
- * Pressing it opens a card out of the symbol, the way projects open on the web.
+ * A place of mine on the map: a point, a line, and a rule with its symbol and name on it.
+ * Pressing it opens a card out of the point, the way projects open on the web.
  */
 export function Landmark({
   slot,
@@ -56,8 +56,6 @@ export function Landmark({
   note,
   hint,
   symbol,
-  reach,
-  lift = 0,
   className,
   swells,
   children,
@@ -70,13 +68,9 @@ export function Landmark({
   note: string;
   /** What there is to do in the card. The note turns into this when it is pointed at. */
   hint: string;
-  /** From `symbols.tsx` */
+  /** An svg of one from `symbols.tsx`, which stands on the rule */
   symbol: ReactNode;
-  /** Half the width of the symbol, px */
-  reach: number;
-  /** How far the name is raised beside a tall one, px */
-  lift?: number;
-  /** Colors the symbol */
+  /** Colors the point and the symbol */
   className: string;
   /** Whose swells stay lit while it is pointed at or open */
   swells?: string;
@@ -125,30 +119,38 @@ export function Landmark({
           onPointerLeave={(e) => e.pointerType !== 'touch' && near(false)}
           style={{
             ...at(e / 100, n / 100),
-            marginLeft: -FOOT.x,
-            marginTop: -FOOT.y,
-            paddingLeft: FOOT.x + reach + SPACE,
+            marginLeft: -POINT.x,
+            marginTop: -POINT.y,
+            paddingLeft: POINT.x + RISE,
           }}
           className={cn(
-            'group/landmark pointer-events-auto on-map flex h-[60px] cursor-pointer flex-col justify-end rounded-lg pr-3 pb-1.5 text-left whitespace-nowrap outline-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-1 focus-visible:outline-current',
+            'group/landmark pointer-events-auto on-map flex h-[66px] flex-col cursor-pointer rounded-lg pr-2 text-left font-mono whitespace-nowrap outline-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-1 focus-visible:outline-current',
             className,
           )}
         >
           <svg aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
-            <g transform={`translate(${FOOT.x} ${FOOT.y})`}>
-              <circle ref={point} r="1" cy="-10" fill="none" />
-              <g className="transition-[scale] duration-300 ease-snap group-hover/landmark:scale-112 group-active/landmark:scale-100">
-                {/* Clears the contours from around it */}
-                <g className="stroke-(--chart-land) stroke-[5] text-(--chart-land) [stroke-linejoin:round]">{symbol}</g>
-                {symbol}
-              </g>
+            <g transform={`translate(${POINT.x} ${POINT.y})`}>
+              <path
+                d={`M0 0L${RISE} ${-RISE}`}
+                fill="none"
+                stroke="var(--chart-coast)"
+                className="transition-[stroke] group-hover/landmark:stroke-foreground"
+              />
+              <circle r="6" fill="var(--chart-land)" stroke="currentColor" strokeOpacity="0.5" className="origin-center [transform-box:fill-box] transition-[scale] duration-200 ease-snap group-hover/landmark:scale-130" />
+              <circle ref={point} r="2.5" fill="currentColor" />
             </g>
           </svg>
-          <span style={{ marginBottom: lift }} className="flex flex-col transition-opacity group-data-[state=open]/landmark:opacity-0">
-            <span className="border-b border-(--chart-coast) pb-px font-map text-[1.0625rem] leading-[1.2] text-foreground transition-[border-color] group-hover/landmark:border-foreground halo-land">
-              {name}
+          <span className="block transition-opacity group-data-[state=open]/landmark:opacity-0">
+            <span
+              style={{ height: POINT.y - RISE + 0.5 }}
+              className="flex items-end gap-1.5 border-b border-(--chart-coast) pr-1.5 pl-0.5 transition-[border-color] group-hover/landmark:border-foreground"
+            >
+              <span className="origin-bottom transition-[scale] duration-300 ease-snap *:block group-hover/landmark:scale-115">
+                {symbol}
+              </span>
+              <span className="pb-[3px] text-[0.75rem] leading-none text-foreground">{name}</span>
             </span>
-            <span ref={line} className="pt-0.5 font-mono text-[0.65rem] leading-[1.3] text-fg-tertiary transition-colors group-hover/landmark:text-foreground halo-land">
+            <span ref={line} className="block pt-1 pl-0.5 text-[0.65rem] leading-[1.2] text-fg-tertiary transition-colors group-hover/landmark:text-foreground">
               {note}
             </span>
           </span>

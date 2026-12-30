@@ -2,8 +2,7 @@ import { cn } from '@/lib/utils';
 
 /*
  * Pictures of the places I mark, drawn the way a chart draws a landmark that can be seen from
- * the water. Each stands on 0, 0 in pixels and takes the color of the text around it. On the
- * map and in the legend they are the same drawing.
+ * the water. Each stands on 0, 0 in pixels and takes the color of the text around it.
  */
 
 /** What shows through a symbol. It lights up when the landmark is pointed at. */

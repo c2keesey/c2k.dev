@@ -13,9 +13,12 @@ export function Company() {
       name={COMPANY}
       note="Founder, CTO"
       hint="Ask about SF"
-      symbol={<MaiaMark />}
-      reach={14}
-      className="text-cyan-hover"
+      symbol={
+        <svg width="18" height="15" viewBox="-14 -23.33 28 23.33" className="mb-0.5">
+          <MaiaMark />
+        </svg>
+      }
+      className="text-cyan"
       swells={COMPANY}
     >
       <MaiaShowcase />

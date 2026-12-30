@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 import { useChart } from './chart-state';
-import { Campanile, MaiaMark } from './symbols';
 
 /** What a wave of this many commits is drawn with, px */
 const WAVES = [
@@ -59,14 +58,12 @@ export function Legend() {
           <Web />
         </Entry>
         <Entry name="My company">
-          <g transform="translate(0 7) scale(.62)">
-            <MaiaMark className="text-cyan-hover" />
-          </g>
+          <circle r="6" fill="none" stroke="var(--cyan)" strokeOpacity="0.5" />
+          <circle r="2.5" fill="var(--cyan)" />
         </Entry>
         <Entry name="My school">
-          <g transform="translate(0 9) scale(.4)">
-            <Campanile className="text-(--gold)" />
-          </g>
+          <circle r="6" fill="none" stroke="var(--gold)" strokeOpacity="0.5" />
+          <circle r="2.5" fill="var(--gold)" />
         </Entry>
         <Entry name="Depth in fathoms" className="max-md:hidden">
           <text y="3.5" textAnchor="middle" className="fill-fg-tertiary font-mono text-[10px]">
