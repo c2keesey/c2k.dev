@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { QUOTES } from '@/data/quotes';
-import { scramble } from '@/lib/scramble';
+import { idleMarkup, scramble } from '@/lib/scramble';
 
 /** Long enough to read the short ones twice, and more for the long ones, ms */
 const stay = (text: string) => Math.max(12_000, text.length * 75);
@@ -39,5 +39,5 @@ export function RotatingQuote() {
 function Decoded({ text }: { text: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => scramble(ref.current!, text, { duration: 1200 }), [text]);
-  return <span ref={ref}>{text}</span>;
+  return <span ref={ref} dangerouslySetInnerHTML={{ __html: idleMarkup(text) }} />;
 }

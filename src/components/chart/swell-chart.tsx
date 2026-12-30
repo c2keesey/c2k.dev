@@ -5,18 +5,18 @@ import { ageOf, DAY, rounds, TRAVEL, type Swell } from '@/lib/voyage';
 import { isWarmTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { reducedMotion, useChart } from './chart-state';
-import { readField, solveField, type Field } from './field';
+import { readField, readTime, type Field } from './field';
 import {
-  coast, contours, fathoms, frameOf, fromLatLon, lakes, loadDepths, soundings, toMatrix, toPage, toPath, within,
+  contours, fathoms, frameOf, fromLatLon, GROUND, lakes, soundings, toMatrix, toPage, toPath, within,
   type Frame, type Rect,
 } from './frame';
 import { createLabels } from './labels';
 import { PLACES, type Place } from './places';
 import { CALM, createRipples } from './ripple';
+import { solve } from './solver';
 import { traceLines } from './trace';
 import { createWater, LIT, type Water } from './water';
 
-const COAST = toPath(coast, true);
 const FATHOMS = Object.entries(fathoms).map(([fm, lines]) => ({ fm: Number(fm), d: toPath(lines) }));
 /** Every fifth contour is printed heavier, so a hill can be read at a glance */
 const isIndex = (feet: string) => Number(feet) % 1000 === 0;
@@ -25,11 +25,20 @@ const CONTOURS = [false, true].map((index) => ({
   d: Object.entries(contours).filter(([ft]) => isIndex(ft) === index).map(([, lines]) => toPath(lines)).join(''),
 }));
 
+/**
+ * Each sheet of the map is a layer of its own for the browser. The names on the swells move all
+ * the time, and on a shared one every hill would be drawn again with them.
+ */
+const SHEET = 'absolute inset-0 size-full will-change-transform';
+/** What waits for a script comes up slowly */
+const INKED = 'animate-in fade-in duration-700 ease-out motion-reduce:animate-none';
+
 /** Typical for this coast, when no buoy answers */
 const USUAL = { from: 290, period: 13 };
 
 /** The most the canvas is drawn at, in device pixels. Past this a big screen is drawn softer. */
 const MOST = 14_000_000;
+const sharpness = (w: number, h: number) => Math.min(2, window.devicePixelRatio || 1, Math.sqrt(MOST / (w * h)));
 /** Drawn beyond the edge of the window, for a drag to uncover, px */
 const MARGIN = 280;
 /** A pointer that has not moved for this long is not pointing at anything, ms */
@@ -51,7 +60,10 @@ export interface Layout {
   field: Field;
 }
 
-function measure(root: HTMLElement): Omit<Layout, 'field'> {
+/** What can be put on the map before the field is solved */
+type Ground = Omit<Layout, 'field'>;
+
+function measure(root: HTMLElement): Ground {
   const rects = (selector: string) =>
     [...root.querySelectorAll<HTMLElement>(selector)].map((el) => within(root, el));
   const frame = frameOf(root.offsetWidth, root.offsetHeight);
@@ -130,11 +142,19 @@ const ease = (from: number, to: number, seconds: number, over: number) =>
  * slowly, and nothing else changes, so running the pointer over a lot of lines is calm.
  */
 export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | null> }) {
-  const { swells, report, offset, focus, layout, setLayout, zoom, pass, subscribe } = useChart();
+  const {
+    swells, report, known, offset, focus, front, arrive, land, layout, setLayout, zoom, pass, subscribe,
+  } = useChart();
   const { active } = useContext(PanelContext);
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef<SVGGElement>(null);
-  const water = useRef<Water | null>(null);
+  /** Undefined until the shader is built, null if it cannot be */
+  const [water, setWater] = useState<Water | null>();
+  const [ground, setGround] = useState<Ground | null>(null);
+  /** What has been seen to come in, so that it does so once */
+  const opened = useRef({ sea: false, swells: false });
+  /** The bottom comes up behind the first front, and stays */
+  const floor = useRef(-1);
   /** Where the pointer is in the window, and when it last moved */
   const pointer = useRef<{ x: number; y: number; at: number; touch: boolean } | null>(null);
   /** Seconds the sea has been moving. It holds still while its lines are away, so they come
@@ -150,20 +170,48 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
   const from = swell ? Math.max(200, Math.min(330, swell.from)) : USUAL.from;
   const period = swell ? Math.max(8, Math.min(20, swell.period)) : USUAL.period;
 
-  // Lay the chart out around what is on it, and again whenever the map changes size
-  const reported = report !== null;
+  // Get the graphics chip going first, while there is nothing on the page to hold up
   useEffect(() => {
+    const el = canvas.current!;
+    let live = true;
+    const { offsetWidth: w, offsetHeight: h } = root.current!;
+    const begin = async () => {
+      // The size it will be, so that it is not made twice
+      el.width = Math.round(w * sharpness(w, h));
+      el.height = Math.round(h * sharpness(w, h));
+      const made = await createWater(el);
+      if (live) setWater(made);
+    };
+    const lost = (e: Event) => {
+      e.preventDefault();
+      setWater(undefined);
+    };
+    begin();
+    el.addEventListener('webglcontextlost', lost);
+    el.addEventListener('webglcontextrestored', begin);
+    return () => {
+      live = false;
+      el.removeEventListener('webglcontextlost', lost);
+      el.removeEventListener('webglcontextrestored', begin);
+    };
+  }, [root]);
+
+  // Lay the chart out around what is on it, and again whenever the map changes size. What the
+  // buoys say comes first: solving for the usual swell and then again for theirs would jump.
+  useEffect(() => {
+    if (!known) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
     let last = '';
     const update = async () => {
-      const depths = await loadDepths();
-      if (!live || !root.current || root.current.offsetWidth === 0) return;
+      if (!root.current?.offsetWidth) return;
       const m = measure(root.current);
       const key = JSON.stringify(m);
       if (key === last) return;
       last = key;
-      setLayout({ ...m, field: solveField(m.frame, depths, { from, period }) });
+      setGround(m);
+      const field = await solve({ frame: m.frame, from, period });
+      if (live && key === last) setLayout({ ...m, field });
     };
     const observer = new ResizeObserver(() => {
       clearTimeout(timer);
@@ -176,27 +224,22 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       clearTimeout(timer);
       observer.disconnect();
     };
-  }, [root, from, period, reported, setLayout]);
+  }, [root, from, period, known, setLayout]);
 
   // Hand everything to the water, then draw while the map is on screen
   useEffect(() => {
-    if (!layout) return;
+    if (!layout || water === undefined) return;
     const { frame, field, clear, home } = layout;
     const still = reducedMotion();
     const ripples = createRipples(home);
-    const el = canvas.current!;
     const port = root.current!.closest<HTMLElement>('[data-layer=water]')!;
     const all = rounds(swells, Date.now());
-    const load = () => {
-      const w = (water.current ??= createWater(el));
-      if (!w) return;
-      const sharp = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(MOST / (frame.w * frame.h)));
-      w.resize(frame.w, frame.h, sharp);
-      w.setField(field, clear, period);
-      w.setSwells(all.map((r) => r.swell), all.map((r) => repos.indexOf(r.swell.repo)), all.map((r) => r.id));
-      w.setInk(inkFromTheme());
-    };
-    load();
+    if (water) {
+      water.resize(frame.w, frame.h, sharpness(frame.w, frame.h));
+      water.setField(field, clear, period);
+      water.setSwells(all.map((r) => r.swell), all.map((r) => repos.indexOf(r.swell.repo)), all.map((r) => r.id));
+      water.setInk(inkFromTheme());
+    }
 
     const landed = (now: number) =>
       swells.reduce((sum, s) => {
@@ -276,13 +319,15 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       const wanted = focus.current === undefined ? -1 : repos.indexOf(focus.current);
       if (wanted >= 0) group = wanted;
       focused = ease(focused, wanted >= 0 ? 1 : 0, seconds, 0.12);
-      water.current?.draw({
+      floor.current = Math.max(floor.current, front.current);
+      water?.draw({
         ...moment,
         focus: group,
         focused,
         lit,
         swash: Math.min(1, landed(moment.now)),
         lines: !zoom.lent,
+        front: [front.current, floor.current],
         view: {
           x: port.scrollLeft - MARGIN,
           y: port.scrollTop - MARGIN,
@@ -291,7 +336,7 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
         },
       });
       // Hidden while the lines are away, and moving them would have the coast drawn again too
-      if (!zoom.lent) label(moment.now);
+      if (!zoom.lent) label(moment.now, front.current);
     };
     const sorted = all.map((r) => r.swell);
     zoom.trace = (view) => traceLines({ ...read(), field, clear, period, swells: sorted }, view);
@@ -300,14 +345,31 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
     let last = 0;
     let shown = NaN;
     let lent = false;
+    // The first picture takes the graphics chip a while, and all of the page waits with it. So
+    // it is drawn with nothing on it, and the swells set off once that is over.
+    let waking = !opened.current.sea || (!opened.current.swells && swells.length > 0);
+    const wake = () => {
+      if (zoom.lent || zoom.away) land(); // looking at the web, or on the way out of it
+      else {
+        if (water && !water.caughtUp()) return;
+        const top = port.scrollTop;
+        const across = Array.from({ length: 9 }, (_, i) => port.scrollLeft + (port.clientWidth * i) / 8);
+        arrive(Math.max(0, Math.min(...across.map((x) => readTime(field, x, top)))));
+      }
+      waking = false;
+      opened.current = { sea: true, swells: swells.length > 0 };
+    };
     // The swells come in slowly, so half the frames do unless something quicker is going on.
     // During the zoom the lines are not ours, and the frames are better spent on it.
     const loop = (time = 0) => {
+      if (waking && last) wake();
+      // Anyone who goes to the web before they are all in finds them there on the way back
+      if (zoom.lent && front.current < Infinity) land();
       const gone = Math.min(100, time - last);
-      const lively = !zoom.lent && (Math.abs(offset.current - shown) > DAY / 40 || ripples.lively || lights.size > 0);
+      const lively = !zoom.lent && (front.current < Infinity || ripples.lively || lights.size > 0);
       const due = lively || zoom.lent !== lent || gone > 30;
       if (due && !zoom.away) {
-        if (last && !zoom.lent) pass(gone);
+        if (last && !zoom.lent && !waking) pass(gone);
         last = time;
         shown = offset.current;
         lent = zoom.lent;
@@ -320,8 +382,10 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       cancelAnimationFrame(raf);
       last = 0;
       if (document.hidden || !active) return;
-      if (still) draw(1);
-      else loop();
+      if (still) {
+        land();
+        draw(1);
+      } else loop();
     };
     start();
 
@@ -329,31 +393,19 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
     const unsubscribe = still ? subscribe(redraw) : undefined;
     if (still) port.addEventListener('scroll', redraw);
     const theme = new MutationObserver(() => {
-      water.current?.setInk(inkFromTheme());
+      water?.setInk(inkFromTheme());
       if (still) redraw();
     });
     theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
-    const lost = (e: Event) => {
-      e.preventDefault();
-      water.current = null;
-    };
-    const restored = () => {
-      load();
-      start();
-    };
     document.addEventListener('visibilitychange', start);
-    el.addEventListener('webglcontextlost', lost);
-    el.addEventListener('webglcontextrestored', restored);
     return () => {
       cancelAnimationFrame(raf);
       unsubscribe?.();
       port.removeEventListener('scroll', redraw);
       theme.disconnect();
       document.removeEventListener('visibilitychange', start);
-      el.removeEventListener('webglcontextlost', lost);
-      el.removeEventListener('webglcontextrestored', restored);
     };
-  }, [root, layout, swells, repos, period, active, offset, focus, zoom, pass, subscribe]);
+  }, [root, water, layout, swells, repos, period, active, offset, focus, front, arrive, land, zoom, pass, subscribe]);
 
   const move = (e: PointerEvent) => {
     pointer.current = {
@@ -369,13 +421,13 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       onPointerLeave={(e) => e.pointerType === 'mouse' && (pointer.current = null)}
       onClick={(e) => move(e as unknown as PointerEvent)}
     >
-      {layout && <Seabed layout={layout} />}
+      {ground && <Seabed layout={ground} />}
       <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 size-full" />
-      <svg aria-hidden="true" className="absolute inset-0 size-full">
+      <svg aria-hidden="true" className={SHEET}>
         <g ref={labels} data-slot="swell-names" className="transition-opacity duration-150 group-data-[phase=in]/stage:opacity-0 group-data-[phase=out]/stage:opacity-0 group-data-[held]/stage:opacity-0 fill-fg-secondary font-mono text-[10px] [paint-order:stroke] *:transition-opacity *:duration-500" stroke="var(--background)" strokeWidth="4" strokeLinejoin="round" />
       </svg>
-      {layout && <Ashore layout={layout} />}
-      {layout && <Border frame={layout.frame} />}
+      <Land />
+      {ground && <Ashore layout={ground} />}
       <div
         ref={tag}
         className="pointer-events-none absolute top-0 left-0 z-10 rounded-md border border-popover-border bg-popover px-2.5 py-1 font-mono text-[0.7rem] whitespace-nowrap text-fg-secondary opacity-0 transition-opacity duration-200"
@@ -406,7 +458,7 @@ function placeTag(tag: HTMLElement, { x, y, touch }: { x: number; y: number; tou
 }
 
 /** Depth lines and soundings: printed under the swell */
-function Seabed({ layout: { frame, blocks, print } }: { layout: Layout }) {
+function Seabed({ layout: { frame, blocks, print } }: { layout: Ground }) {
   const spots = useMemo(() => {
     const kept: { x: number; y: number; fm: number }[] = [];
     const apart = 84;
@@ -422,7 +474,7 @@ function Seabed({ layout: { frame, blocks, print } }: { layout: Layout }) {
   }, [frame, blocks, print]);
 
   return (
-    <svg aria-hidden="true" className="absolute inset-0 size-full">
+    <svg aria-hidden="true" className={cn(SHEET, INKED)}>
       <g transform={`matrix(${toMatrix(frame).join(' ')})`} fill="none" stroke="var(--chart-line)">
         {FATHOMS.map(({ fm, d }) => (
           <path
@@ -473,7 +525,7 @@ function Border({ frame }: { frame: Frame }) {
     return { ticks, words };
   }, [frame, w, h]);
   return (
-    <svg aria-hidden="true" className="absolute inset-0 size-full">
+    <>
       <path d={`M.5 .5H${w - 0.5}V${h - 0.5}H.5Z${ticks}`} fill="none" stroke="var(--chart-coast)" />
       <g className="fill-fg-quaternary font-mono text-[9px]" textAnchor="middle" stroke="var(--background)" strokeWidth="3" strokeLinejoin="round" style={{ paintOrder: 'stroke' }}>
         {words.map(({ x, y, text, turned }) => (
@@ -482,25 +534,24 @@ function Border({ frame }: { frame: Frame }) {
           </text>
         ))}
       </g>
+    </>
+  );
+}
+
+/** Land, over the swell. The page has its outline in it, so this is there before any script. */
+function Land() {
+  return (
+    <svg aria-hidden="true" viewBox={GROUND.viewBox} preserveAspectRatio="none" className={SHEET}>
+      <use href="#coast" transform={GROUND.matrix} fill="var(--chart-land)" stroke="var(--chart-coast)" strokeWidth="1.1" />
     </svg>
   );
 }
 
-/** Land, its hills and lakes and the names of places: printed over the swell */
-function Ashore({ layout: { frame, names, openLakes } }: { layout: Layout }) {
+/** What is printed on the land: hills, lakes, the names of places and the edge of the map */
+function Ashore({ layout: { frame, names, openLakes } }: { layout: Ground }) {
   const matrix = `matrix(${toMatrix(frame).join(' ')})`;
   return (
-    <svg aria-hidden="true" className="absolute inset-0 size-full">
-      <g transform={matrix} strokeLinejoin="round">
-        <path
-          d={COAST}
-          fillRule="evenodd"
-          fill="var(--chart-land)"
-          stroke="var(--chart-coast)"
-          strokeWidth="1.1"
-          vectorEffect="non-scaling-stroke"
-        />
-      </g>
+    <svg aria-hidden="true" className={cn(SHEET, INKED)}>
       <g data-slot="contours" transform={matrix} fill="none" strokeLinejoin="round">
         {CONTOURS.map(({ index, d }) => (
           <path
@@ -535,6 +586,7 @@ function Ashore({ layout: { frame, names, openLakes } }: { layout: Layout }) {
           {name}
         </text>
       ))}
+      <Border frame={frame} />
     </svg>
   );
 }

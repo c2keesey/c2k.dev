@@ -14,9 +14,22 @@ interface ScrambleOptions {
   steady?: boolean;
 }
 
-/** The placeholder shown before a decode starts. */
-export function idleText(text: string): string {
-  return text.replace(/\S/g, IDLE_CHAR);
+/**
+ * How a decode looks before it starts, as markup, for the page to be served with. With `steady`
+ * the real letters are in it, holding their places.
+ */
+export function idleMarkup(text: string, steady = false): string {
+  const safe = (c: string) => c.replace(/[&<>"]/g, (s) => `&#${s.charCodeAt(0)};`);
+  const mark = (c: string) =>
+    steady
+      ? `<span class="scramble-stand" data-idle="${IDLE_CHAR}">${safe(c)}</span>`
+      : `<span class="scramble-idle">${IDLE_CHAR}</span>`;
+  const marks = (s: string) => Array.from(s, (c) => (isSpace(c) ? c : mark(c))).join('');
+  if (!steady) return marks(text);
+  return text
+    .split(' ')
+    .map((word) => word && `<span class="scramble-word">${marks(word)}</span>`)
+    .join(' ');
 }
 
 /** Plain or not breaking */

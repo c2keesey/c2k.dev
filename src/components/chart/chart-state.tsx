@@ -1,10 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { LOOP, TRAVEL, type Swell } from '@/lib/voyage';
+import { BAY, LOOP, TRAVEL, type Swell } from '@/lib/voyage';
 import type { SwellReport } from '@/pages/api/swells';
 import type { Rect } from './frame';
 import type { Layout } from './swell-chart';
 import type { Line } from './trace';
+import { FRONT } from './water';
 
 /** Undefined lights every swell; a name lights that repo's. */
 export type Focus = string | undefined;
@@ -16,12 +17,25 @@ export type Focus = string | undefined;
 export interface ChartState {
   report: SwellReport | null;
   loadFailed: boolean;
+  /** The sea has been heard from, or is not going to be waited for */
+  known: boolean;
   swells: Swell[];
   /** ms between the time on the chart and the time now, half a loop either way */
   offset: { current: number };
   focus: { current: Focus };
   /** Let this much time go by, ms. Called for every frame the swells are drawn in. */
   pass: (ms: number) => void;
+  /**
+   * How far in the swells have come as the map opens, as a share of their trip: none of the
+   * way until `arrive`, and without end once they are all in.
+   */
+  front: { current: number };
+  /** Bring them in, from this far along */
+  arrive: (from: number) => void;
+  /** Put them there with nothing to watch */
+  land: () => void;
+  /** The map has opened and nothing is on its way in, so there is time for what can wait */
+  settled: boolean;
   setFocus: (focus: Focus) => void;
   /** Where everything on the chart is, once it has been solved */
   layout: Layout | null;
@@ -40,7 +54,16 @@ export interface ChartState {
     trace: (view: Rect) => Line[];
     /** Called in the frame the chart draws its lines again, for whoever had them */
     back: (() => void) | null;
+    /** Put the web on the page now, if it is not there yet. False if its script is still on the way. */
+    unfold: () => boolean;
   };
+}
+
+declare global {
+  interface Window {
+    /** Asked for in the head of the page */
+    firstReport?: Promise<Response>;
+  }
 }
 
 const ChartContext = createContext<ChartState | null>(null);
@@ -53,8 +76,16 @@ const NONE: Swell[] = [];
 
 /** An hour on the chart goes by in a second */
 const PACE = 3600;
-/** The week just gone runs in first, in this long, ms */
-const ARRIVAL = 3200;
+/** As the map opens, the swells come up from the west to the Bay in this long, ms */
+const ARRIVAL = 2600;
+/** Where that ends: past the last of them in the Bay */
+const ASHORE = BAY[1] + FRONT;
+/** They run this much faster than usual at first, and lose it on the way, ms on the chart */
+const RUN = 9 * 3_600_000;
+/** Whatever else goes wrong, the map counts as open after this long, ms */
+const PATIENCE = 6000;
+/** Longest the map waits for the sea before it is drawn without, ms */
+const LATE = 1500;
 
 /** Keep to one loop, centered on now */
 const wrap = (ms: number) => ((((ms + TRAVEL) % LOOP) + LOOP) % LOOP) - TRAVEL;
@@ -66,26 +97,38 @@ export function ChartProvider({ children }: { children: ReactNode }) {
   const offset = useRef(0);
   const focus = useRef<Focus>(undefined);
   const listeners = useRef(new Set<() => void>());
+  const front = useRef(-1);
+  const [settled, setSettled] = useState(false);
   const zoom = useRef<ChartState['zoom']>({
-    near: false, lent: false, away: false, trace: () => [], back: null,
+    near: false, lent: false, away: false, trace: () => [], back: null, unfold: () => false,
   }).current;
 
   const controls = useMemo(() => {
     const tell = () => listeners.current.forEach((listener) => listener());
     /** ms of the arrival still to come */
     let arriving = 0;
+    let start = 0;
+    const land = () => {
+      arriving = 0;
+      front.current = Infinity;
+      setSettled(true);
+    };
     return {
-      arrive() {
-        offset.current = -TRAVEL;
+      land,
+      arrive(from: number) {
+        front.current = start = from;
+        offset.current = wrap(offset.current - RUN);
         arriving = ARRIVAL;
       },
       pass(ms: number) {
         let by = ms * PACE;
         if (arriving > 0) {
-          const left = (at: number) => TRAVEL * (at / ARRIVAL) ** 4;
+          const left = (at: number) => RUN * (at / ARRIVAL) ** 3;
           const before = arriving;
           arriving = Math.max(0, arriving - ms);
           by += left(before) - left(arriving);
+          front.current = start + (ASHORE - start) * (1 - (arriving / ARRIVAL) ** 2);
+          if (arriving === 0) land();
         }
         offset.current = wrap(offset.current + by);
         tell();
@@ -104,11 +147,13 @@ export function ChartProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
-    let arrived = false;
     const load = async () => {
       let next = 5 * 60_000;
       try {
-        const res = await fetch('/api/swells');
+        // The page asks for the first one itself, before any script has loaded
+        const asked = window.firstReport;
+        window.firstReport = undefined;
+        const res = await (asked ?? fetch('/api/swells'));
         const body = (await res.json()) as SwellReport;
         // An answer a browser kept from an older version of the site is no use either
         if (!res.ok || !body.surf) throw new Error(`swells ${res.status}`);
@@ -116,10 +161,6 @@ export function ChartProvider({ children }: { children: ReactNode }) {
         setLoadFailed(false);
         setReport(body);
         if (!body.swells) next = 5_000;
-        else if (!arrived) {
-          arrived = true;
-          if (!reducedMotion()) controls.arrive();
-        }
       } catch {
         if (live) setLoadFailed(true);
         next = 60_000;
@@ -133,11 +174,19 @@ export function ChartProvider({ children }: { children: ReactNode }) {
     };
   }, [controls]);
 
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const timers = [setTimeout(() => setLate(true), LATE), setTimeout(() => setSettled(true), PATIENCE)];
+    return () => timers.forEach(clearTimeout);
+  }, []);
+
+  const known = report !== null || loadFailed || late;
   const value = useMemo(
     () => ({
-      report, loadFailed, swells: report?.swells ?? NONE, offset, focus, layout, setLayout, zoom, ...controls,
+      report, loadFailed, known, swells: report?.swells ?? NONE, offset, focus, layout, setLayout, front, settled,
+      zoom, ...controls,
     }),
-    [report, loadFailed, layout, zoom, controls],
+    [report, loadFailed, known, layout, settled, zoom, controls],
   );
   return <ChartContext.Provider value={value}>{children}</ChartContext.Provider>;
 }

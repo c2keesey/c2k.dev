@@ -372,6 +372,12 @@
   content: attr(data-idle);
   opacity: 0.15;
 }
+/* Type in the sunset is painted by its background, and the dashes need one of their own */
+.text-sunset .scramble-stand[data-idle]::after {
+  @apply text-sunset;
+  font-size: 0.6em;
+  opacity: 0.3;
+}
 
 /* Fixed to a place on the map: `--e` and `--n`, kilometers east and north of Ocean Beach */
 @utility on-map {
@@ -397,8 +403,10 @@
   -webkit-text-stroke: 4px var(--chart-land);
 }
 
-/* A link to the web shows no water while the page is still waking up */
-[data-view='web'] [data-layer='water'] {
+/* A link to the web shows no water while the page is still waking up, and the map is not seen
+   before it is where it opens */
+[data-view='web'] [data-layer='water'],
+[data-opening] [data-layer='water'] {
   visibility: hidden;
 }
 

@@ -1,11 +1,11 @@
 import type { CSSProperties } from 'react';
 
-import seafloor from '@/data/chart/seafloor.json';
-import depthUrl from '@/data/chart/depth.bin?url';
+// By name, so the coast stays out of the scripts: the page itself has it (index.astro). And by
+// its full path, since the solver's worker is built without the `@` shorthand.
+import { cols, east, north, rows, south, west } from '../../data/chart/seafloor.json';
 
 /** Positions on the ground are tens of meters east and north of Ocean Beach. */
-export const { coast, lakes, fathoms, contours, soundings } = seafloor;
-const { cols, rows, west, east, south, north } = seafloor;
+export { contours, fathoms, lakes, soundings } from '../../data/chart/seafloor.json';
 
 /**
  * The part of the world on the map, in kilometers from Ocean Beach. West is at the top, so
@@ -24,6 +24,7 @@ const TALL = BOUNDS.east - BOUNDS.west;
 export const MAP = {
   '--km': `max(22px, 115vw / ${WIDE}, 115dvh / ${TALL})`,
   '--west': BOUNDS.west,
+  '--east': BOUNDS.east,
   '--south': BOUNDS.south,
   width: `calc(var(--km) * ${WIDE})`,
   height: `calc(var(--km) * ${TALL})`,
@@ -80,6 +81,12 @@ export function toMatrix(f: Frame): number[] {
   return [0, k, k, 0, f.x, f.y];
 }
 
+/** The whole map in ground units, for a drawing that takes its size from the page and not from a script */
+export const GROUND = {
+  viewBox: `0 0 ${WIDE * 100} ${TALL * 100}`,
+  matrix: `matrix(0 1 1 0 ${-BOUNDS.south * 100} ${-BOUNDS.west * 100})`,
+};
+
 export function fromLatLon(lat: number, lon: number): [number, number] {
   return [((lon + 122.51) * 111320 * Math.cos((37.76 * Math.PI) / 180)) / 10, (lat - 37.76) * 11100];
 }
@@ -97,15 +104,7 @@ export function toPath(lines: number[][], closed = false): string {
     .join('');
 }
 
-let depths: Promise<Uint8Array> | null = null;
-
 /** Depth codes: 0 is land, otherwise 1 + 254 * sqrt(depth / 200 m) */
-export function loadDepths(): Promise<Uint8Array> {
-  return (depths ??= fetch(depthUrl)
-    .then((r) => new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
-    .then((b) => new Uint8Array(b)));
-}
-
 export const codeToDepth = (code: number) => (code < 1 ? 0 : 200 * ((code - 1) / 254) ** 2);
 
 /** Depth code at a ground position, blended between cells */

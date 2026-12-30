@@ -1,6 +1,7 @@
-import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, startTransition, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 
-import { ChartProvider } from '@/components/chart/chart-state';
+import { ChartProvider, useChart } from '@/components/chart/chart-state';
 import { Company } from '@/components/chart/company';
 import { MAP } from '@/components/chart/frame';
 import { Legend, NoWaves } from '@/components/chart/legend';
@@ -8,12 +9,12 @@ import { School } from '@/components/chart/school';
 import { Surf } from '@/components/chart/surf';
 import { SwellChart } from '@/components/chart/swell-chart';
 import { usePan } from '@/components/chart/use-pan';
-import { Stage } from '@/components/crossing/stage';
+import { Stage, type WebState } from '@/components/crossing/stage';
 import { WebMark } from '@/components/crossing/web-mark';
-import { DesktopNetwork } from '@/components/network/desktop-network';
-import { MobileNetwork } from '@/components/network/mobile-network';
 import { Button } from '@/components/ui/button';
-import { idleText, scramble } from '@/lib/scramble';
+import { useView } from '@/hooks/use-view';
+import { whenIdle } from '@/lib/utils';
+import { idleMarkup, scramble } from '@/lib/scramble';
 import { RotatingQuote } from './rotating-quote';
 import { PanelContext, Scramble } from './scramble';
 import { ThemeToggle } from './theme-toggle';
@@ -49,7 +50,7 @@ function HeroTitle() {
     >
       {NAME.map((word) => (
         <Fragment key={word}>
-          <span>{idleText(word)}</span>{' '}
+          <span dangerouslySetInnerHTML={{ __html: idleMarkup(word, true) }} />{' '}
         </Fragment>
       ))}
     </h1>
@@ -135,20 +136,65 @@ function Water() {
   );
 }
 
-/** The map and the card stack are both on the page, and CSS shows one. Only that one runs. */
+/** The map or the card stack, whichever this width gets. Once on the page it stays there, for CSS
+    to hide, but only the one that shows is running. */
 function Shown({ at, children }: { at: string; children: ReactNode }) {
-  const [matches, setMatches] = useState(false);
+  const [matches, setMatches] = useState(() => window.matchMedia(at).matches);
+  const used = useRef(false);
+  used.current ||= matches;
   useEffect(() => {
     const query = window.matchMedia(at);
     const read = () => setMatches(query.matches);
-    read();
     query.addEventListener('change', read);
     return () => query.removeEventListener('change', read);
   }, [at]);
   const { active, visits } = useContext(PanelContext);
   const shown = active && matches;
   const panel = useMemo(() => ({ active: shown, visits }), [shown, visits]);
-  return <PanelContext value={panel}>{children}</PanelContext>;
+  return used.current && <PanelContext value={panel}>{children}</PanelContext>;
+}
+
+type Networks = typeof import('@/components/network');
+
+/**
+ * The projects are nine tenths of the page, and out of sight as it opens. So they are in neither
+ * what is served nor the first script, and are put in once the sea has come in, or as soon as
+ * they are asked for.
+ */
+function Web(state: WebState) {
+  const { settled, zoom } = useChart();
+  const { view } = useView();
+  const [networks, setNetworks] = useState<Networks | null>(null);
+  const [wanted, setWanted] = useState(false);
+  const there = useRef(false);
+  there.current ||= networks !== null && (wanted || view === 'web');
+  useEffect(() => {
+    let live = true;
+    import('@/components/network').then((loaded) => live && setNetworks(loaded));
+    return () => void (live = false);
+  }, []);
+  useEffect(() => {
+    if (settled) return whenIdle(() => startTransition(() => setWanted(true)));
+  }, [settled]);
+  useEffect(() => {
+    zoom.unfold = () => {
+      if (networks && !there.current) flushSync(() => setWanted(true));
+      return there.current;
+    };
+  }, [zoom, networks]);
+
+  if (!there.current || !networks) return null;
+  const { DesktopNetwork, MobileNetwork } = networks;
+  return (
+    <>
+      <Shown at="(min-width: 1024px)">
+        <DesktopNetwork {...state} />
+      </Shown>
+      <Shown at="(max-width: 1023.98px)">
+        <MobileNetwork {...state} />
+      </Shown>
+    </>
+  );
 }
 
 /** The water, and the project web you can zoom into from it */
@@ -158,16 +204,7 @@ export function HomePanel() {
       <Stage
         water={<Water />}
         corner={<Legend />}
-        web={(state) => (
-          <>
-            <Shown at="(min-width: 1024px)">
-              <DesktopNetwork {...state} />
-            </Shown>
-            <Shown at="(max-width: 1023.98px)">
-              <MobileNetwork {...state} />
-            </Shown>
-          </>
-        )}
+        web={(state) => <Web {...state} />}
       />
     </ChartProvider>
   );

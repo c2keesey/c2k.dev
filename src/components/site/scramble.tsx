@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, type ElementType } from 'react';
 
-import { idleText, scramble, setIdle } from '@/lib/scramble';
+import { idleMarkup, scramble, setIdle } from '@/lib/scramble';
 
 /** Whether the panel around a component is on screen, and how often it has been opened. */
 export const PanelContext = createContext<{ active: boolean; visits: number }>({
@@ -46,9 +46,5 @@ export function Scramble<T extends ElementType = 'span'>({
     };
   }, [active, visits, text, delay, always, pace]);
 
-  return (
-    <Tag {...props} ref={ref}>
-      {idleText(text)}
-    </Tag>
-  );
+  return <Tag {...props} ref={ref} dangerouslySetInnerHTML={{ __html: idleMarkup(text) }} />;
 }

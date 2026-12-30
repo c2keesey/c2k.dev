@@ -1,3 +1,5 @@
+import { buildProgram } from '@/lib/gl';
+
 /**
  * Draws moving lines: runs of points, each with its own width, color and glow, joined up.
  * Runs that overlap take the brighter of the two instead of adding up, as the swell lines
@@ -72,26 +74,29 @@ export interface Runs {
   run: number;
 }
 
-export function createStrokes(canvas: HTMLCanvasElement) {
+const contextOf = (canvas: HTMLCanvasElement) => {
   const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false });
-  if (!gl || gl.isContextLost()) return null;
+  return gl && !gl.isContextLost() ? gl : null;
+};
 
-  const program = gl.createProgram();
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, VERTEX],
-    [gl.FRAGMENT_SHADER, FRAGMENT],
-  ] as const) {
-    const shader = gl.createShader(type)!;
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      console.error(gl.getShaderInfoLog(shader));
-      return null;
-    }
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  gl.useProgram(program);
+/** Ready to draw at once, however long that takes */
+export function createStrokes(canvas: HTMLCanvasElement) {
+  const gl = contextOf(canvas);
+  return gl && setUp(canvas, gl, buildProgram(gl, VERTEX, FRAGMENT));
+}
+
+/** The same, built in the background */
+export async function prepareStrokes(canvas: HTMLCanvasElement) {
+  const gl = contextOf(canvas);
+  if (!gl) return null;
+  const build = buildProgram(gl, VERTEX, FRAGMENT);
+  await build.ready();
+  return setUp(canvas, gl, build);
+}
+
+function setUp(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, build: ReturnType<typeof buildProgram>) {
+  const program = build.take();
+  if (!program) return null;
   const size = gl.getUniformLocation(program, 'size');
   const run = gl.getUniformLocation(program, 'run');
 

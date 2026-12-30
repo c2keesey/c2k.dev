@@ -1,7 +1,5 @@
 import { useEffect, type RefObject } from 'react';
 
-import { BOUNDS } from './frame';
-
 /** Pixels the pointer has to move before a press counts as a drag */
 const SLACK = 4;
 /** Seconds the map takes to lose about two thirds of its speed after it is let go */
@@ -11,11 +9,23 @@ const GLIDE = 0.28;
 const OWN = 'a, button, input, [role=dialog]';
 
 /**
- * As the map opens: how far the name is from the left, px, and how far past the beach it shows,
- * km. Up to 1072px the map is as small as it gets, and the quote needs the room on the right.
+ * Puts the map where it opens. The page runs this itself, before it is first painted, so it is
+ * written into the HTML and can use nothing from outside.
  */
-const INSET = { narrow: 10, wide: 30 };
-const ASHORE = { narrow: 12.6, wide: 11.2 };
+export function openMap() {
+  const port = document.querySelector<HTMLElement>('[data-layer=water]')!;
+  const sheet = port.firstElementChild as HTMLElement;
+  const name = sheet.querySelector<HTMLElement>('[data-chart-part=name]')!;
+  // How far the name is from the left, px, and how far past the beach it shows, km. Up to
+  // 1072px the map is as small as it gets, and the quote needs the room on the right.
+  const INSET = { narrow: 10, wide: 30 };
+  const ASHORE = { narrow: 12.6, wide: 11.2 };
+  const wide = port.clientWidth;
+  const [west, east] = ['--west', '--east'].map((side) => Number(sheet.style.getPropertyValue(side)));
+  const km = sheet.offsetHeight / (east - west);
+  port.scrollLeft = name.offsetLeft - (wide < 1072 ? INSET.narrow : INSET.wide);
+  port.scrollTop = ((wide < 768 ? ASHORE.narrow : ASHORE.wide) - west) * km - port.clientHeight;
+}
 
 /**
  * Moves the map about. Fingers and trackpads scroll it already; this adds dragging with a
@@ -31,11 +41,8 @@ export function usePan(map: RefObject<HTMLElement | null>) {
     ) => on.addEventListener(type, handler as EventListener, { signal: stop.signal });
 
     // ── Where it is ──
-    const km = sheet.offsetHeight / (BOUNDS.east - BOUNDS.west);
-    const name = sheet.querySelector<HTMLElement>('[data-chart-part=name]')!;
-    const wide = port.clientWidth;
-    port.scrollLeft = name.offsetLeft - (wide < 1072 ? INSET.narrow : INSET.wide);
-    port.scrollTop = ((wide < 768 ? ASHORE.narrow : ASHORE.wide) - BOUNDS.west) * km - port.clientHeight;
+    // Open already, and perhaps dragged since, unless this is the dev server
+    if (!port.scrollTop) openMap();
 
     /** The middle of the view, as shares of the map */
     let middle = [0.5, 0.5];
