@@ -119,7 +119,7 @@ function Water() {
         </section>
         <aside
           data-chart-block="ashore"
-          className="on-map-foot h-[max(calc(var(--km)*5.4),11rem)] w-[calc(var(--km)*9)] [--e:-1.7] [--n:13.1] md:w-[calc(var(--km)*7.5)] md:max-lg:[--n:17.2]"
+          className="on-map-foot h-[max(calc(var(--km)*5.4),11rem)] w-[calc(var(--km)*9)] [--e:-1.7] [--n:13.5] md:w-[calc(var(--km)*7.15)] md:max-lg:[--n:17.2]"
         >
           <RotatingQuote />
         </aside>

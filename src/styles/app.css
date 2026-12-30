@@ -201,8 +201,6 @@
 @theme {
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-heading: 'Satoshi', 'Outfit', -apple-system, sans-serif;
-  /* The quote on the land */
-  --font-quote: 'Marcellus', 'Optima', sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
 
   /* The corner sizes the site uses. */

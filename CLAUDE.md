@@ -169,7 +169,7 @@ Astro serves one page, and the page is one React app (`src/components/site/site-
 - `src/components/crossing/`: the zoom between the water and the project web. There is no projects page: `/` and `/projects` are the two views of the home page (`src/hooks/use-view.tsx`), and a link to `/projects` opens on the web. `stage.tsx` holds both layers, `web-mark.tsx` is the little web at home that leads in, `hand.ts` turns a scroll or a pinch into a zoom, `use-zoom.ts` runs it, `crossing.ts` is the motion, `strokes.ts` draws it.
 - `src/data/projects.ts`: every project and connection, for both the desktop map and the mobile stack. Edit project text only here.
 - `src/styles/app.css`: colors, fonts and radii. The theme is dark by default, and `data-theme="warm"` on `<html>` is the light one (`warm:` variant): a printed sea chart, white deep water, blue shoals, buff land and blue-black ink.
-- The quote on the land has a face of its own, `font-quote`, and is sized so that the longest one stays off the coast. Place names are Inter, italic on water. Live readings are mono.
+- On the map, place names are Inter, italic on water. The quote, the legend and live readings are mono. A long quote is set smaller, to stay off the coast.
 - A color picked to glow on black does not read on white. `toInk` and `inkOf` (`src/lib/network.ts`) take it down to one that does, and `ShowcaseShell` does it for `--tint`. Faint tints and hairlines go through `calc(0.15*var(--press))`, which is heavier in the light theme. What makes its own light (a terminal, an LED panel) gets `data-lit` and stays dark on both.
 - `scripts/parity/`: compares a build with the pre-shadcn site, element by element. Useful until the swap, then it can go.
 
