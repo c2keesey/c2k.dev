@@ -45,7 +45,7 @@ export const PROJECTS: Project[] = [
     badge: 'web', status: 'ONLINE', pulseRate: 2.5,
     tech: ['Astro', 'TypeScript', 'Canvas', 'Cloudflare'],
     link: 'https://c2k.page', linkText: 'Open the chart',
-    color: '168, 85, 247', x: 31.5, y: 33.5,
+    color: '168, 85, 247', x: 29.5, y: 33.5,
   },
   {
     id: 'flux', name: 'Flux Gauntlet', tagline: '300 LEDs on my arm',
@@ -70,7 +70,7 @@ export const PROJECTS: Project[] = [
     badge: 'open source', status: 'ONLINE', pulseRate: 4,
     tech: ['Python', 'yt-dlp', 'FastAPI', 'React', 'rekordbox'],
     link: 'https://github.com/c2keesey/spotify-dl', linkText: 'Source on GitHub',
-    color: '74, 222, 128', x: 30.5, y: 69.5,
+    color: '74, 222, 128', x: 32, y: 69.5,
   },
   {
     id: 'selecta', name: 'Selecta', tagline: 'Two-deck DJ app for Mac',
@@ -78,7 +78,7 @@ export const PROJECTS: Project[] = [
     action: 'Mix two tracks',
     badge: 'Mac app', status: 'DEPLOYING', pulseRate: 2, wip: true,
     tech: ['Swift', 'SwiftUI', 'C++', 'Metal', 'MIDI', 'SQLite'],
-    color: '255, 178, 36', warmColor: '166, 92, 0', x: 30.5, y: 90,
+    color: '255, 178, 36', warmColor: '166, 92, 0', x: 32, y: 90,
   },
   {
     id: 'spotify', name: 'Spotify Macro', tagline: 'Sorting my liked songs',
@@ -94,7 +94,7 @@ export const PROJECTS: Project[] = [
     action: 'Try the app',
     badge: 'agents', status: 'ONLINE', pulseRate: 2,
     tech: ['TypeScript', 'React', 'Node.js', 'Claude Agent SDK', 'systemd'],
-    color: '129, 140, 248', x: 50, y: 12,
+    color: '129, 140, 248', x: 53, y: 12,
   },
   {
     id: 'dotfiles', name: 'Dotfiles', tagline: 'My terminal setup',
@@ -103,7 +103,7 @@ export const PROJECTS: Project[] = [
     badge: 'tooling', status: 'ONLINE', pulseRate: 3.5,
     tech: ['Zsh', 'tmux', 'Ghostty', 'Helix', 'Claude Code', 'Codex', 'Go'],
     link: 'https://github.com/c2keesey/codex-statusline', linkText: 'Status line on GitHub',
-    color: '168, 85, 247', x: 68, y: 33.5,
+    color: '168, 85, 247', x: 58, y: 33.5,
   },
   {
     id: 'lightning', name: 'Lightning Cloud', tagline: 'A thunderstorm lamp',
@@ -247,25 +247,30 @@ export interface EdgeSpec {
   label: string;
 }
 
-/** Real connections between projects. */
+/**
+ * What one project really does for another: uses it, feeds it, runs it, or came out of the
+ * same hands. Two that only share a language or a service are not connected. The label reads
+ * next to either project's name.
+ */
 export const EDGES: EdgeSpec[] = [
-  { from: 'maia', to: 'dotfiles', label: 'work setup' },
-  { from: 'maia', to: 'c2k', label: 'MAIA demo' },
-  { from: 'c2k', to: 'dotfiles', label: 'systemd unit' },
-  { from: 'c2k', to: 'corne', label: 'keymap demo' },
-  { from: 'dotfiles', to: 'corne', label: 'key bindings' },
+  { from: 'maia', to: 'c2k', label: 'waves from work' },
+  { from: 'maia', to: 'dotfiles', label: 'my work setup' },
+  { from: 'dotfiles', to: 'c2k', label: 'nightly text updates' },
+  { from: 'console', to: 'c2k', label: 'server stats' },
+  { from: 'alldifferent', to: 'c2k', label: 'same domain' },
   { from: 'corne', to: 'flux', label: 'hand-soldered' },
-  { from: 'corne', to: 'lightning', label: 'hand-soldered' },
-  { from: 'flux', to: 'lightning', label: 'ESP32 + FastLED' },
-  { from: 'corne', to: 'spotify', label: 'hotkey macros' },
-  { from: 'console', to: 'c2k', label: 'same container' },
-  { from: 'console', to: 'dotfiles', label: 'CI runners' },
+  { from: 'flux', to: 'lightning', label: 'lightning effect' },
+  { from: 'corne', to: 'dotfiles', label: 'shortcuts on Linux' },
+  { from: 'corne', to: 'spotify', label: 'save-song key' },
   { from: 'spotifydl', to: 'spotify', label: 'audio for the sorter' },
-  { from: 'alldifferent', to: 'c2k', label: 'Cloudflare' },
-  { from: 'parley', to: 'dotfiles', label: 'agent skills + hooks' },
-  { from: 'selecta', to: 'spotifydl', label: 'plays its files' },
-  { from: 'selecta', to: 'spotify', label: 'my playlists' },
-  { from: 'small', to: 'dotfiles', label: 'scheduled jobs' },
-  { from: 'small', to: 'c2k', label: 'Astro and Bun' },
-  { from: 'small', to: 'spotify', label: 'Spotify API' },
+  { from: 'spotifydl', to: 'selecta', label: 'downloaded songs' },
+  { from: 'spotify', to: 'selecta', label: 'my playlists' },
+  { from: 'console', to: 'spotify', label: 'songs from screenshots' },
+  { from: 'console', to: 'dotfiles', label: 'to-do command' },
+  { from: 'console', to: 'parley', label: 'voice mode' },
+  { from: 'dotfiles', to: 'parley', label: 'Claude Code hook' },
+  { from: 'small', to: 'dotfiles', label: 'release notes' },
+  { from: 'small', to: 'spotify', label: 'Playlist AI’s data' },
+  { from: 'small', to: 'selecta', label: 'same DJ controller' },
+  { from: 'small', to: 'c2k', label: 'model for Vibe' },
 ];
