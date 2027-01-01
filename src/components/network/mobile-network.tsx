@@ -2,17 +2,18 @@ import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react
 
 import { RISE, type WebState } from '@/components/crossing/stage';
 import { SHOWCASES } from '@/components/showcases';
+import { BUILDS } from '@/data/projects';
 import { CARDS, CARD_EDGES, CONNECTIONS, GAPS } from '@/lib/mobile-network';
 import { cn } from '@/lib/utils';
 import { ProjectCard } from './mobile-card';
 import { layoutConnections } from './mobile-connections';
 import { createStarField } from './mobile-starfield';
 
-const NOMINAL = CARDS.filter((p) => p.status === 'ONLINE').length;
+const NOMINAL = BUILDS.filter((p) => p.status === 'ONLINE').length;
 const STATUS_TEXT =
-  NOMINAL === CARDS.length
-    ? `${CARDS.length} SYSTEMS NOMINAL`
-    : `${NOMINAL}/${CARDS.length} NOMINAL`;
+  NOMINAL === BUILDS.length
+    ? `${BUILDS.length} SYSTEMS NOMINAL`
+    : `${NOMINAL}/${BUILDS.length} NOMINAL`;
 
 /** How long a closing card takes to fold its showcase away */
 const CLOSE_MS = 400;
