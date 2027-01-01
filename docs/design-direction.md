@@ -172,6 +172,9 @@ On four new fonts for the quotes (Marcellus, National Park, Architects Daughter,
 On the Berkeley card with the processor sorting (2027-01-01):
 > "Remove the with a partner. That looks good. Maybe it can diagram my actual processor."
 
+On the diagram:
+> "That is replacing the sorting animation, right?"
+
 ### Lightning Cloud, and a design system (2027-01-01)
 > "I want to redo the lightning animation so that it more fits the actual thing."
 
