@@ -6,7 +6,8 @@ import { useView, type View } from '@/hooks/use-view';
 import { createCrossing, type Crossing } from './crossing';
 import { watchHand } from './hand';
 import { drawPlan } from './plan';
-import { createStrokes, type Strokes } from './strokes';
+import { whenIdle } from '@/lib/utils';
+import { createStrokes, prepareStrokes, type Strokes } from './strokes';
 
 /** At rest on one side, or on the way to it */
 export type Phase = 'water' | 'in' | 'web' | 'out';
@@ -57,7 +58,7 @@ export function useZoom(refs: {
 }) {
   const { stage, water, web, canvas } = refs;
   const { view, go } = useView();
-  const { zoom, layout, report } = useChart();
+  const { zoom, layout, settled } = useChart();
 
   const [phase, setPhase] = useState<Phase | null>(null);
   const [held, setHeld] = useState(false);
@@ -144,14 +145,17 @@ export function useZoom(refs: {
     return () => el.removeEventListener('webglcontextlost', lost);
   }, [canvas]);
 
-  // A dry run, unseen, so the first press does not wait for everything to be compiled
-  const swell = report !== null;
+  // A dry run, unseen, so the first press does not wait for everything to be compiled. It is
+  // not worth holding up the swells for as they come in, so it waits until they have.
   useEffect(() => {
-    if (!ready || !swell || reducedMotion()) return;
+    if (!ready || !settled || reducedMotion()) return;
+    let live = true;
     let dry = 0;
-    const timer = setTimeout(() => {
+    const cancel = whenIdle(async () => {
       if (crossing.current || !water.current?.clientWidth) return;
-      strokes.current ??= createStrokes(canvas.current!);
+      const made = strokes.current ?? (await prepareStrokes(canvas.current!));
+      if (!live || crossing.current) return;
+      strokes.current ??= made;
       if (!strokes.current) return;
       const run = prepare(0);
       run.turn(1);
@@ -164,12 +168,13 @@ export function useZoom(refs: {
         if (--left > 0) dry = requestAnimationFrame(frame);
         else strokes.current?.clear();
       });
-    }, 1200);
+    });
     return () => {
-      clearTimeout(timer);
+      live = false;
+      cancel();
       cancelAnimationFrame(dry);
     };
-  }, [ready, swell, water, canvas, prepare]);
+  }, [ready, settled, water, canvas, prepare]);
 
   /** Come to rest on one side */
   const rest = useCallback(
@@ -199,6 +204,7 @@ export function useZoom(refs: {
   /** Leave the side it is resting on. Null where there can be no zoom, only a cut. */
   const leave = useCallback(
     (side: View) => {
+      if (!zoom.unfold()) return null;
       strokes.current ??= createStrokes(canvas.current!);
       if (reducedMotion() || !strokes.current || !charted.current) return null;
       zoom.near = false;

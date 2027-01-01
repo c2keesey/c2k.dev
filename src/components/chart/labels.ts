@@ -68,7 +68,7 @@ export function createLabels(g: SVGGElement, layout: Layout, swells: Swell[]) {
     return { box, move: `translate(${x} ${y}) rotate(${turn}) translate(0 -6)` };
   };
 
-  return (now: number) => {
+  return (now: number, front: number) => {
     const placed: Rect[] = [];
     const count = new Map<string | null, number>();
     // Labels already up have first call on the room
@@ -92,9 +92,11 @@ export function createLabels(g: SVGGElement, layout: Layout, swells: Swell[]) {
         count.set(swell.repo, used + 1);
         text.setAttribute('transform', spot.move);
       }
-      if (label.shown !== !!spot) {
-        label.shown = !!spot;
-        text.style.opacity = spot ? '1' : '0';
+      // One that is not in yet keeps its room, or those already in would take it all
+      const shown = spot !== null && time < front - 0.1;
+      if (label.shown !== shown) {
+        label.shown = shown;
+        text.style.opacity = shown ? '1' : '0';
       }
     }
   };

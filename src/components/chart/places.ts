@@ -24,7 +24,6 @@ export const PLACES: Place[] = [
   { name: 'Treasure Island', lat: 37.836, lon: -122.371, offshore: true },
   { name: 'Mount Tamalpais', lat: 37.923, lon: -122.596 },
   { name: 'Richmond', lat: 37.94, lon: -122.335 },
-  { name: 'Berkeley', lat: 37.872, lon: -122.272 },
   { name: 'Oakland', lat: 37.807, lon: -122.262 },
   { name: 'Daly City', lat: 37.688, lon: -122.467 },
   { name: 'San Mateo', lat: 37.553, lon: -122.325 },
@@ -37,3 +36,5 @@ export const PLACES: Place[] = [
  */
 export const HOME = fromLatLon(37.75, -122.5);
 export const OFFICE = fromLatLon(37.76, -122.42);
+/** UC Berkeley */
+export const CAMPUS = fromLatLon(37.87, -122.26);

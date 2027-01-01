@@ -159,7 +159,7 @@ export function WebMark() {
             className="transition-[stroke] group-hover/mark:stroke-foreground"
           />
         </svg>
-        <span className="absolute -top-[3px] left-4 whitespace-nowrap halo-land">
+        <span className="absolute -top-[3px] left-4 whitespace-nowrap">
           <span ref={label} className="max-lg:hidden">
             {REST}
           </span>

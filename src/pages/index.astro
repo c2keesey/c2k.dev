@@ -1,8 +1,18 @@
 ---
 import '../styles/app.css';
+import { toPath } from '../components/chart/frame';
+import { openMap } from '../components/chart/use-pan';
 import { SiteApp } from '../components/site/site-app';
+import depthUrl from '../data/chart/depth.bin?url';
+import { coast } from '../data/chart/seafloor.json';
 import { METADATA } from '../lib/metadata';
 import { isPrivate } from '../lib/env';
+
+// `display=block`: a moment with nothing there is quieter than one in the wrong type
+const FONTS = [
+  'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=block',
+  'https://api.fontshare.com/v2/css?f[]=satoshi@500,600,700,800&display=block',
+];
 ---
 
 <!doctype html>
@@ -18,8 +28,6 @@ import { isPrivate } from '../lib/env';
     <meta name="description" content={METADATA.water.description} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
-    <link href="https://api.fontshare.com/v2/css?f[]=satoshi@500,600,700,800&display=swap" rel="stylesheet" />
     <script is:inline>
       // Before first paint: the saved theme, and which view the address asks for
       (function () {
@@ -29,10 +37,30 @@ import { isPrivate } from '../lib/env';
           document.querySelector('meta[name="theme-color"]').content = '#f8fcfe';
         }
         if (location.pathname.indexOf('/projects') === 0) document.documentElement.dataset.view = 'web';
+        // Until the map is where it opens, at the end of the body
+        document.documentElement.dataset.opening = '';
+        // The sea, asked for now instead of once the scripts are in (chart-state.tsx)
+        window.firstReport = fetch('/api/swells');
+        window.firstReport.catch(function () {});
       })();
     </script>
+    {/* Asked for early and waited for by nothing: a slow day at either site is not ours to have */}
+    {FONTS.map((href) => (
+      <Fragment>
+        <link rel="preload" as="style" href={href} />
+        <link rel="stylesheet" href={href} media="print" onload="this.media='all'" />
+      </Fragment>
+    ))}
+    <link rel="preload" as="fetch" href={depthUrl} crossorigin="anonymous" fetchpriority="low" />
   </head>
   <body>
+    {/* The coast, for the map to draw before any script has loaded */}
+    <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+      <defs>
+        <path id="coast" d={toPath(coast, true)} fill-rule="evenodd" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+      </defs>
+    </svg>
     <SiteApp client:load isPrivate={isPrivate} />
+    <script is:inline set:html={`(${openMap})();delete document.documentElement.dataset.opening`} />
   </body>
 </html>

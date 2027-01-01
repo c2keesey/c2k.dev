@@ -1,3 +1,4 @@
+import { buildProgram } from '@/lib/gl';
 import { BAY, DAY, type Swell } from '@/lib/voyage';
 import type { Field } from './field';
 import type { Rect } from './frame';
@@ -6,6 +7,8 @@ import { RIPPLE_GLSL, type Ripple } from './ripple';
 const BINS = 4096;
 /** Swells that can be lit at once: the one pointed at, and those still fading */
 export const LIT = 3;
+/** How gradually the lines come up behind the front, as a share of the trip */
+export const FRONT = 0.16;
 
 const VERTEX = `#version 300 es
 void main() {
@@ -38,6 +41,7 @@ uniform vec4 clear[4];     // what the lines keep out of: x, y, w, h
 uniform float period;      // seconds between waves
 uniform float swash;       // how much has just landed
 uniform float lines;       // 0 once something else is drawing them
+uniform vec2 front;        // how far in the lines have come, and the look of the bottom
 out vec4 color;
 ${RIPPLE_GLSL}
 // \`way\` is the direction the swell runs here
@@ -82,6 +86,8 @@ void main() {
   // Seven days to the beach, and on through the Gate until the Bay has worn the line down
   float reach = smoothstep(-0.03, 0.05, t) * (1.0 - smoothstep(${BAY[0].toFixed(2)}, ${BAY[1].toFixed(2)}, t));
   float sent = now - t * 7.0;
+  // As the map opens, the week's swells come in from the west behind this
+  reach *= 1.0 - smoothstep(front.x - ${FRONT.toFixed(2)}, front.x, t);
   int slice = int(clamp((sent - range.x) / (range.y - range.x), 0.0, 0.9999) * ${BINS}.0);
   int first = int(texelFetch(index, ivec2(slice, 0), 0).r);
 
@@ -128,11 +134,12 @@ void main() {
   float step3 = 1.0 - smoothstep(5.2, 5.8, depth);
   float step6 = 1.0 - smoothstep(10.6, 11.4, depth);
   float shoal = (0.5 * step3 + 0.5 * step6) * tint;
+  shoal *= 1.0 - smoothstep(front.y - ${(2 * FRONT).toFixed(2)}, front.y, min(t, ${BAY[1].toFixed(2)}));
   vec4 floorTint = vec4(shallows * shoal, shoal);
 
   // White water where swells have just come ashore
   float edge = (1.0 - smoothstep(0.5, 3.5 + 3.0 * beat, depth)) * smoothstep(0.85, 0.97, t) * (1.0 - smoothstep(1.02, 1.12, t));
-  float foam = edge * swash * smoothstep(0.3, 0.9, depth);
+  float foam = edge * swash * smoothstep(0.3, 0.9, depth) * (1.0 - smoothstep(front.x - ${FRONT.toFixed(2)}, front.x, t));
   water = mix(water, vec4(near, 1.0), foam * 0.75);
 
   color = water + floorTint * (1.0 - water.a);
@@ -165,34 +172,24 @@ export interface Moment {
   view: Rect;
   /** Whether to draw the lines, or only what the water does around them */
   lines: boolean;
+  /** How far in the lines have come as the map opens, and the shoals. Infinite once they are all in. */
+  front: [number, number];
 }
 
-/** Draws the swell lines. Returns null where WebGL 2 is missing. */
-export function createWater(canvas: HTMLCanvasElement) {
+/** Draws the swell lines, once the shader is built. Null where WebGL 2 is missing. */
+export async function createWater(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false });
   if (!gl) return null;
 
-  const program = gl.createProgram();
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, VERTEX],
-    [gl.FRAGMENT_SHADER, FRAGMENT],
-  ] as const) {
-    const shader = gl.createShader(type)!;
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      console.error(gl.getShaderInfoLog(shader));
-      return null;
-    }
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  gl.useProgram(program);
+  const build = buildProgram(gl, VERTEX, FRAGMENT);
+  await build.ready();
+  const program = build.take();
+  if (!program) return null;
   gl.bindVertexArray(gl.createVertexArray());
 
   const at = (name: string) => gl.getUniformLocation(program, name);
   const u = Object.fromEntries(
-    'size dpr grid now clock range count focus focused far mid near shallows haze tint clear swash period home ripple lines'
+    'size dpr grid now clock range count focus focused far mid near shallows haze tint clear swash period home ripple lines front'
       .split(' ')
       .map((name) => [name, at(name)]),
   );
@@ -221,19 +218,26 @@ export function createWater(canvas: HTMLCanvasElement) {
   let epoch = 0;
   let ready = false;
   let sharp = 1;
+  let held: Field | null = null;
+  let drawn: WebGLSync | null = null;
 
   return {
     resize(w: number, h: number, dpr: number) {
       sharp = dpr;
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-      gl.viewport(0, 0, canvas.width, canvas.height);
+      const [width, height] = [Math.round(w * dpr), Math.round(h * dpr)];
+      // Setting even the same size again wipes it
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      gl.viewport(0, 0, width, height);
       gl.uniform2f(u.size, w, h);
       gl.uniform1f(u.dpr, dpr);
     },
     setField(field: Field, clear: Rect[], period: number) {
       gl.uniform1f(u.period, period);
-      setFieldTexture(field.cols, field.rows, field.data);
+      if (field !== held) setFieldTexture(field.cols, field.rows, field.data);
+      held = field;
       gl.uniform2f(u.grid, field.origin, field.cell);
       const rects = new Float32Array(16);
       clear.slice(0, 4).forEach((r, i) => rects.set([r.x, r.y, r.w, r.h], i * 4));
@@ -266,7 +270,7 @@ export function createWater(canvas: HTMLCanvasElement) {
       gl.uniform1f(u.haze, haze);
       gl.uniform1f(u.tint, tint);
     },
-    draw({ now, clock, focus, focused, lit, swash, ripple, lines, view }: Moment) {
+    draw({ now, clock, focus, focused, lit, swash, ripple, lines, front, view }: Moment) {
       if (!ready) return;
       gl.uniform1f(u.now, (now - epoch) / DAY);
       gl.uniform1f(u.clock, clock);
@@ -277,6 +281,7 @@ export function createWater(canvas: HTMLCanvasElement) {
       gl.uniform2f(u.home, ripple.x, ripple.y);
       gl.uniform3f(u.ripple, ripple.radius, ripple.width, ripple.height);
       gl.uniform1f(u.lines, lines ? 1 : 0);
+      gl.uniform2f(u.front, Math.min(front[0], 99), Math.min(front[1], 99));
       gl.scissor(
         Math.floor(view.x * sharp),
         Math.floor(canvas.height - (view.y + view.h) * sharp),
@@ -287,7 +292,17 @@ export function createWater(canvas: HTMLCanvasElement) {
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
+    /** Whether the graphics chip has caught up. The first picture takes it a while. */
+    caughtUp(): boolean {
+      drawn ??= gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      if (!drawn) return true;
+      const state = gl.clientWaitSync(drawn, gl.SYNC_FLUSH_COMMANDS_BIT, 0);
+      if (state === gl.TIMEOUT_EXPIRED) return false;
+      gl.deleteSync(drawn);
+      drawn = null;
+      return true;
+    },
   };
 }
 
-export type Water = NonNullable<ReturnType<typeof createWater>>;
+export type Water = NonNullable<Awaited<ReturnType<typeof createWater>>>;

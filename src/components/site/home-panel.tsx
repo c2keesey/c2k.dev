@@ -1,24 +1,25 @@
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, startTransition, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 
-import { ChartProvider } from '@/components/chart/chart-state';
-import { Clock } from '@/components/chart/clock';
+import { ChartProvider, useChart } from '@/components/chart/chart-state';
 import { Company } from '@/components/chart/company';
 import { MAP } from '@/components/chart/frame';
+import { Legend, NoWaves } from '@/components/chart/legend';
+import { School } from '@/components/chart/school';
 import { Surf } from '@/components/chart/surf';
 import { SwellChart } from '@/components/chart/swell-chart';
 import { usePan } from '@/components/chart/use-pan';
-import { Stage } from '@/components/crossing/stage';
+import { Stage, type WebState } from '@/components/crossing/stage';
 import { WebMark } from '@/components/crossing/web-mark';
-import { DesktopNetwork } from '@/components/network/desktop-network';
-import { MobileNetwork } from '@/components/network/mobile-network';
 import { Button } from '@/components/ui/button';
-import { idleText, scramble } from '@/lib/scramble';
+import { useView } from '@/hooks/use-view';
+import { whenIdle } from '@/lib/utils';
+import { idleMarkup, scramble } from '@/lib/scramble';
 import { RotatingQuote } from './rotating-quote';
 import { PanelContext, Scramble } from './scramble';
-import { SystemsCard } from './systems-card';
 import { ThemeToggle } from './theme-toggle';
 
-const NAME = 'CHRISTOPHER CARSON KEESEY';
+const NAME = ['CHRISTOPHER', 'CARSON', 'KEESEY'];
 
 const LINKS = [
   { text: 'GitHub', href: 'https://github.com/c2keesey' },
@@ -26,21 +27,32 @@ const LINKS = [
   { text: 'LinkedIn', href: 'https://linkedin.com/in/c2keesey' },
 ];
 
+/** A line never starts with the dot */
+const TAGLINE = 'Outer Sunset, SF · Ridiculous output · Living in agreement with nature'.replaceAll(' ·', '\u00a0·');
+
 /** The name decodes on every load and on every way back out of the web. */
 function HeroTitle() {
   const ref = useRef<HTMLHeadingElement>(null);
   const { visits } = useContext(PanelContext);
-  useEffect(
-    () => scramble(ref.current!, NAME, { glyphs: '0123456789ABCDEF~!@#$%^&*()+=_' }),
-    [visits],
-  );
+  useEffect(() => {
+    const stops = NAME.map((word, i) =>
+      scramble(ref.current!.children[i] as HTMLElement, word, {
+        glyphs: '0123456789ABCDEF~!@#$%^&*()+=_', delay: i * 90, steady: true,
+      }),
+    );
+    return () => stops.forEach((stop) => stop());
+  }, [visits]);
 
   return (
     <h1
       ref={ref}
-      className="mb-1.5 w-fit font-heading text-[1.15rem] leading-[1.25] font-semibold tracking-[0.03em] text-sunset md:text-[min(2rem,calc(var(--km)*0.86))] md:whitespace-nowrap"
+      className="mb-2 w-fit font-heading text-[1.4rem] leading-none font-bold tracking-[0.02em] whitespace-nowrap text-sunset *:max-md:block md:text-[calc(var(--km)*1.4)] lg:mb-3 lg:text-[calc(var(--km)*1.6)] md:*:first:block"
     >
-      {idleText(NAME)}
+      {NAME.map((word) => (
+        <Fragment key={word}>
+          <span dangerouslySetInnerHTML={{ __html: idleMarkup(word, true) }} />{' '}
+        </Fragment>
+      ))}
     </h1>
   );
 }
@@ -65,10 +77,10 @@ function Hero() {
         </p>
         <Scramble
           as="p"
-          text="Outer Sunset, SF · Ridiculous output · Living in agreement with nature"
+          text={TAGLINE}
           delay={250}
           always
-          className="mt-1 font-mono text-[0.72rem] text-fg-quaternary md:text-[0.8rem]"
+          className="mt-1 font-mono text-[0.72rem] text-balance text-fg-quaternary md:text-[0.8rem]"
         />
         <div className="mt-2 flex gap-3">
           {LINKS.map(({ text, href }) => (
@@ -102,43 +114,87 @@ function Water() {
         <section
           data-chart-block="ashore"
           data-chart-part="name"
-          className="on-map w-[180px] [--e:1.9] [--n:-11.2] md:w-[328px] md:[--e:3] md:[--n:-20.5] lg:[--n:-27]"
+          className="on-map w-[196px] [--e:1.6] [--n:-12] md:w-[calc(var(--km)*17.6)] md:min-w-[380px] md:[--e:2] md:[--n:-20.5] lg:[--e:2.4] lg:[--n:-25.2]"
         >
           <Hero />
         </section>
-        <aside data-chart-block="ashore" className="on-map w-[190px] [--e:-6.4] [--n:11.9]">
+        <aside
+          data-chart-block="ashore"
+          className="on-map-foot h-[max(calc(var(--km)*5.4),11rem)] w-[calc(var(--km)*9)] [--e:-1.7] [--n:13.5] md:w-[calc(var(--km)*7.15)] md:max-lg:[--n:17.2]"
+        >
           <RotatingQuote />
         </aside>
-        <div data-chart-block="ashore" className="on-map w-[144px] [--e:2.2] [--n:-19.5] md:[--e:8.6] md:[--n:-20.5] lg:[--e:2.2] lg:[--n:-10.8]">
-          <SystemsCard />
-        </div>
-        <div data-chart-block="afloat" className="on-map w-[290px] [--e:-18.6] [--n:-11.2] md:[--e:-26.6] md:[--n:-20.5] lg:[--e:-14.6] lg:[--n:-27]">
-          <Clock />
-        </div>
+        <NoWaves />
       </div>
       <div data-sheet="marks" className="pointer-events-none absolute inset-0">
         <Surf />
         <WebMark />
         <Company />
+        <School />
       </div>
     </div>
   );
 }
 
-/** The map and the card stack are both on the page, and CSS shows one. Only that one runs. */
+/** The map or the card stack, whichever this width gets. Once on the page it stays there, for CSS
+    to hide, but only the one that shows is running. */
 function Shown({ at, children }: { at: string; children: ReactNode }) {
-  const [matches, setMatches] = useState(false);
+  const [matches, setMatches] = useState(() => window.matchMedia(at).matches);
+  const used = useRef(false);
+  used.current ||= matches;
   useEffect(() => {
     const query = window.matchMedia(at);
     const read = () => setMatches(query.matches);
-    read();
     query.addEventListener('change', read);
     return () => query.removeEventListener('change', read);
   }, [at]);
   const { active, visits } = useContext(PanelContext);
   const shown = active && matches;
   const panel = useMemo(() => ({ active: shown, visits }), [shown, visits]);
-  return <PanelContext value={panel}>{children}</PanelContext>;
+  return used.current && <PanelContext value={panel}>{children}</PanelContext>;
+}
+
+type Networks = typeof import('@/components/network');
+
+/**
+ * The projects are nine tenths of the page, and out of sight as it opens. So they are in neither
+ * what is served nor the first script, and are put in once the sea has come in, or as soon as
+ * they are asked for.
+ */
+function Web(state: WebState) {
+  const { settled, zoom } = useChart();
+  const { view } = useView();
+  const [networks, setNetworks] = useState<Networks | null>(null);
+  const [wanted, setWanted] = useState(false);
+  const there = useRef(false);
+  there.current ||= networks !== null && (wanted || view === 'web');
+  useEffect(() => {
+    let live = true;
+    import('@/components/network').then((loaded) => live && setNetworks(loaded));
+    return () => void (live = false);
+  }, []);
+  useEffect(() => {
+    if (settled) return whenIdle(() => startTransition(() => setWanted(true)));
+  }, [settled]);
+  useEffect(() => {
+    zoom.unfold = () => {
+      if (networks && !there.current) flushSync(() => setWanted(true));
+      return there.current;
+    };
+  }, [zoom, networks]);
+
+  if (!there.current || !networks) return null;
+  const { DesktopNetwork, MobileNetwork } = networks;
+  return (
+    <>
+      <Shown at="(min-width: 1024px)">
+        <DesktopNetwork {...state} />
+      </Shown>
+      <Shown at="(max-width: 1023.98px)">
+        <MobileNetwork {...state} />
+      </Shown>
+    </>
+  );
 }
 
 /** The water, and the project web you can zoom into from it */
@@ -147,16 +203,8 @@ export function HomePanel() {
     <ChartProvider>
       <Stage
         water={<Water />}
-        web={(state) => (
-          <>
-            <Shown at="(min-width: 1024px)">
-              <DesktopNetwork {...state} />
-            </Shown>
-            <Shown at="(max-width: 1023.98px)">
-              <MobileNetwork {...state} />
-            </Shown>
-          </>
-        )}
+        corner={<Legend />}
+        web={(state) => <Web {...state} />}
       />
     </ChartProvider>
   );
