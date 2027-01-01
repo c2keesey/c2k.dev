@@ -56,6 +56,10 @@ export interface ChartState {
     back: (() => void) | null;
     /** Put the web on the page now, if it is not there yet. False if its script is still on the way. */
     unfold: () => boolean;
+    /** The web is on the page, with its cards to be measured */
+    unfolded: boolean;
+    /** Called as it gets there, for whoever had to wait for it */
+    onUnfold: (() => void) | null;
   };
 }
 
@@ -100,7 +104,8 @@ export function ChartProvider({ children }: { children: ReactNode }) {
   const front = useRef(-1);
   const [settled, setSettled] = useState(false);
   const zoom = useRef<ChartState['zoom']>({
-    near: false, lent: false, away: false, trace: () => [], back: null, unfold: () => false,
+    near: false, lent: false, away: false, trace: () => [], back: null,
+    unfold: () => false, unfolded: false, onUnfold: null,
   }).current;
 
   const controls = useMemo(() => {

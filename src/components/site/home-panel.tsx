@@ -1,4 +1,4 @@
-import { Fragment, startTransition, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 
 import { ChartProvider, useChart } from '@/components/chart/chart-state';
@@ -178,12 +178,19 @@ function Web(state: WebState) {
   }, [settled]);
   useEffect(() => {
     zoom.unfold = () => {
-      if (networks && !there.current) flushSync(() => setWanted(true));
-      return there.current;
+      if (networks && !zoom.unfolded) flushSync(() => setWanted(true));
+      return zoom.unfolded;
     };
   }, [zoom, networks]);
+  // Not as it is rendered: that can go on for a while before any of it is on the page
+  const shown = there.current;
+  useLayoutEffect(() => {
+    if (!shown) return;
+    zoom.unfolded = true;
+    zoom.onUnfold?.();
+  }, [shown, zoom]);
 
-  if (!there.current || !networks) return null;
+  if (!shown || !networks) return null;
   const { DesktopNetwork, MobileNetwork } = networks;
   return (
     <>
