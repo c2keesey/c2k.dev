@@ -11,7 +11,7 @@ export function School() {
       place={CAMPUS}
       name="UC Berkeley"
       note="EECS, 2018–2022"
-      hint="Watch it sort"
+      hint="Look inside my processor"
       symbol={
         <svg width="9" height="29" viewBox="-7 -45 14 45">
           <Campanile />
