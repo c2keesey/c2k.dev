@@ -169,6 +169,9 @@ On the topo lines:
 On four new fonts for the quotes (Marcellus, National Park, Architects Daughter, Barlow Condensed), after Libre Caslon:
 > "i dont like any fonts. put back to what i had originally"
 
+On the Berkeley card with the processor sorting (2027-01-01):
+> "Remove the with a partner. That looks good. Maybe it can diagram my actual processor."
+
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
 

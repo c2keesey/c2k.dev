@@ -192,7 +192,7 @@ export function BerkeleyShowcase() {
       />
       <ShowcaseTagline className="text-balance">B.S. Electrical Engineering & Computer Science</ShowcaseTagline>
       <ShowcaseText>
-        The coolest thing I made there was a RISC-V processor, with a partner, in my integrated
+        The coolest thing I made there was a RISC-V processor in my integrated
         circuits class. Here’s how it sorts 16 numbers.
       </ShowcaseText>
       <Processor />
