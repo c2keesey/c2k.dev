@@ -37,6 +37,9 @@
   --glass-border: rgba(168, 85, 247, 0.12);
   --glass-highlight: rgba(255, 255, 255, 0.03);
   --glass-highlight-strong: rgba(255, 255, 255, 0.06);
+  /* On a control: the light on its top edge, and the one that runs across it */
+  --glass-lip: rgba(255, 255, 255, 0.14);
+  --glass-sheen: rgba(255, 255, 255, 0.16);
 
   /* Accents */
   --purple: #a855f7;
@@ -143,6 +146,8 @@
   --glass-border: rgba(27, 26, 54, 0.18);
   --glass-highlight: rgba(255, 255, 255, 0.5);
   --glass-highlight-strong: rgba(27, 26, 54, 0.14);
+  --glass-lip: rgba(255, 255, 255, 0.9);
+  --glass-sheen: rgba(255, 255, 255, 0.75);
 
   --purple: #7422d6;
   --purple-dim: rgba(116, 34, 214, 0.85);
@@ -202,6 +207,16 @@
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-heading: 'Satoshi', 'Outfit', -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
+
+  /* Type on a project card, largest first. Nothing on a card is smaller than `label`, except
+     inside a drawing of a real screen. See docs/design-system.md. */
+  --text-name: 1.1rem;
+  --text-title: 1rem;
+  --text-body: 0.8rem;
+  --text-body--line-height: 1.5;
+  --text-data: 0.7rem;
+  --text-data--line-height: 1.5;
+  --text-label: 0.65rem;
 
   /* The corner sizes the site uses. */
   --radius-xs: 3px;
@@ -333,6 +348,61 @@
 }
 @utility shadow-rest {
   box-shadow: var(--node-shadow);
+}
+
+/* Tinted glass: every control on a project card. Takes its color from `--tint`. A light runs
+   across it when it is pointed at, and it fills up when it is pressed or picked. */
+@utility glass {
+  --fill: 0.15;
+  color: color-mix(in srgb, rgb(var(--tint)) 72%, var(--text));
+  border: 1px solid rgba(var(--tint), calc(0.26 * var(--press)));
+  background:
+    linear-gradient(105deg, transparent 42%, var(--glass-sheen) 50%, transparent 58%) 130% 0 / 260% 100%
+      no-repeat,
+    linear-gradient(rgba(var(--tint), var(--fill)), rgba(var(--tint), calc(var(--fill) * 0.4)));
+  box-shadow:
+    inset 0 1px 0 var(--glass-lip),
+    0 1px 3px -1px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(8px) saturate(1.4);
+  transition:
+    background-position 0s,
+    color 0.2s ease-out,
+    border-color 0.2s ease-out,
+    box-shadow 0.2s ease-out,
+    translate 0.08s ease-out;
+
+  &:is(a, button:enabled):hover {
+    --fill: 0.22;
+    border-color: rgba(var(--tint), calc(0.42 * var(--press)));
+    background-position:
+      -30% 0,
+      0 0;
+    box-shadow:
+      inset 0 1px 0 var(--glass-lip),
+      0 0 18px -2px rgba(var(--tint), 0.3);
+    transition-duration: 0.7s, 0.2s, 0.2s, 0.2s, 0.08s;
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  &:is(a, button:enabled):active {
+    translate: 0 1px;
+  }
+  &:is([aria-pressed='true'], [data-state='active'], [data-state='on']) {
+    --fill: 0.34;
+    border-color: rgba(var(--tint), calc(0.5 * var(--press)));
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 2px solid rgb(var(--tint));
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    background-position:
+      130% 0,
+      0 0 !important;
+  }
 }
 
 /* ── Text scramble glyphs (written by src/lib/scramble.ts) ── */

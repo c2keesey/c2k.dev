@@ -177,6 +177,12 @@ On the Berkeley card with the processor sorting (2027-01-01):
 
 > "I think the project cards need some more standardization in terms of styling. The older ones definitely have like a different feel to the newer ones. I kind of like both, so I'm not sure exactly what I'm looking for here, but let's try to at least be consistent with like a design system. Maybe we even need to make a more clear design system for the website. Yeah, actually, let's do that"
 
+On which cards get more:
+> "Let's give Agent Console and Spotify macro a little more highlight styling special for each of those."
+
+On what he likes about the older cards and the newer ones, and on every card leading with a live demo and its one-sentence caption, then closing with the same small row of tech, year and links:
+> "I like how custom and nicely animated and smooth the new ones are, and from the old ones I kind of like just the clear-ish like coloring slash like future glass kind of buttons, but we should probably update all the old ones too. I like your lean."
+
 On the connections between projects:
 > "I think that we can have better ones. Some of them are kind of silly and arbitrary. I want a little bit more good ones maybe, but it is an artsy thing. So I'm not sure how much we actually want to change that would affect the look of the design."
 

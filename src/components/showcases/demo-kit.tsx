@@ -47,16 +47,16 @@ export function useDemoCanvas<I extends string>(
   });
 }
 
+/** The one control every demo that plays by itself has. */
 export function PauseToggle({ paused, onClick }: { paused: boolean; onClick: () => void }) {
   const Icon = paused ? Play : Pause;
   return (
     <Button
-      variant="ghost"
-      size="none"
+      variant="glass"
+      size="card-icon"
       type="button"
       onClick={onClick}
       aria-label={paused ? 'Resume demo' : 'Pause demo'}
-      className="grid size-[1.9rem] shrink-0 place-items-center rounded-full border border-[rgba(var(--ink),0.2)] text-fg-tertiary transition-[background,color] hover:bg-[rgba(var(--ink),0.08)] hover:text-fg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--tint))]"
     >
       <Icon className="size-3.5" aria-hidden="true" />
     </Button>

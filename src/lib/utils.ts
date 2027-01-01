@@ -6,7 +6,10 @@ import { extendTailwindMerge } from 'tailwind-merge';
 // `text-sunset` would drop the text color next to it.
 const twMerge = extendTailwindMerge({
   extend: {
-    theme: { shadow: ['frost', 'rest'] },
+    theme: {
+      shadow: ['frost', 'rest'],
+      text: ['name', 'title', 'body', 'data', 'label'],
+    },
     classGroups: { 'bg-clip': ['text-sunset'] },
   },
 });

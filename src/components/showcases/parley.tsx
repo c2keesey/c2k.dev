@@ -1,18 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { Mic, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { Mic, Volume2, VolumeX } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { useCanvas } from '@/hooks/use-canvas';
 import { scramble, setIdle } from '@/lib/scramble';
 import { cn } from '@/lib/utils';
-import {
-  ShowcaseFooter,
-  ShowcaseHeader,
-  ShowcaseLink,
-  ShowcaseShell,
-  ShowcaseTagline,
-  ShowcaseText,
-} from './kit';
+import { PauseToggle, stillness } from './demo-kit';
+import { ShowcaseCaption, ShowcaseFacts, ShowcaseHeader, ShowcaseShell, ShowcaseTitle } from './kit';
 import {
   ParleyLoop,
   SESSION_IDS,
@@ -27,8 +21,6 @@ import { drawTrace, readInks } from './parley-trace';
 // One color per voice, "r, g, b", shared by the sessions, the words and the canvas
 const INKS =
   '[--checkout:96,165,250] [--docs:232,121,249] [--search:251,146,60] [--you:228,228,231] warm:[--checkout:29,78,216] warm:[--docs:162,28,175] warm:[--search:180,70,10] warm:[--you:27,26,54]';
-
-const stillness = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function ParleyShowcase() {
   const [loop] = useState(() => new ParleyLoop(stillness()));
@@ -63,16 +55,17 @@ export function ParleyShowcase() {
   return (
     <ShowcaseShell tint="59, 130, 246" className={INKS}>
       <ShowcaseHeader name="Parley" badge="open source" />
-      <div className="mb-2 flex items-center justify-between gap-4">
-        <ShowcaseTagline className="mb-0">Talking to Claude Code</ShowcaseTagline>
-        <div className="flex shrink-0 gap-2">
-          <SoundToggle sound={state.sound} onClick={() => loop.toggleSound()} />
-          <PauseToggle paused={state.paused} onClick={() => loop.togglePause()} />
-        </div>
-      </div>
-      <ShowcaseText aria-hidden="true" className="mb-4 min-h-[1.5em]">
-        {NOW[state.mode]}
-      </ShowcaseText>
+      <ShowcaseTitle
+        controls={
+          <>
+            <SoundToggle sound={state.sound} onClick={() => loop.toggleSound()} />
+            <PauseToggle paused={state.paused} onClick={() => loop.togglePause()} />
+          </>
+        }
+      >
+        Talking to Claude Code
+      </ShowcaseTitle>
+      <ShowcaseCaption aria-hidden="true">{NOW[state.mode]}</ShowcaseCaption>
       <p className="sr-only">
         In this recording, Parley reads replies from three Claude Code sessions in turn.
         “Okay computer” starts dictation, “send it” submits the answer and “stop talking”
@@ -99,23 +92,15 @@ export function ParleyShowcase() {
       <Caption {...state} />
       <ClaudeCode {...state} />
 
-      <ShowcaseFooter className="mt-4">
-        <span className="text-[0.7rem] text-fg-tertiary">
-          Recorded conversation
-        </span>
-        <ShowcaseLink
-          href="https://github.com/c2keesey/parley"
-          className="text-[0.7rem] text-[rgba(var(--checkout),0.85)] hover:text-[rgb(var(--checkout))]"
-        >
-          Source on GitHub ↗
-        </ShowcaseLink>
-      </ShowcaseFooter>
+      <ShowcaseFacts
+        made="2026"
+        tech={['Python', 'Claude Code', 'Codex', 'OpenAI', 'whisper.cpp', 'tmux']}
+        links={[{ href: 'https://github.com/c2keesey/parley', name: 'GitHub' }]}
+        note="This is a recorded conversation."
+      />
     </ShowcaseShell>
   );
 }
-
-const FOCUS =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--checkout))]';
 
 /** What is happening, in a sentence. */
 const NOW: Record<Snapshot['mode'], string> = {
@@ -138,38 +123,14 @@ function SoundToggle({ sound, onClick }: { sound: Sound; onClick: () => void }) 
   const Icon = sound === 'on' ? Volume2 : VolumeX;
   return (
     <Button
-      variant="ghost"
-      size="none"
+      variant="glass"
+      size="card"
       type="button"
       onClick={onClick}
       aria-pressed={sound === 'on'}
-      className={cn(
-        'flex shrink-0 items-center gap-1.5 rounded-full border border-[rgba(var(--checkout),0.4)] px-3 py-1.5 text-[0.75rem] whitespace-nowrap text-[rgb(var(--checkout))] transition-[background] hover:bg-[rgba(var(--checkout),0.12)]',
-        sound === 'on' && 'bg-[rgba(var(--checkout),0.16)]',
-        FOCUS,
-      )}
     >
       <Icon className="size-3.5" aria-hidden="true" />
       {SOUND_LABEL[sound]}
-    </Button>
-  );
-}
-
-function PauseToggle({ paused, onClick }: { paused: boolean; onClick: () => void }) {
-  const Icon = paused ? Play : Pause;
-  return (
-    <Button
-      variant="ghost"
-      size="none"
-      type="button"
-      onClick={onClick}
-      aria-label={paused ? 'Resume conversation' : 'Pause conversation'}
-      className={cn(
-        'grid size-[1.9rem] place-items-center rounded-full border border-[rgba(var(--you),0.2)] text-fg-tertiary transition-[background,color] hover:bg-[rgba(var(--you),0.08)] hover:text-fg-secondary',
-        FOCUS,
-      )}
-    >
-      <Icon className="size-3.5" aria-hidden="true" />
     </Button>
   );
 }
@@ -198,13 +159,13 @@ function SessionTile({
         state === 'speaking' && 'bg-[rgba(var(--ink),0.12)]',
       )}
     >
-      <span className="flex items-center justify-between text-[0.8rem] font-semibold text-[rgb(var(--ink))]">
+      <span className="flex items-center justify-between text-body font-semibold text-[rgb(var(--ink))]">
         {id}
         {onScreen && <Mic className="size-3" />}
       </span>
       <span
         className={cn(
-          'text-[0.65rem] whitespace-nowrap',
+          'text-label whitespace-nowrap',
           state === 'speaking' ? 'text-[rgb(var(--ink))]' : 'text-fg-secondary',
           (state === 'working' || state === 'done') && 'text-fg-tertiary',
         )}
@@ -221,7 +182,7 @@ function Caption({ caption, spoken }: Snapshot) {
   return (
     <div
       aria-hidden="true"
-      className="mt-2 mb-4 min-h-[2.6rem] font-mono text-[0.8rem] leading-[1.6] max-md:min-h-[5.2rem]"
+      className="mt-2 mb-4 min-h-[2.6rem] font-mono text-body leading-[1.6] max-md:min-h-[5.2rem]"
     >
       {caption ? (
         <p
@@ -310,7 +271,7 @@ function ClaudeCode({ mode, elapsed, screen, typed, busy }: Snapshot) {
         </div>
       )}
       <ParleyBand mode={mode} elapsed={elapsed} />
-      <div className="mt-1 flex items-center gap-2 text-[0.65rem] leading-none text-[var(--cc-dim)]">
+      <div className="mt-1 flex items-center gap-2 text-label leading-none text-[var(--cc-dim)]">
         <span className="h-px flex-1 bg-current opacity-60" />
         {screen}
         <span className="h-px w-3 bg-current opacity-60" />
