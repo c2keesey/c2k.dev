@@ -172,6 +172,11 @@ On four new fonts for the quotes (Marcellus, National Park, Architects Daughter,
 On the Berkeley card with the processor sorting (2027-01-01):
 > "Remove the with a partner. That looks good. Maybe it can diagram my actual processor."
 
+### Lightning Cloud, and a design system (2027-01-01)
+> "I want to redo the lightning animation so that it more fits the actual thing."
+
+> "I think the project cards need some more standardization in terms of styling. The older ones definitely have like a different feel to the newer ones. I kind of like both, so I'm not sure exactly what I'm looking for here, but let's try to at least be consistent with like a design system. Maybe we even need to make a more clear design system for the website. Yeah, actually, let's do that"
+
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
 
