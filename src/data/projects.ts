@@ -169,7 +169,7 @@ export const SMALL: SmallProject[] = [
     color: '132, 204, 22',
   },
   {
-    id: 'techdigest', name: 'Tech Digest', tagline: 'Release notes on Telegram',
+    id: 'techdigest', name: 'Tech Digest', tagline: 'Weekly release notes',
     description: 'Every Monday, Codex summarizes the release notes for the tools I use. I get the digest on Telegram, where I can ask Claude Code to add a tool.',
     group: 'Automations', status: 'ONLINE', pulseRate: 5,
     tech: ['Python', 'Codex', 'Claude Code', 'Telegram', 'GitHub API', 'cron'],

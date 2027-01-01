@@ -24,13 +24,13 @@ const AGENTS: Record<Agent, { name: string; sigil: string }> = {
 };
 
 const COMMANDS = [
-  { name: 'sync', does: 'get my latest settings', about: 'Pulls this repo and links anything new, so every machine has the same setup.' },
-  { name: 'mix', does: 'make a Spotify playlist', about: 'I describe a playlist and it picks the songs, then orders them by tempo and key.' },
+  { name: 'sync', does: 'get my latest settings', about: 'Pulls my latest settings, so all my machines are set up the same way.' },
+  { name: 'mix', does: 'build a playlist', about: 'I describe a Spotify playlist and it picks the songs, then orders them by tempo and key.' },
   { name: 'build-iterate', does: 'try a few designs', about: 'Builds several working versions of an idea at once so I can pick one.' },
   { name: 'llm-council', does: 'get five opinions', about: 'Five advisors answer separately, review each other and settle on a verdict.' },
   { name: 'podscript', does: 'read a podcast', about: 'Gets the transcript of an episode so I can ask questions about it.' },
   { name: 'garmin', does: 'look up my runs', about: 'Reads my runs and rides from my Garmin watch.' },
-  { name: 'wut', does: 'say that again, simpler', about: 'Explains the last thing again in simpler words. I can keep asking.' },
+  { name: 'wut', does: 'say it more simply', about: 'Explains the last thing again in simpler words. I can keep asking.' },
 ];
 
 /* My week, for pacing: a weekend day counts half as much as a weekday */
@@ -44,6 +44,8 @@ const DAYS = [
   { name: 'Sunday', weight: 0.5 },
 ];
 const WEEK = DAYS.reduce((sum, day) => sum + day.weight, 0);
+/** Any earlier and the pace says nothing yet */
+const START = 0.5;
 
 /** Share of the weekly limit that is gone, % */
 const USED = 30;
@@ -167,10 +169,11 @@ export function DotfilesShowcase() {
   return (
     <ShowcaseShell tint="168, 85, 247">
       <ShowcaseHeader name="Dotfiles" badge="tooling" />
-      <ShowcaseTagline>My terminal setup</ShowcaseTagline>
-      <ShowcaseText className="mb-4">
-        One script sets up a new machine. Claude Code and Codex get the same commands and the same
-        status line, which I wrote so I’d know when I’m using up my weekly limit too fast.
+      <ShowcaseTagline>How I set up a new machine</ShowcaseTagline>
+      <ShowcaseText className="mb-4 text-pretty">
+        One script sets up my shell, editor and shortcuts. Claude Code and Codex get the same
+        commands and status line. I wrote the status line to see when I’m using up my weekly limit
+        too fast.
       </ShowcaseText>
 
       <div className={GHOSTTY}>
@@ -197,7 +200,7 @@ export function DotfilesShowcase() {
                 key={name}
                 type="button"
                 {...bind(i)}
-                className="grid w-full cursor-default grid-cols-[17ch_1fr] rounded-xs px-2 py-px text-left outline-none focus-visible:bg-(--pick) data-[active=true]:bg-(--pick)"
+                className="grid w-full cursor-default grid-cols-[16ch_1fr] rounded-xs px-2 py-px text-left outline-none focus-visible:bg-(--pick) data-[active=true]:bg-(--pick)"
               >
                 <Decoded text={sigil + name} className="text-(--name)" />
                 <span className="truncate text-(--dim)">{does}</span>
@@ -232,7 +235,7 @@ export function DotfilesShowcase() {
 
         <p
           aria-live="polite"
-          className="mt-2 mb-4 min-h-[2.6em] text-[0.75rem] leading-[1.3] text-fg-tertiary"
+          className="mt-2 mb-4 min-h-[2.6em] text-[0.75rem] sm:min-h-[1.3em] leading-[1.3] text-fg-tertiary"
         >
           {active !== null && last !== null
             ? abouts[last]
@@ -295,12 +298,12 @@ function WeekPace({
           type="range"
           aria-label="Day of the week"
           aria-valuetext={`${today}, pace ${pace.toFixed(1)}×`}
-          min={0.5}
+          min={0}
           max={WEEK}
           step={0.05}
           value={worked}
-          onChange={(e) => onChange(Number(e.target.value))}
-          className="peer absolute inset-0 m-0 size-full cursor-ew-resize touch-pan-y opacity-0"
+          onChange={(e) => onChange(Math.max(START, Number(e.target.value)))}
+          className="peer absolute inset-0 m-0 size-full cursor-ew-resize touch-pan-y appearance-none opacity-0 [&::-moz-range-thumb]:w-px [&::-moz-range-thumb]:border-0 [&::-webkit-slider-thumb]:h-full [&::-webkit-slider-thumb]:w-px [&::-webkit-slider-thumb]:appearance-none"
         />
         <span
           aria-hidden="true"
