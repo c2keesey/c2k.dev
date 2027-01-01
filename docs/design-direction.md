@@ -177,6 +177,9 @@ On the Berkeley card with the processor sorting (2027-01-01):
 
 > "I think the project cards need some more standardization in terms of styling. The older ones definitely have like a different feel to the newer ones. I kind of like both, so I'm not sure exactly what I'm looking for here, but let's try to at least be consistent with like a design system. Maybe we even need to make a more clear design system for the website. Yeah, actually, let's do that"
 
+On the connections between projects:
+> "I think that we can have better ones. Some of them are kind of silly and arbitrary. I want a little bit more good ones maybe, but it is an artsy thing. So I'm not sure how much we actually want to change that would affect the look of the design."
+
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
 
