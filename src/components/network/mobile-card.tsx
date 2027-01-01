@@ -8,6 +8,7 @@ import type { Project, ProjectStatus } from '@/data/projects';
 import { CONNECTIONS } from '@/lib/mobile-network';
 import { inkOf } from '@/lib/network';
 import { cn } from '@/lib/utils';
+import { SmallMarks } from './small-marks';
 
 const STATUS: Record<ProjectStatus, { dot: string; label: string }> = {
   ONLINE: {
@@ -31,9 +32,9 @@ const SURFACE: Record<string, string> = {
   c2k: 'border-t-transparent bg-[linear-gradient(var(--bg-glass-heavy),var(--bg-glass-heavy)),linear-gradient(90deg,var(--purple-glow),rgba(217,70,239,0.15),rgba(249,115,22,0.1))] bg-origin-border [background-clip:padding-box,border-box] data-[expanded=true]:border-t-transparent',
 };
 
-/* These two keep their own frame when they open inside a card. The others drop
-   it, since the project card already has a header and a border. */
-const KEEPS_FRAME = new Set(['statusline', 'alldifferent']);
+/* This one keeps its own frame when it opens inside a card. The others drop it,
+   since the project card already has a header and a border. */
+const KEEPS_FRAME = new Set(['alldifferent']);
 
 const FRAMELESS =
   '*:m-0 [&_[data-slot=card]]:rounded-none [&_[data-slot=card]]:border-none [&_[data-slot=card]]:bg-transparent [&_[data-slot=card]]:px-[0.85rem] [&_[data-slot=card]]:py-2 [&_[data-slot=showcase-header]]:hidden';
@@ -127,6 +128,7 @@ export function ProjectCard({
             {p.wip && <Badge className={cn(LABEL, 'bg-yellow-bg text-yellow-dim')}>WIP</Badge>}
           </div>
         </div>
+        {p.id === 'small' && <SmallMarks />}
       </div>
 
       <div className="max-h-0 overflow-hidden px-[0.85rem] opacity-0 transition-[max-height,opacity,padding] duration-[300ms,250ms,300ms] ease-[cubic-bezier(.2,.8,.2,1),ease-out,ease-out] group-data-[expanded=true]/card:max-h-[400px] group-data-[expanded=true]/card:pb-3 group-data-[expanded=true]/card:opacity-100 group-data-[focused=true]/card:max-h-0 group-data-[focused=true]/card:p-0 group-data-[focused=true]/card:opacity-0">

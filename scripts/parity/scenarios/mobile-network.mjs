@@ -44,7 +44,6 @@ export default [
   { name: 'mobile-expanded', ...base, steps: tap('dotfiles'), live: LIVE },
   { name: 'mobile-expanded-maia', ...base, steps: tap('maia'), live: LIVE },
   { name: 'mobile-expanded-c2k', ...base, steps: tap('c2k'), live: LIVE },
-  { name: 'mobile-expanded-wip-warm', ...base, theme: 'warm', steps: tap('secretgate'), live: LIVE },
   { name: 'mobile-showcase-maia', ...base, steps: openMaia, live: LIVE, known: TALL },
   { name: 'mobile-showcase-maia-warm', ...base, theme: 'warm', steps: openMaia, live: LIVE, known: TALL },
 ];

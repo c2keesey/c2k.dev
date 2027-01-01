@@ -48,7 +48,7 @@ export function edgesByProject(projects: Project[], edges: EdgeSpec[]): Record<s
 }
 
 /** "22 ONLINE", or "15/22 ONLINE" when some are not online. */
-export function nominalSummary(projects: Project[]): string {
+export function nominalSummary(projects: Pick<Project, 'status'>[]): string {
   const online = projects.filter((p) => p.status === 'ONLINE').length;
   return online === projects.length
     ? `${projects.length} ONLINE`
