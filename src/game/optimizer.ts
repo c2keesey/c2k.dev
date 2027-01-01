@@ -91,8 +91,9 @@ export class NetworkOptimizer {
         tp: saved.tp ?? 0,
         totalEarned: saved.totalEarned ?? 0,
         nodes: { ...def.nodes, ...saved.nodes },
-        edges: def.edges.map((de, i) => {
-          const se = saved.edges?.[i];
+        // By its ends and not its place in the list, which changes with the projects
+        edges: def.edges.map((de) => {
+          const se = saved.edges?.find((e) => e.fromId === de.fromId && e.toId === de.toId);
           return se ? { ...de, level: se.level } : de;
         }),
         lastTick: saved.lastTick ?? Date.now(),

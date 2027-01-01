@@ -27,7 +27,7 @@ const PAD = { left: 10, top: 12, right: 84, bottom: 12 };
 const EDGE = SPOT.parley;
 
 /** Connections with something travelling along them, and how long it takes, s */
-const TRAFFIC = [0, 2, 5, 8, 10, 15, 17].map((edge, i) => ({ ...EDGES[edge], trip: 2.6 + (i % 4) * 0.7 }));
+const TRAFFIC = EDGES.filter((_, i) => i % 3 === 0).map((edge, i) => ({ ...edge, trip: 2.6 + (i % 4) * 0.7 }));
 
 /** A color for each theme, for CSS to pick from */
 const paint = (color: string, ink: string) => ({ '--paint': color, '--ink': ink }) as CSSProperties;
