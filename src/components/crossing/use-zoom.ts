@@ -146,12 +146,15 @@ export function useZoom(refs: {
   }, [canvas]);
 
   // A dry run, unseen, so the first press does not wait for everything to be compiled. It is
-  // not worth holding up the swells for as they come in, so it waits until they have.
+  // not worth holding up the swells for as they come in, so it waits until they have. The web is
+  // put on the page at about the same time, and on a phone its cards are where the lines go, so
+  // it waits for that too.
   useEffect(() => {
     if (!ready || !settled || reducedMotion()) return;
     let live = true;
     let dry = 0;
-    const cancel = whenIdle(async () => {
+    let cancel = () => {};
+    const rehearse = async () => {
       if (crossing.current || !water.current?.clientWidth) return;
       const made = strokes.current ?? (await prepareStrokes(canvas.current!));
       if (!live || crossing.current) return;
@@ -168,13 +171,20 @@ export function useZoom(refs: {
         if (--left > 0) dry = requestAnimationFrame(frame);
         else strokes.current?.clear();
       });
-    });
+    };
+    const begin = () => {
+      zoom.onUnfold = null;
+      cancel = whenIdle(rehearse);
+    };
+    if (zoom.unfolded) begin();
+    else zoom.onUnfold = begin;
     return () => {
       live = false;
+      zoom.onUnfold = null;
       cancel();
       cancelAnimationFrame(dry);
     };
-  }, [ready, settled, water, canvas, prepare]);
+  }, [ready, settled, water, canvas, prepare, zoom]);
 
   /** Come to rest on one side */
   const rest = useCallback(
