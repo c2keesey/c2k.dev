@@ -161,6 +161,8 @@ export function Stage({
         <WayOut
           className={cn(
             'absolute bottom-[calc(1rem+var(--dock,0px))] left-1/2 z-12 -translate-x-1/2 group-data-[phase=water]/stage:invisible',
+            // An open card in the phone's stack needs the room
+            'transition-[opacity,visibility] group-has-[[data-slot=project-card][data-focused=true]]/stage:invisible group-has-[[data-slot=project-card][data-focused=true]]/stage:opacity-0',
             RISE,
           )}
         />
