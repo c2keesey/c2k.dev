@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { isOpening } from '@/components/opening/opening';
 import { BAY, LOOP, TRAVEL, type Swell } from '@/lib/voyage';
 import type { SwellReport } from '@/pages/api/swells';
 import type { Rect } from './frame';
@@ -36,6 +37,9 @@ export interface ChartState {
   land: () => void;
   /** The map has opened and nothing is on its way in, so there is time for what can wait */
   settled: boolean;
+  /** The map can be seen, so what is written on it may start to decode */
+  revealed: boolean;
+  reveal: () => void;
   setFocus: (focus: Focus) => void;
   /** Where everything on the chart is, once it has been solved */
   layout: Layout | null;
@@ -60,6 +64,8 @@ export interface ChartState {
     unfolded: boolean;
     /** Called as it gets there, for whoever had to wait for it */
     onUnfold: (() => void) | null;
+    /** The zoom has had its dry run, so nothing is left to be compiled */
+    rehearsed: boolean;
   };
 }
 
@@ -88,8 +94,10 @@ const ASHORE = BAY[1] + FRONT;
 const RUN = 9 * 3_600_000;
 /** Whatever else goes wrong, the map counts as open after this long, ms */
 const PATIENCE = 6000;
-/** Longest the map waits for the sea before it is drawn without, ms */
-const LATE = 1500;
+/** Longest the map waits for the sea before it is drawn without, ms. There is no hurry behind the opening picture. */
+const LATE = { behind: 3500, bare: 1500 };
+/** How soon to ask again for commits the server was still fetching, ms */
+const AGAIN = { behind: 700, bare: 5000 };
 
 /** Keep to one loop, centered on now */
 const wrap = (ms: number) => ((((ms + TRAVEL) % LOOP) + LOOP) % LOOP) - TRAVEL;
@@ -103,9 +111,11 @@ export function ChartProvider({ children }: { children: ReactNode }) {
   const listeners = useRef(new Set<() => void>());
   const front = useRef(-1);
   const [settled, setSettled] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const reveal = useCallback(() => setRevealed(true), []);
   const zoom = useRef<ChartState['zoom']>({
     near: false, lent: false, away: false, trace: () => [], back: null,
-    unfold: () => false, unfolded: false, onUnfold: null,
+    unfold: () => false, unfolded: false, onUnfold: null, rehearsed: false,
   }).current;
 
   const controls = useMemo(() => {
@@ -165,7 +175,7 @@ export function ChartProvider({ children }: { children: ReactNode }) {
         if (!live) return;
         setLoadFailed(false);
         setReport(body);
-        if (!body.swells) next = 5_000;
+        if (!body.swells) next = isOpening() ? AGAIN.behind : AGAIN.bare;
       } catch {
         if (live) setLoadFailed(true);
         next = 60_000;
@@ -181,7 +191,7 @@ export function ChartProvider({ children }: { children: ReactNode }) {
 
   const [late, setLate] = useState(false);
   useEffect(() => {
-    const timers = [setTimeout(() => setLate(true), LATE), setTimeout(() => setSettled(true), PATIENCE)];
+    const timers = [setTimeout(() => setLate(true), isOpening() ? LATE.behind : LATE.bare), setTimeout(() => setSettled(true), PATIENCE)];
     return () => timers.forEach(clearTimeout);
   }, []);
 
@@ -189,9 +199,9 @@ export function ChartProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       report, loadFailed, known, swells: report?.swells ?? NONE, offset, focus, layout, setLayout, front, settled,
-      zoom, ...controls,
+      revealed, reveal, zoom, ...controls,
     }),
-    [report, loadFailed, known, layout, settled, zoom, controls],
+    [report, loadFailed, known, layout, settled, revealed, reveal, zoom, controls],
   );
   return <ChartContext.Provider value={value}>{children}</ChartContext.Provider>;
 }

@@ -9,6 +9,7 @@ import { School } from '@/components/chart/school';
 import { Surf } from '@/components/chart/surf';
 import { SwellChart } from '@/components/chart/swell-chart';
 import { usePan } from '@/components/chart/use-pan';
+import { dismiss, isLanding, isOpening } from '@/components/opening/opening';
 import { Stage, type WebState } from '@/components/crossing/stage';
 import { WebMark } from '@/components/crossing/web-mark';
 import { Button } from '@/components/ui/button';
@@ -33,15 +34,17 @@ const TAGLINE = 'Outer Sunset, SF · Ridiculous output · Living in agreement wi
 /** The name decodes on every load and on every way back out of the web. */
 function HeroTitle() {
   const ref = useRef<HTMLHeadingElement>(null);
-  const { visits } = useContext(PanelContext);
+  const { active, visits } = useContext(PanelContext);
   useEffect(() => {
+    if (!active) return;
     const stops = NAME.map((word, i) =>
       scramble(ref.current!.children[i] as HTMLElement, word, {
-        glyphs: '0123456789ABCDEF~!@#$%^&*()+=_', delay: i * 90, steady: true,
+        // C2K comes ashore as the first letters (opening.ts)
+        glyphs: '0123456789ABCDEF~!@#$%^&*()+=_', delay: i * 90, steady: true, skip: isLanding() ? 1 : 0,
       }),
     );
     return () => stops.forEach((stop) => stop());
-  }, [visits]);
+  }, [active, visits]);
 
   return (
     <h1
@@ -103,6 +106,9 @@ function Hero() {
 function Water() {
   const map = useRef<HTMLDivElement>(null);
   usePan(map);
+  const { revealed } = useChart();
+  const panel = useContext(PanelContext);
+  const written = useMemo(() => ({ ...panel, active: panel.active && revealed }), [panel, revealed]);
   return (
     <div
       ref={map}
@@ -116,7 +122,9 @@ function Water() {
           data-chart-part="name"
           className="on-map w-[196px] [--e:1.6] [--n:-12] md:w-[calc(var(--km)*17.6)] md:min-w-[380px] md:[--e:2] md:[--n:-20.5] lg:[--e:2.4] lg:[--n:-25.2]"
         >
-          <Hero />
+          <PanelContext value={written}>
+            <Hero />
+          </PanelContext>
         </section>
         <aside
           data-chart-block="ashore"
@@ -174,8 +182,10 @@ function Web(state: WebState) {
     return () => void (live = false);
   }, []);
   useEffect(() => {
+    // Nothing behind the opening picture can be seen to stall
+    if (networks && isOpening()) return startTransition(() => setWanted(true));
     if (settled) return whenIdle(() => startTransition(() => setWanted(true)));
-  }, [settled]);
+  }, [settled, networks]);
   useEffect(() => {
     zoom.unfold = () => {
       if (networks && !zoom.unfolded) flushSync(() => setWanted(true));
@@ -188,7 +198,8 @@ function Web(state: WebState) {
     if (!shown) return;
     zoom.unfolded = true;
     zoom.onUnfold?.();
-  }, [shown, zoom]);
+    if (view === 'web') dismiss();
+  }, [shown, view, zoom]);
 
   if (!shown || !networks) return null;
   const { DesktopNetwork, MobileNetwork } = networks;

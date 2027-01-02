@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 
+import { createOpening, dismiss, isOpening, isReady, type Opening } from '@/components/opening/opening';
 import { PanelContext } from '@/components/site/scramble';
 import { ageOf, DAY, rounds, TRAVEL, type Swell } from '@/lib/voyage';
 import { isWarmTheme } from '@/lib/theme';
@@ -143,7 +144,7 @@ const ease = (from: number, to: number, seconds: number, over: number) =>
  */
 export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | null> }) {
   const {
-    swells, report, known, offset, focus, front, arrive, land, layout, setLayout, zoom, pass, subscribe,
+    swells, report, loadFailed, known, offset, focus, front, arrive, land, reveal, layout, setLayout, zoom, pass, subscribe,
   } = useChart();
   const { active } = useContext(PanelContext);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -153,6 +154,8 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
   const [ground, setGround] = useState<Ground | null>(null);
   /** What has been seen to come in, so that it does so once */
   const opened = useRef({ sea: false, swells: false });
+  /** The camera on its way out from the opening picture */
+  const opening = useRef<Opening | null>(null);
   /** The bottom comes up behind the first front, and stays */
   const floor = useRef(-1);
   /** Where the pointer is in the window, and when it last moved */
@@ -311,10 +314,16 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
         ripple: still ? CALM : ripples.at(clock, zoom.near),
       };
     };
+    const filled = () => (swells.length > 0 || loadFailed) && zoom.unfolded && zoom.rehearsed;
     let focused = 0;
     let group = -1;
     const draw = (seconds: number) => {
       const moment = read();
+      const lens = opening.current?.step() ?? null;
+      if (opening.current && !lens) {
+        opening.current = null;
+        land();
+      }
       point(moment.now, seconds);
       const wanted = focus.current === undefined ? -1 : repos.indexOf(focus.current);
       if (wanted >= 0) group = wanted;
@@ -327,6 +336,7 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
         lit,
         swash: Math.min(1, landed(moment.now)),
         lines: !zoom.lent,
+        lens,
         front: [front.current, floor.current],
         view: {
           x: port.scrollLeft - MARGIN,
@@ -349,12 +359,22 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
     // it is drawn with nothing on it, and the swells set off once that is over.
     let waking = !opened.current.sea || (!opened.current.swells && swells.length > 0);
     const wake = () => {
-      if (zoom.lent || zoom.away) land(); // looking at the web, or on the way out of it
+      if (zoom.lent || zoom.away) {
+        land();
+        reveal();
+      } // looking at the web, or on the way out of it
       else {
         if (water && !water.caughtUp()) return;
+        if (isOpening() && !opening.current) {
+          if (!isReady(filled())) return;
+          const ages = () => all.map((r) => (Date.now() + offset.current - r.swell.at) / TRAVEL);
+          opening.current = createOpening({ port, field, lines: ages }, reveal);
+        }
+        if (opening.current) front.current = Infinity;
+        else reveal();
         const top = port.scrollTop;
         const across = Array.from({ length: 9 }, (_, i) => port.scrollLeft + (port.clientWidth * i) / 8);
-        arrive(Math.max(0, Math.min(...across.map((x) => readTime(field, x, top)))));
+        if (!opening.current) arrive(Math.max(0, Math.min(...across.map((x) => readTime(field, x, top)))));
       }
       waking = false;
       opened.current = { sea: true, swells: swells.length > 0 };
@@ -368,9 +388,14 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
         return;
       }
       // Anyone who goes to the web before they are all in finds them there on the way back
+      if (zoom.lent && opening.current) {
+        opening.current.stop();
+        opening.current = null;
+        land();
+      }
       if (zoom.lent && front.current < Infinity) land();
       const gone = Math.min(100, time - last);
-      const lively = !zoom.lent && (front.current < Infinity || ripples.lively || lights.size > 0);
+      const lively = !zoom.lent && (opening.current || front.current < Infinity || ripples.lively || lights.size > 0);
       const due = lively || zoom.lent !== lent || gone > 30;
       if (due && !zoom.away) {
         if (last && !zoom.lent && !waking) pass(gone);
@@ -389,6 +414,8 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       if (still) {
         land();
         draw(1);
+        reveal();
+        dismiss();
       } else loop();
     };
     start();
@@ -409,7 +436,7 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       theme.disconnect();
       document.removeEventListener('visibilitychange', start);
     };
-  }, [root, water, layout, swells, repos, period, active, offset, focus, front, arrive, land, zoom, pass, subscribe]);
+  }, [root, water, layout, swells, loadFailed, repos, period, active, offset, focus, front, arrive, land, reveal, zoom, pass, subscribe]);
 
   const move = (e: PointerEvent) => {
     pointer.current = {
