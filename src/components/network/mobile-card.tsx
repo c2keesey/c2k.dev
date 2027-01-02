@@ -32,10 +32,8 @@ const SURFACE: Record<string, string> = {
   c2k: 'border-t-transparent bg-[linear-gradient(var(--bg-glass-heavy),var(--bg-glass-heavy)),linear-gradient(90deg,var(--purple-glow),rgba(217,70,239,0.15),rgba(249,115,22,0.1))] bg-origin-border [background-clip:padding-box,border-box] data-[expanded=true]:border-t-transparent',
 };
 
-/* This one keeps its own frame when it opens inside a card. The others drop it,
-   since the project card already has a header and a border. */
-const KEEPS_FRAME = new Set(['alldifferent']);
-
+/* A showcase opens inside a card without its own frame, since the project card already has a
+   header and a border. */
 const FRAMELESS =
   '*:m-0 [&_[data-slot=card]]:rounded-none [&_[data-slot=card]]:border-none [&_[data-slot=card]]:bg-transparent [&_[data-slot=card]]:px-[0.85rem] [&_[data-slot=card]]:py-2 [&_[data-slot=showcase-header]]:hidden';
 
@@ -187,7 +185,7 @@ export function ProjectCard({
           data-slot="card-showcase"
           className={cn(
             'max-h-0 overflow-hidden opacity-0 transition-[max-height,opacity] duration-[350ms,300ms] ease-[cubic-bezier(.2,.8,.2,1),ease-out] group-data-[focused=true]/card:max-h-[1200px] group-data-[focused=true]/card:opacity-100',
-            !KEEPS_FRAME.has(p.id) && FRAMELESS,
+            FRAMELESS,
           )}
         >
           {showcaseMounted && <Showcase />}

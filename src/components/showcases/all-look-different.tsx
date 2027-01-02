@@ -1,338 +1,138 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Check, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { toInk } from '@/lib/network';
 import { cn } from '@/lib/utils';
-import { ShowcaseHeader, ShowcaseLink, ShowcaseTagline } from './kit';
+import { GAME, NATION_IDS, NATIONS, ROUND, SpotCheck, type GameView } from './all-look-game';
+import { INKED, inked, Passport, Pile } from './all-look-passport';
+import { PauseToggle, stillness } from './demo-kit';
+import { ShowcaseCaption, ShowcaseFacts, ShowcaseHeader, ShowcaseShell, ShowcaseTitle } from './kit';
 
-// A five-traveller spot check, playable right here. Faces and photos come live
-// from the full game, so this never drifts from the real pool or its credits.
-const GAME = 'https://alllookdifferent.c2k.page';
-const ROUND = 5;
-
-type Nation = 'british' | 'german' | 'french';
-
-interface Face {
-  id: string;
-  nationality: Nation;
-  name: string;
-  born: number;
-  image: string;
-  author: string;
-  license: string;
-  source: string;
-}
-
-const TINT = '245, 158, 11';
-
-const NATIONS: Record<Nation, { label: string; tint: string }> = {
-  british: { label: 'British', tint: '139, 92, 246' },
-  german: { label: 'German', tint: '16, 185, 129' },
-  french: { label: 'French', tint: '239, 68, 68' },
-};
-/** A nation's color, and the same to read on a light page */
-const dye = (nation: Nation) =>
-  ({ '--ink': NATIONS[nation].tint, '--on-white': toInk(NATIONS[nation].tint) }) as CSSProperties;
-const NATION_IDS = Object.keys(NATIONS) as Nation[];
-
-function shuffle<T>(items: T[]): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
+/** What is happening, in a sentence. */
+function lineFor({ phase, page, results, paused }: GameView) {
+  if (phase === 'loading') return 'Getting the portraits from the game…';
+  if (phase === 'failed') return 'I couldn’t load the portraits.';
+  if (phase === 'done') {
+    const right = results.filter(Boolean).length;
+    return right === ROUND ? 'You got all five right.' : `You got ${right} of ${ROUND} right.`;
   }
-  return out;
+  if (!page?.stamp) {
+    if (phase === 'demo') return `Pick a nationality to play${paused ? '' : ', or wait for the answer'}.`;
+    return `Portrait ${Math.min(results.length + 1, ROUND)} of ${ROUND}. Pick a nationality.`;
+  }
+  const { face, stamp } = page;
+  const who = `${face.name}, born in ${face.born}, is ${NATIONS[face.nationality].label}.`;
+  if (phase === 'demo') return who;
+  return `${stamp.ok ? 'Correct.' : `You picked ${NATIONS[stamp.nation].label}.`} ${who}`;
 }
 
-/** At least one of each nation, the rest at random, so no round is all one country. */
-function deal(faces: Face[]): Face[] {
-  const firsts = NATION_IDS.map((n) => shuffle(faces.filter((f) => f.nationality === n))[0]);
-  const rest = shuffle(faces.filter((f) => !firsts.includes(f))).slice(0, ROUND - firsts.length);
-  return shuffle([...firsts, ...rest]);
-}
+export function AllLookDifferentShowcase() {
+  const [game] = useState(() => new SpotCheck(stillness()));
+  const view = useSyncExternalStore(game.subscribe, game.getSnapshot, game.getSnapshot);
+  const { phase, page, gone, results, paused } = view;
+  const inRound = phase === 'playing' || phase === 'done';
 
-interface Game {
-  phase: 'intro' | 'asking' | 'stamped' | 'done';
-  /** The start button is waiting on the face list, or the last try failed */
-  desk: 'ready' | 'opening' | 'failed';
-  round: Face[];
-  index: number;
-  right: number;
-  stamp: { nation: Nation; ok: boolean; tilt: string } | null;
-}
-
-function useSpotCheck() {
-  const [game, setGame] = useState<Game>({
-    phase: 'intro',
-    desk: 'ready',
-    round: [],
-    index: 0,
-    right: 0,
-    stamp: null,
-  });
-  const pool = useRef<Face[]>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const live = useRef(true);
   useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-      clearTimeout(timer.current);
-    };
-  }, []);
+    void game.start();
+    return game.stop;
+  }, [game]);
 
-  // Fetch the next photo early, so it is there when the desk turns over
-  const next = game.round[game.index + 1];
-  useEffect(() => {
-    if (next) new Image().src = `${GAME}/${next.image}`;
-  }, [next]);
-
-  async function begin() {
-    setGame((g) => ({ ...g, desk: 'opening' }));
-    try {
-      if (!pool.current) {
-        const res = await fetch(`${GAME}/faces.json`);
-        if (!res.ok) throw new Error(String(res.status));
-        pool.current = (await res.json()) as Face[];
-      }
-      const round = deal(pool.current);
-      if (live.current) {
-        setGame({ phase: 'asking', desk: 'ready', round, index: 0, right: 0, stamp: null });
-      }
-    } catch {
-      if (live.current) setGame((g) => ({ ...g, desk: 'failed' }));
-    }
-  }
-
-  function stamp(nation: Nation) {
-    if (game.phase !== 'asking') return;
-    const ok = nation === game.round[game.index].nationality;
-    setGame((g) => ({
-      ...g,
-      phase: 'stamped',
-      right: g.right + (ok ? 1 : 0),
-      stamp: { nation, ok, tilt: `${(Math.random() * 22 - 11).toFixed(1)}deg` },
-    }));
-    // A miss stays up longer, so there is time to read who it was
-    timer.current = setTimeout(
-      () =>
-        setGame((g) =>
-          g.index + 1 < ROUND
-            ? { ...g, phase: 'asking', index: g.index + 1, stamp: null }
-            : { ...g, phase: 'done' },
-        ),
-      ok ? 1300 : 1900,
-    );
-  }
-
-  return { game, begin, stamp };
-}
-
-/** The status line and message beside the photo. */
-function readout({ phase, desk, round, index, right, stamp }: Game) {
-  const count = {
-    intro: '5 PORTRAITS',
-    asking: `PHOTO ${index + 1}/${ROUND}`,
-    stamped: `PHOTO ${index + 1}/${ROUND}`,
-    done: 'FINAL SCORE',
-  }[phase];
-  const score = { intro: '', asking: `${right} ✓`, stamped: `${right} ✓`, done: `${right}/${ROUND}` }[
-    phase
-  ];
-
-  if (desk === 'failed') {
-    const message =
-      "Couldn’t load the portraits.";
-    return { count, score, message, tone: 'wrong' as const };
-  }
-  if (phase === 'stamped' && stamp) {
-    const { name, born, nationality } = round[index];
-    const truth = NATIONS[nationality].label;
-    return {
-      count,
-      score,
-      message: `${stamp.ok ? 'Correct!' : `You picked ${NATIONS[stamp.nation].label}.`} ${name} (born ${born}) · ${truth}.`,
-      tone: stamp.ok ? ('right' as const) : ('wrong' as const),
-    };
-  }
-  const message = {
-    intro:
-      'Pick a nationality for each photo. You’ll see the person’s name after you guess.',
-    asking: 'Pick a nationality.',
-    stamped: '',
-    done: right === ROUND ? 'You got all five right.' : `You got ${right} of ${ROUND} right.`,
-  }[phase];
-  return { count, score, message, tone: undefined };
-}
-
-function PassportStamp({ stamp }: { stamp: Game['stamp'] }) {
   return (
-    <div
-      aria-hidden="true"
-      className={cn(
-        'absolute right-[8%] bottom-[8%] aspect-square w-[46%] transform-[rotate(var(--rot,0deg))] place-items-center rounded-full border-3 border-current bg-[rgba(10,10,12,0.35)] before:absolute before:inset-[5px] before:box-content before:rounded-full before:border before:border-current',
-        stamp
-          ? 'grid animate-[ald-thump_240ms_cubic-bezier(.2,1.6,.4,1)_both] text-[rgb(var(--ink))] motion-reduce:animate-none'
-          : 'hidden',
-        stamp &&
-          !stamp.ok &&
-          "after:absolute after:box-content after:transform-[rotate(-24deg)_translateY(1.3rem)] after:border-2 after:border-foreground after:bg-[rgba(10,10,12,0.5)] after:px-[0.3rem] after:font-mono after:text-[0.8rem] after:font-extrabold after:text-foreground warm:after:border-white warm:after:text-white after:content-['VOID']",
-      )}
-      style={
-        stamp
-          ? ({ '--rot': stamp.tilt, '--ink': NATIONS[stamp.nation].tint } as CSSProperties)
-          : undefined
-      }
-    >
-      {stamp && <b>{NATIONS[stamp.nation].label}</b>}
-    </div>
+    <ShowcaseShell tint="245, 158, 11">
+      <ShowcaseHeader name="All Look Different" badge="game" />
+      <ShowcaseTitle controls={<PauseToggle paused={paused} onClick={game.togglePause} />}>
+        British, German or French?
+      </ShowcaseTitle>
+      <ShowcaseCaption aria-live={inRound || phase === 'failed' ? 'polite' : 'off'}>
+        {lineFor(view)}
+      </ShowcaseCaption>
+
+      <div className="relative h-[272px] max-md:h-[222px]">
+        <Pile count={inRound ? ROUND - results.length - (page?.stamp ? 0 : 1) : ROUND - 1} />
+        {[gone, page].map(
+          (one) => one && <Passport key={one.turn} page={one} gone={one !== page} />,
+        )}
+      </div>
+
+      <div className="mt-2 flex min-h-[30px] items-center justify-between gap-3">
+        {phase === 'failed' || phase === 'done' ? (
+          <Button
+            variant="glass"
+            size="card"
+            type="button"
+            onClick={phase === 'done' ? game.again : game.start}
+          >
+            {phase === 'done' ? 'Play again' : 'Try again'}
+          </Button>
+        ) : (
+          <div className="flex gap-2" role="group" aria-label="Choose a nationality">
+            {NATION_IDS.map((nation) => (
+              <Button
+                key={nation}
+                variant="glass"
+                size="card"
+                type="button"
+                disabled={!page}
+                aria-pressed={phase === 'playing' && page?.stamp?.nation === nation}
+                onClick={() => game.guess(nation)}
+                style={inked(nation)}
+                className={INKED}
+              >
+                {NATIONS[nation].label}
+              </Button>
+            ))}
+          </div>
+        )}
+        <Score results={results} shown={inRound} />
+      </div>
+
+      <ShowcaseFacts
+        made="2025"
+        tech={['JavaScript', 'Wikidata', 'Wikimedia Commons', 'Cloudflare Workers']}
+        links={[
+          { href: 'https://github.com/c2keesey/All-look-different', name: 'GitHub' },
+          { href: GAME, name: 'Play all 18' },
+        ]}
+        note="Inspired by alllooksame.com."
+      />
+    </ShowcaseShell>
   );
 }
 
-const DESK_BUTTON =
-  'rounded-md border px-[0.9rem] py-[0.65rem] font-mono text-[0.8rem] font-semibold transition-[background,border-color,transform] duration-[150ms,150ms,80ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--tint))] enabled:active:transform-[translateY(1px)] disabled:cursor-default disabled:opacity-45';
-
-export function AllLookDifferentShowcase() {
-  const { game, begin, stamp } = useSpotCheck();
-  const { phase, desk } = game;
-  const face = game.round[game.index];
-  const playing = phase === 'asking' || phase === 'stamped';
-  const { count, score, message, tone } = readout(game);
-
+/** A mark for each portrait of the round, filled in as it goes. */
+function Score({ results, shown }: { results: boolean[]; shown: boolean }) {
   return (
     <div
-      className="mb-8 warm:[--tint:var(--tint-ink)]!"
-      style={{ '--tint': TINT, '--tint-ink': toInk(TINT) } as CSSProperties}
+      role="img"
+      aria-label={`${results.filter(Boolean).length} right so far`}
+      aria-hidden={!shown}
+      className={cn(
+        'flex gap-1 transition-opacity duration-300 motion-reduce:transition-none',
+        !shown && 'opacity-0',
+      )}
     >
-      <Card className="relative rounded-2xl border-[rgba(var(--tint),calc(0.14*var(--press)))] p-7 text-foreground max-[560px]:p-5">
-        <ShowcaseHeader
-          name="All Look Different?"
-          className="mb-2"
-          nameClassName="text-[rgb(var(--tint))]"
-          badge="game"
-          badgeClassName="bg-[rgba(var(--tint),0.14)] text-[rgba(var(--tint),calc(0.85*var(--press)))]"
-        />
-        <ShowcaseTagline className="mb-5">
-          British, German or French?
-        </ShowcaseTagline>
-
-        <div className="grid grid-cols-[minmax(0,220px)_1fr] items-start gap-6 max-[560px]:grid-cols-[1fr]">
-          <div className="relative aspect-square overflow-hidden rounded-lg border border-hud-tooltip-border bg-code max-[560px]:mx-auto max-[560px]:w-full max-[560px]:max-w-[260px]">
-            <img
-              className="block size-full object-cover"
-              src={face && `${GAME}/${face.image}`}
-              alt={face ? `Portrait ${game.index + 1}` : ''}
-            />
-            <div className="absolute inset-0 grid place-items-center" hidden={!!face}>
-              <span className="font-heading text-[4rem] text-fg-ghost" aria-hidden="true">
-                ?
-              </span>
-            </div>
-            <PassportStamp stamp={game.stamp} />
-          </div>
-
-          <div className="flex min-h-full flex-col gap-[0.9rem]">
-            <div
-              className="flex justify-between font-mono text-[0.65rem] tracking-[0.08em] text-fg-tertiary"
-              aria-live="polite"
-            >
-              <span>{count}</span>
-              <span className="text-[rgba(var(--tint),calc(0.9*var(--press)))]">{score}</span>
-            </div>
-            <p
-              className={cn(
-                'min-h-[3em] text-[0.85rem] leading-[1.5] text-fg-tertiary',
-                tone && 'text-[rgb(var(--ink))] warm:text-[rgb(var(--on-white))]',
-              )}
-              style={tone && dye(tone === 'right' ? 'german' : 'french')}
-            >
-              {message}
-            </p>
-
-            <div>
-              <Button
-                variant="ghost"
-                size="none"
-                type="button"
-                hidden={playing}
-                disabled={desk === 'opening'}
-                onClick={begin}
-                className={cn(
-                  DESK_BUTTON,
-                  'border-[rgba(var(--tint),0.4)] bg-[rgba(var(--tint),0.12)] text-[rgb(var(--tint))] enabled:hover:bg-[rgba(var(--tint),0.2)]',
-                )}
-              >
-                {desk === 'opening'
-                  ? 'Loading photos…'
-                  : desk === 'failed'
-                    ? 'Try again'
-                    : phase === 'done'
-                      ? 'Play again'
-                      : 'Start guessing'}
-              </Button>
-              <div
-                className="grid grid-cols-3 gap-2"
-                role="group"
-                aria-label="Choose a nationality"
-                hidden={!playing}
-              >
-                {NATION_IDS.map((nation) => (
-                  <Button
-                    key={nation}
-                    variant="ghost"
-                    size="none"
-                    type="button"
-                    disabled={phase === 'stamped'}
-                    onClick={() => stamp(nation)}
-                    style={dye(nation)}
-                    className={cn(
-                      DESK_BUTTON,
-                      'warm:[--ink:var(--on-white)]! border-[rgba(var(--ink),0.4)] text-[rgb(var(--ink))] enabled:hover:bg-[rgba(var(--ink),0.12)]',
-                    )}
-                  >
-                    {NATIONS[nation].label}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <p className="mt-auto text-[0.68rem] leading-[1.4] text-fg-quaternary">
-              {face && (
-                <>
-                  {`Photo: ${face.author}, `}
-                  <a href={face.source} target="_blank" rel="noopener">
-                    {face.license}
-                  </a>
-                </>
-              )}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-[1.4rem] flex flex-wrap justify-between gap-x-4 gap-y-2 border-t border-hud-tooltip-border pt-4">
-          <ShowcaseLink
-            href={GAME}
-            className="text-[0.7rem] text-[rgba(var(--tint),calc(0.85*var(--press)))] hover:text-[rgba(var(--tint),0.95)]"
+      {Array.from({ length: ROUND }, (_, i) => {
+        const Mark = results[i] ? Check : X;
+        return (
+          <span
+            key={i}
+            style={inked(results[i] === false ? 'french' : 'german')}
+            className={cn(
+              INKED,
+              'grid size-4 place-items-center rounded-full border border-fg-ghost transition-[background,border-color] duration-300',
+              i < results.length &&
+                'border-[rgb(var(--tint))] bg-[rgba(var(--tint),0.2)] text-[rgb(var(--tint))]',
+            )}
           >
-            Play all 18 ↗
-          </ShowcaseLink>
-          <span className="flex gap-4">
-            {[
-              ['Inspired by alllooksame.com ↗', 'http://alllooksame.com/'],
-              ['Source on GitHub ↗', 'https://github.com/c2keesey/All-look-different'],
-            ].map(([label, href]) => (
-              <ShowcaseLink
-                key={href}
-                href={href}
-                className="text-[0.7rem] text-[rgba(var(--tint),calc(0.55*var(--press)))] hover:text-[rgba(var(--tint),0.95)]"
-              >
-                {label}
-              </ShowcaseLink>
-            ))}
+            {i < results.length && (
+              <Mark
+                strokeWidth={3}
+                className="size-2.5 transition-[scale] duration-300 ease-snap starting:scale-0 motion-reduce:transition-none"
+              />
+            )}
           </span>
-        </div>
-      </Card>
+        );
+      })}
     </div>
   );
 }
