@@ -15,6 +15,11 @@ Use "brah", "howzit", "da kine", "no worry", "shoots" naturally but don't overdo
 
 **Read `docs/design-direction.md` first.** It is Chris's own record of inspiration and ideas, and it outranks the design system. Only Chris adds to it: record his words verbatim and dated, never add your own ideas there.
 
+**Then read Chris's personal brand note**, `Personal Brand.md` in his C2K Obsidian vault (on mi-casa, `~/Dropbox/Apps/remotely-save/C2K/`). It collects his ideas and themes, which may or may not end up on the site.
+- It is private and this repo is public. Nothing from it goes in the repo, the site, a commit message or a pull request unless he says so.
+- When he shares a thought for it, add it under a short heading with the date. Edit very lightly, for readability and so it doesn't sound stupid. Add none of your own ideas.
+- Keep only the idea. What he says to you around it ("I want to add this", "part of this is for my personal brand") is a message to you and stays out.
+
 **Before touching a project card, read `docs/design-system.md`.** It says what every card has, which parts to build it from and how to check it.
 
 ### Concept
