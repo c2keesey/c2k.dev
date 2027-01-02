@@ -375,12 +375,26 @@
   }
 }
 
-/* ── Text scramble glyphs (written by src/lib/scramble.ts) ── */
+/* ── Text scramble glyphs (written by src/lib/scramble.ts) ──
+   There are hundreds of these at once as the page opens, each drawn anew in most frames. A
+   gradient clipped to its letter, or an opacity, gives every one a surface of its own, and the
+   graphics chip falls behind. So each is one flat color, and the sunset is shared out among them.
+   Only the name, which is large and a few letters long, has the real one in every glyph. */
+.scramble-glyph,
+.scramble-idle {
+  --sunset: var(--swell-mid);
+  &:nth-child(3n + 1) {
+    --sunset: color-mix(in srgb, var(--swell-far), var(--swell-mid));
+  }
+  &:nth-child(3n) {
+    --sunset: color-mix(in srgb, var(--swell-mid), var(--swell-near));
+  }
+}
 .scramble-glyph {
-  @apply text-sunset;
+  color: var(--sunset);
 }
 .scramble-idle {
-  opacity: 0.15;
+  color: color-mix(in srgb, currentColor 15%, transparent);
 }
 /* They are swapped every frame, and a press on one that is gone by the time it is let go is
    lost. So presses land on what holds them. */
@@ -421,7 +435,7 @@
 
 /* As the page opens, what is waiting is in glyphs and not in dashes (components/chart/cover.ts) */
 [data-covered] .scramble-idle {
-  opacity: 0.3;
+  color: color-mix(in srgb, currentColor 30%, transparent);
   /* They are there before the page's own type is, and would go out while that comes in */
   font-family: Menlo, Consolas, 'DejaVu Sans Mono', monospace;
 }
@@ -430,7 +444,9 @@
   font-size: 1em;
   opacity: 0.28;
 }
-[data-covered] .scramble-idle[data-lit],
+[data-covered] .scramble-idle[data-lit] {
+  color: var(--sunset);
+}
 [data-covered] .scramble-stand[data-lit]::after {
   @apply text-sunset;
   opacity: 1;

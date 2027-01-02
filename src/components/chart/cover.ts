@@ -86,6 +86,8 @@ export function coverMap() {
   const leaves = new Float32Array(size).fill(Infinity);
   /** When a glyph that has lit up goes out again */
   const until = new Float64Array(size);
+  /** Each changes at its own moment, or thousands would be drawn in one frame and none in the next, ms */
+  const beat = Float32Array.from({ length: size }, () => Math.random() * PACE);
   let remaining = size;
 
   let inks: { back: string; idle: string; lit: string }[][] = [];
@@ -174,10 +176,10 @@ export function coverMap() {
     canvas.width = canvas.height = 0;
   };
   const began = performance.now();
-  let drawn = 0;
+  let before = began;
+  let murmured = 0;
+  let waiting = 0;
   const step = (now: number) => {
-    if (now - drawn < PACE) return void requestAnimationFrame(step);
-    drawn = now;
     const come = front?.() ?? -Infinity;
     for (let i = 0; i < size && remaining; i++) {
       if (isGone[i]) continue;
@@ -186,7 +188,8 @@ export function coverMap() {
         isGone[i] = 1;
         remaining--;
         draw(i, null);
-      } else if (since > leaves[i] - (isLand[i] ? 420 : AHEAD)) draw(i, 'lit');
+      } else if (Math.floor((now + beat[i]) / PACE) === Math.floor((before + beat[i]) / PACE)) continue;
+      else if (since > leaves[i] - (isLand[i] ? 420 : AHEAD)) draw(i, 'lit');
       else if (still) continue;
       else if (until[i] ? now > until[i] : Math.random() < 0.035) {
         until[i] = 0;
@@ -196,7 +199,12 @@ export function coverMap() {
         draw(i, 'lit');
       }
     }
-    const waiting = still ? remaining : murmur(now);
+    before = now;
+    if (still) waiting = remaining;
+    else if (now - murmured >= PACE) {
+      murmured = now;
+      waiting = murmur(now);
+    }
     const late = now - began > GIVE_UP;
     if (!remaining || late) end();
     if (late || (!remaining && !waiting)) delete root.dataset.covered;

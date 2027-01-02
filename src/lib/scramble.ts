@@ -119,21 +119,34 @@ export function scramble(
   const { birth, resolve } = plan(text, duration);
 
   const salt = anySalt();
-  const idle = (letter: string, i: number) =>
-    steady ? stand('idle', idleChar(i, salt), letter) : glyph('scramble-idle', idleChar(i, salt));
-  const spin = (letter: string) => {
+  // A span for each letter, made once. New ones in every frame would all have to be styled again,
+  // and there are hundreds at a time as the page opens.
+  const letters = Array.from(text);
+  const cells = letters.map((c, i) =>
+    isSpace(c) ? c : steady ? stand('idle', idleChar(i, salt), c) : glyph('scramble-idle', idleChar(i, salt)),
+  );
+  el.replaceChildren(...(steady ? byWord(cells) : cells));
+
+  const spin = (cell: HTMLElement) => {
     const char = glyphs[Math.floor(Math.random() * glyphs.length)];
-    return steady ? stand('glyph', char, letter) : glyph('scramble-glyph', char);
+    if (steady) {
+      delete cell.dataset.idle;
+      cell.dataset.glyph = char;
+    } else {
+      cell.className = 'scramble-glyph';
+      cell.textContent = char;
+    }
   };
-
-  const show = (chars: (string | HTMLElement)[]) =>
-    el.replaceChildren(...(steady ? byWord(chars) : chars));
-
-  show(Array.from(text, (c, i) => (isSpace(c) ? c : idle(c, i))));
+  const settle = (cell: HTMLElement, letter: string) => {
+    cell.className = '';
+    delete cell.dataset.glyph;
+    cell.textContent = letter;
+  };
 
   let frame = 0;
   let start: number | null = null;
   let drawn = -Infinity;
+  const settled = new Set<number>();
 
   const step = (now: number) => {
     start ??= now;
@@ -145,12 +158,12 @@ export function scramble(
     frame = requestAnimationFrame(step);
     if (now - drawn < pace) return;
     drawn = now;
-    show(
-      Array.from({ length: text.length }, (_, i) => {
-        if (isSpace(text[i]) || elapsed >= resolve[i]) return text[i];
-        return elapsed >= birth[i] ? spin(text[i]) : idle(text[i], i);
-      }),
-    );
+    cells.forEach((cell, i) => {
+      if (typeof cell === 'string' || settled.has(i) || elapsed < birth[i]) return;
+      if (elapsed < resolve[i]) return spin(cell);
+      settled.add(i);
+      settle(cell, letters[i]);
+    });
   };
 
   const timer = setTimeout(() => {
