@@ -61,8 +61,7 @@ export function LightningCloudShowcase() {
       </ShowcaseScreen>
 
       <ShowcaseFacts
-        made="2021"
-        tech={['C++', 'Arduino', 'FastLED', 'ESP32', 'WS2812']}
+        made="Built in 2021"
         links={[
           { href: 'https://github.com/c2keesey/LightningCloud', name: 'GitHub' },
           {

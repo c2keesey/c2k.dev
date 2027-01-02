@@ -1,4 +1,5 @@
-// The live ZMK keymap: seven layers minus combos, which overlay the base layer.
+// From config/base.keymap in github.com/c2keesey/zmk-config-corne-2, the newest of my ZMK configs.
+// Six layers, and the combos that overlay the base one. Its Greek and mouse layers are left out.
 
 export type LayerId = 'base' | 'nav' | 'fn' | 'num' | 'sym' | 'sys';
 
@@ -36,7 +37,7 @@ export const LAYERS: Record<LayerId, { left: Key[][]; right: Key[][] }> = {
   },
   nav: {
     left: [
-      [{ label: '' }, { label: 'WHSP', detail: 'Whisper hotkey (Hyper+1)' }, { label: '⇧Tab' }, { label: 'win↔', mod: 'nav', detail: 'Switch windows with Alt+Tab' }, { label: '' }],
+      [{ label: '' }, { label: '' }, { label: '⇧Tab' }, { label: 'win↔', mod: 'nav', detail: 'Switch windows with Alt+Tab' }, { label: '' }],
       [{ label: '⌘[', sub: 'ctrl', mod: 'hrm', detail: 'Back · Hold for Ctrl' }, { label: '⌘]', sub: 'alt', mod: 'hrm', detail: 'Forward · Hold for Alt' }, { label: 'F5', sub: 'gui', mod: 'hrm', detail: 'Hold for Cmd' }, { label: 'F6', sub: 'sft', mod: 'hrm', detail: 'Hold for Shift' }, { label: '⌘D' }],
       [{ label: 'F16' }, { label: 'F4' }, { label: '←' }, { label: 'tab↔', mod: 'nav', detail: 'Switch tabs' }, { label: '' }],
     ],
@@ -54,8 +55,8 @@ export const LAYERS: Record<LayerId, { left: Key[][]; right: Key[][] }> = {
     ],
     right: [
       [{ label: '' }, { label: '' }, { label: '' }, { label: '' }, { label: '' }],
-      [{ label: '' }, { label: '⏮', mod: 'nav' }, { label: '🔉', detail: 'Volume down · Hold for Ctrl' }, { label: '🔊' }, { label: '⏭', mod: 'nav' }],
-      [{ label: 'pin◉', detail: 'Pin app (⌘⌃⇧A)' }, { label: 'pin◫', detail: 'Pin window (⌘⌃⇧Q)' }, { label: 'desk', detail: 'Desktop manager (Alt+`)' }, { label: '' }, { label: '' }],
+      [{ label: '' }, { label: '⏮', mod: 'nav' }, { label: '🔉', detail: 'Volume down' }, { label: '🔊' }, { label: '⏭', mod: 'nav' }],
+      [{ label: '' }, { label: '' }, { label: '' }, { label: '' }, { label: '' }],
     ],
   },
   num: {
@@ -65,7 +66,7 @@ export const LAYERS: Record<LayerId, { left: Key[][]; right: Key[][] }> = {
       [{ label: '' }, { label: '1' }, { label: '2' }, { label: '3' }, { label: '' }],
     ],
     right: [
-      [{ label: '' }, { label: '' }, { label: '' }, { label: '' }, { label: '' }],
+      [{ label: 'M1', detail: 'Hyper+2 macro' }, { label: 'M2', detail: 'Hyper+3 macro' }, { label: 'M3', detail: 'Hyper+4 macro' }, { label: 'M4', detail: 'Hyper+5 macro' }, { label: 'M5', detail: 'Hyper+6 macro' }],
       [{ label: '' }, { label: '' }, { label: '' }, { label: '' }, { label: '' }],
       [{ label: '' }, { label: '' }, { label: '' }, { label: '' }, { label: '' }],
     ],
@@ -84,14 +85,42 @@ export const LAYERS: Record<LayerId, { left: Key[][]; right: Key[][] }> = {
   },
   sys: {
     left: [
-      [{ label: 'BT0', mod: 'mod', detail: 'Bluetooth profile 0' }, { label: 'BT1', mod: 'mod', detail: 'Bluetooth profile 1' }, { label: 'BT2', mod: 'mod', detail: 'Bluetooth profile 2' }, { label: 'BT3', mod: 'mod', detail: 'Bluetooth profile 3' }, { label: 'CLR', mod: 'mod', detail: 'Clear Bluetooth pairing' }],
-      [{ label: '' }, { label: '' }, { label: '' }, { label: '' }, { label: 'boot', mod: 'mod', detail: 'Bootloader mode' }],
-      [{ label: '' }, { label: '' }, { label: '' }, { label: '' }, { label: 'reset', mod: 'mod', detail: 'System reset' }],
+      [{ label: 'BT0', mod: 'mod', detail: 'Bluetooth profile 0' }, { label: 'BT1', mod: 'mod', detail: 'Bluetooth profile 1' }, { label: 'BT2', mod: 'mod', detail: 'Bluetooth profile 2' }, { label: '' }, { label: '' }],
+      [{ label: '' }, { label: '' }, { label: '' }, { label: '' }, { label: '' }],
+      [{ label: '' }, { label: '' }, { label: '' }, { label: '' }, { label: '' }],
     ],
     right: [
       [{ label: '' }, { label: '' }, { label: '' }, { label: '' }, { label: '' }],
-      [{ label: 'boot', mod: 'mod', detail: 'Bootloader mode' }, { label: '' }, { label: '' }, { label: '' }, { label: '' }],
-      [{ label: 'reset', mod: 'mod', detail: 'System reset' }, { label: '' }, { label: '' }, { label: '' }, { label: '' }],
+      [{ label: '' }, { label: '' }, { label: '' }, { label: '' }, { label: '' }],
+      [{ label: '' }, { label: '' }, { label: '' }, { label: '' }, { label: '' }],
+    ],
+  },
+};
+
+/** The outer column of each half, top to bottom */
+export const OUTER: Partial<Record<LayerId, { left: Key[]; right: Key[] }>> = {
+  base: {
+    left: [
+      { label: 'sleep', detail: 'Locks my Mac (Ctrl+Cmd+Q)' },
+      { label: '⇧ret', detail: 'Shift+Return' },
+      { label: 'whsp', detail: 'Starts Whisper so I can dictate (Ctrl+Opt+1)' },
+    ],
+    right: [
+      { label: 'mute', detail: 'Mute (Cmd+D)' },
+      { label: 'nav', detail: 'Turns the NAV layer on or off' },
+      { label: 'save', detail: 'Saves the song that’s playing (Cmd+Shift+Opt+R)' },
+    ],
+  },
+  sys: {
+    left: [
+      { label: 'BT→', mod: 'mod', detail: 'Next Bluetooth profile' },
+      { label: 'CLR', mod: 'mod', detail: 'Clear Bluetooth pairing' },
+      { label: '' },
+    ],
+    right: [
+      { label: 'boot', mod: 'mod', detail: 'Bootloader mode' },
+      { label: 'reset', mod: 'mod', detail: 'System reset' },
+      { label: '' },
     ],
   },
 };
@@ -101,10 +130,10 @@ export const THUMBS: Record<LayerId, { left: Key[]; right: Key[] }> = {
     left: [{ label: 'esc', sub: 'fn', detail: 'Tap for Esc · Hold for FN layer' }, { label: 'spc', sub: 'nav', detail: 'Tap for Space · Hold for arrows · Shift to end a sentence' }, { label: 'tab', sub: 'sym', detail: 'Tap for Tab · Hold for SYM layer' }],
     right: [{ label: 'ret', sub: 'sys', detail: 'Tap for Return · Hold for SYS layer' }, { label: 'bspc', sub: 'num', detail: 'Tap for Backspace · Hold for numbers · Shift for Delete' }, { label: '⇧', detail: 'Tap to capitalize a letter or double-tap for the whole word' }],
   },
-  nav: { left: [{ label: '' }, { label: '▓', mod: 'active' }, { label: '' }], right: [{ label: 'ret' }, { label: 'bspc', detail: 'Tap for Backspace or hold to delete the previous word' }, { label: '⇧' }] },
-  fn: { left: [{ label: '▓', mod: 'active' }, { label: '' }, { label: '' }], right: [{ label: '⏹', detail: 'Mute' }, { label: '⏯', detail: 'Play/pause' }, { label: '⇧' }] },
-  num: { left: [{ label: '_', detail: 'Underscore' }, { label: 'spc' }, { label: '' }], right: [{ label: '' }, { label: '▓', mod: 'active' }, { label: '⇧' }] },
-  sym: { left: [{ label: '' }, { label: '' }, { label: '▓', mod: 'active' }], right: [{ label: 'ret' }, { label: 'bspc' }, { label: '⇧' }] },
+  nav: { left: [{ label: '' }, { label: '▓', mod: 'active' }, { label: '' }], right: [{ label: 'ret' }, { label: 'bspc', detail: 'Tap for Backspace or hold to delete the previous word' }, { label: '' }] },
+  fn: { left: [{ label: '▓', mod: 'active' }, { label: '' }, { label: '' }], right: [{ label: '⏹', detail: 'Mute' }, { label: '⏯', detail: 'Play/pause' }, { label: '' }] },
+  num: { left: [{ label: '_', detail: 'Underscore' }, { label: 'spc' }, { label: '' }], right: [{ label: '' }, { label: '▓', mod: 'active' }, { label: '' }] },
+  sym: { left: [{ label: '' }, { label: '' }, { label: '▓', mod: 'active' }], right: [{ label: 'ret' }, { label: 'bspc' }, { label: '' }] },
   sys: { left: [{ label: '' }, { label: '' }, { label: '' }], right: [{ label: '▓', mod: 'active' }, { label: '' }, { label: '' }] },
 };
 

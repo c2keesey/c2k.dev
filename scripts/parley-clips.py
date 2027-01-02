@@ -6,7 +6,11 @@ Speaks every line below through Parley's own ElevenLabs setup, then writes
   src/components/showcases/parley-clips.ts   where each clip sits in it, its
                                              loudness curve and word timings
 Needs a Parley checkout (PARLEY_REPO, default ~/repos/parley), its ElevenLabs
-key, and ffmpeg. Each run is a paid call of about a thousand characters.
+key, and ffmpeg. Each run is a paid call of about two hundred characters.
+
+`--local` speaks with Kokoro instead, an open model that runs on this machine and
+needs no key. It has the same two voices by name. Run it from an environment with
+`pip install kokoro soundfile`.
 """
 import array
 import base64
@@ -28,9 +32,12 @@ PEAKS_PER_SECOND = 20
 AGENT = config.ELEVENLABS_VOICE  # George, Parley's default
 YOU = "SAz9YHcvj6GT2YYXdXww"  # River, a stock voice
 
+LOCAL = "--local" in sys.argv
+LOCAL_VOICES = {AGENT: "bm_george", YOU: "af_river"}
+
 LINES = {
-    "ask": (YOU, "Run the whole suite, and if it's green, open a pull request."),
-    "answer": (AGENT, "All green. The pull request is open, with a note on why the old test was flaky."),
+    "ask": (YOU, "Why do you keep asking me? Just do what you think is best. Merge."),
+    "answer": (AGENT, "Merged. I'll stop asking."),
     "wake": (YOU, "Okay computer."),
     "send": (YOU, "Send it."),
 }
@@ -46,8 +53,42 @@ def decode(source):
     return array.array("h", raw)
 
 
+def trim(samples, words):
+    """Cut the silence at both ends, so a line starts when it is played."""
+    loud = [i for i, s in enumerate(samples) if abs(s) > 400]
+    first = max(0, loud[0] - RATE // 50)
+    last = min(len(samples), loud[-1] + RATE // 12)
+    return samples[first:last], [[word, round(max(0, start - first / RATE), 2)] for word, start in words]
+
+
+def speak_local(voice, text):
+    """The same as `speak`, from Kokoro."""
+    import soundfile
+    from kokoro import KPipeline
+
+    name = LOCAL_VOICES[voice]
+    pipeline = KPipeline(lang_code=name[0], repo_id="hexgrad/Kokoro-82M")
+    audio, words, offset, fresh = [], [], 0, True
+    for result in pipeline(text, voice=name):
+        for token in result.tokens:
+            # Punctuation has no time of its own and belongs to the word before it
+            if fresh and token.start_ts is not None:
+                words.append([token.text, offset + token.start_ts])
+            elif words:
+                words[-1][0] += token.text
+            fresh = bool(token.whitespace)
+        audio.extend(result.audio.tolist())
+        offset = len(audio) / 24000
+        fresh = True
+    with tempfile.NamedTemporaryFile(suffix=".wav") as handle:
+        soundfile.write(handle.name, audio, 24000)
+        return trim(decode(handle.name), words)
+
+
 def speak(voice, text):
     """Samples and [word, start] pairs for one line."""
+    if LOCAL:
+        return speak_local(voice, text)
     request = urllib.request.Request(
         f"{tts.ELEVENLABS_ENDPOINT}/{voice}/with-timestamps?output_format=mp3_44100_128",
         data=json.dumps({"text": text, "model_id": config.ELEVENLABS_MODEL}).encode(),
@@ -70,12 +111,7 @@ def speak(voice, text):
         else:
             words[-1][0] += char
 
-    # Trim the silence at both ends, so a line starts when it is played
-    loud = [i for i, s in enumerate(samples) if abs(s) > 400]
-    first = max(0, loud[0] - RATE // 50)
-    last = min(len(samples), loud[-1] + RATE // 12)
-    words = [[word, round(max(0, start - first / RATE), 2)] for word, start in words]
-    return samples[first:last], words
+    return trim(samples, words)
 
 
 def level(samples):

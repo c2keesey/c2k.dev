@@ -87,8 +87,7 @@ export function AllLookDifferentShowcase() {
       </div>
 
       <ShowcaseFacts
-        made="2025"
-        tech={['JavaScript', 'Wikidata', 'Wikimedia Commons', 'Cloudflare Workers']}
+        made="Built in 2025"
         links={[
           { href: 'https://github.com/c2keesey/All-look-different', name: 'GitHub' },
           { href: GAME, name: 'Play all 18' },

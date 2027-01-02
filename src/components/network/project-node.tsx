@@ -285,13 +285,6 @@ export function ProjectNode({
         <p className="mb-2 font-mono text-[0.68rem] leading-[1.7] text-fg-tertiary">
           {p.description}
         </p>
-        <div className="mb-2 flex flex-wrap gap-[0.2rem]">
-          {p.tech.map((t) => (
-            <Badge key={t} variant="tech" className="px-[0.35rem] py-[0.08rem] text-[0.625rem] text-fg-tertiary">
-              {t}
-            </Badge>
-          ))}
-        </div>
         {p.link && (
           <a
             href={p.link}

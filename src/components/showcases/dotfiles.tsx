@@ -307,8 +307,7 @@ export function DotfilesShowcase() {
       </div>
 
       <ShowcaseFacts
-        made="2026"
-        tech={['Zsh', 'tmux', 'Ghostty', 'Helix', 'Claude Code', 'Codex', 'Go']}
+        made="Since 2026"
         links={[{ href: 'https://github.com/c2keesey/codex-statusline', name: 'Status line on GitHub' }]}
       />
     </ShowcaseShell>

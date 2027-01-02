@@ -7,11 +7,8 @@ import { SMALL, type SmallProject } from '@/data/projects';
 import { inkOf } from '@/lib/network';
 import { ShowcaseHeader, ShowcaseShell, ShowcaseTagline } from './kit';
 
-/** Side by side where there is room, so opening a line moves only the ones under it */
-const COLUMNS: SmallProject['group'][][] = [
-  ['Automations', 'Music'],
-  ['For Claude Code', 'Experiments'],
-];
+/** Side by side where there is room */
+const GROUPS: SmallProject['group'][] = ['Automations', 'For Claude Code'];
 
 /** Every build too small for a card of its own, one line each until it is opened. */
 export function SmallShowcase() {
@@ -21,17 +18,13 @@ export function SmallShowcase() {
       <ShowcaseHeader name="Small Projects" badge={`${SMALL.length} projects`} />
       <ShowcaseTagline className="mb-4">I made each of these for one job</ShowcaseTagline>
       <div className="grid items-start gap-x-8 gap-y-5 sm:grid-cols-2">
-        {COLUMNS.map((groups) => (
-          <div key={groups[0]} className="grid gap-y-5">
-            {groups.map((group) => (
-              <section key={group}>
-                <h3 className="border-b pb-1 text-body font-semibold text-fg-secondary">{group}</h3>
-                {SMALL.filter((p) => p.group === group).map((p) => (
-                  <Row key={p.id} project={p} open={open === p.id} onOpen={(on) => setOpen(on ? p.id : null)} />
-                ))}
-              </section>
+        {GROUPS.map((group) => (
+          <section key={group}>
+            <h3 className="border-b pb-1 text-body font-semibold text-fg-secondary">{group}</h3>
+            {SMALL.filter((p) => p.group === group).map((p) => (
+              <Row key={p.id} project={p} open={open === p.id} onOpen={(on) => setOpen(on ? p.id : null)} />
             ))}
-          </div>
+          </section>
         ))}
       </div>
     </ShowcaseShell>
@@ -73,9 +66,8 @@ function Row({
       <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down motion-reduce:animate-none">
         <div className="pb-3 pl-5">
           <p className="mb-2 text-body text-fg-tertiary">{p.description}</p>
-          <p className="font-mono text-label leading-[1.5] text-fg-tertiary">{p.tech.join(' · ')}</p>
           {p.link && (
-            <Button asChild variant="glass" size="card" className="mt-2.5">
+            <Button asChild variant="glass" size="card" className="mt-1">
               <a href={p.link} target="_blank" rel="noopener">
                 {p.linkText} <span aria-hidden="true">↗</span>
               </a>

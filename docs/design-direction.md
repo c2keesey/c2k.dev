@@ -197,6 +197,17 @@ On what the keyboard types, after seeing that line follow two others (dictated):
 On the Parley card's title:
 > "Instead of the title being Talking to Claude Code, it should say Hands-free Claude Code while I do my laundry."
 
+On the keyboard and on Parley's dictated message:
+> "add my special like outer column keys to the corn."
+
+> "In Parley, for the dictated message, change it to, quote, "Why do you keep asking me? Just do what you think is best. Merge." Quote."
+
+On the small projects. He kept Propeller Scrape, Tech Digest, Cal Sync, Secret Gate and Pane Skill:
+> "Let's not include in small projects the ones that I kind of abandoned and never actually did anything with. Like song sorter and moment player."
+
+On the lists of languages and tools:
+> "Also, let's remove all the kind of like resume tags of like what language, etc. from all the cards."
+
 On the connections between projects:
 > "I think that we can have better ones. Some of them are kind of silly and arbitrary. I want a little bit more good ones maybe, but it is an artsy thing. So I'm not sure how much we actually want to change that would affect the look of the design."
 

@@ -1,13 +1,14 @@
-import { COMBOS, LAYERS, THUMBS, type Combo } from './corne-keymap';
+import { COMBOS, LAYERS, OUTER, THUMBS, type Combo } from './corne-keymap';
 import { StepLoop } from './step-loop';
 
 // What my hands do, a moment at a time. Every move is looked up in the keymap, so the demo can
 // only press keys that are there.
 
-/** A key's place, such as "L10" for the left half's second row and first column, or "RT1" for a thumb */
+/** A key's place, such as "L10" for the left half's second row and first column, "LO2" for an outer key, or "RT1" for a thumb */
 export type Spot = string;
 
 export const spot = (side: 'L' | 'R', row: number, column: number): Spot => `${side}${row}${column}`;
+export const outerSpot = (side: 'L' | 'R', row: number): Spot => `${side}O${row}`;
 export const thumbSpot = (side: 'L' | 'R', i: number): Spot => `${side}T${i}`;
 export const comboSpots = ({ side, row, c1, c2 }: Combo) => [spot(side, row, c1), spot(side, row, c2)];
 
@@ -97,7 +98,11 @@ function script(): Moment[] {
   caption = 'Q and W for the eyes, J and K for the frown.';
   together(':');
   together('(');
-  pass(3.5);
+  pass(1.4);
+  caption = 'This outer key starts Whisper, so I can talk instead.';
+  pass(0.5);
+  pass(1.2, [outerSpot('L', OUTER.base!.left.findIndex((key) => key.label === 'whsp'))]);
+  pass(1.8);
   return moments;
 }
 

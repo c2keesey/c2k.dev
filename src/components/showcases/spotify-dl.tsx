@@ -75,8 +75,7 @@ export function SpotifyDlShowcase() {
       </div>
 
       <ShowcaseFacts
-        made="2025"
-        tech={['Python', 'yt-dlp', 'FastAPI', 'React', 'rekordbox']}
+        made="Since 2025"
         links={[
           { href: `https://open.spotify.com/track/${wanted.spotifyId}`, name: `${wanted.title} on Spotify` },
           { href: 'https://github.com/c2keesey/spotify-dl', name: 'GitHub' },

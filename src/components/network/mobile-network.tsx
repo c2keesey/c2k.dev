@@ -132,7 +132,8 @@ export function MobileNetwork({ arrivals }: WebState) {
     <div
       ref={container}
       data-focus={selection?.showcase ?? false}
-      className="group/network relative mx-auto block max-w-[720px] overflow-x-hidden px-4 pb-8 lg:hidden"
+      // The way back to the water floats over the end of the stack, so the last card stops above it
+      className="group/network relative mx-auto block max-w-[720px] overflow-x-hidden px-4 pb-[calc(4.5rem+var(--dock,0px))] lg:hidden"
     >
       <canvas
         ref={canvas}

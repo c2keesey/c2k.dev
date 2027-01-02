@@ -132,18 +132,6 @@ export function ShowcasePhoto({
   );
 }
 
-export function TechStack({ items, className }: { items: string[]; className?: string }) {
-  return (
-    <div className={cn('mb-3 flex flex-wrap gap-[0.35rem]', className)}>
-      {items.map((item) => (
-        <Badge key={item} variant="tech">
-          {item}
-        </Badge>
-      ))}
-    </div>
-  );
-}
-
 export function ShowcaseFooter({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
@@ -254,17 +242,15 @@ export function GlassTabs<T extends string>({
   );
 }
 
-/** How every card ends: when it was made and with what, then where to go next. */
+/** How every card ends: when it was made on the left, where to go next on the right. */
 export function ShowcaseFacts({
   made,
-  tech,
   links = [],
   note,
   className,
 }: {
-  /** A year, or what there is to say about when */
+  /** "Built in 2021", or "Since 2024" for one that is still going */
   made?: string;
-  tech: string[];
   /** At most two, the best one last */
   links?: { href: string; name: string }[];
   /** What is real and what is recorded, if a visitor could take it for live */
@@ -275,17 +261,16 @@ export function ShowcaseFacts({
     <div
       data-slot="showcase-facts"
       className={cn(
-        'mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-[rgba(var(--tint),calc(0.1*var(--press)))] pt-4',
+        'mt-5 flex min-h-[47px] flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-[rgba(var(--tint),calc(0.1*var(--press)))] pt-4',
         className,
       )}
     >
-      <ul className="flex min-w-0 flex-1 basis-[200px] flex-wrap gap-x-3 gap-y-1 font-mono text-label text-fg-tertiary">
-        {made && <li className="text-[color-mix(in_srgb,rgb(var(--tint))_72%,var(--text))]">{made}</li>}
-        {tech.map((name) => (
-          <li key={name}>{name}</li>
-        ))}
-        {note && <li className="w-full font-sans text-data">{note}</li>}
-      </ul>
+      <div className="min-w-0 flex-1 basis-[120px] text-data text-fg-tertiary">
+        {made && (
+          <p className="font-mono text-label text-[color-mix(in_srgb,rgb(var(--tint))_72%,var(--text))]">{made}</p>
+        )}
+        {note && <p>{note}</p>}
+      </div>
       {links.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {links.map(({ href, name }) => (

@@ -146,7 +146,7 @@ export function SelectaShowcase() {
         ))}
       </div>
 
-      <ShowcaseFacts made="2026" tech={['Swift', 'SwiftUI', 'C++', 'Metal', 'MIDI', 'SQLite']} />
+      <ShowcaseFacts made="Since 2026" />
     </ShowcaseShell>
   );
 }

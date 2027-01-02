@@ -174,8 +174,7 @@ export function C2kShowcase() {
 
       <Server />
       <ShowcaseFacts
-        made="2026"
-        tech={['Astro', 'TypeScript', 'React', 'Canvas', 'Cloudflare']}
+        made="Since 2026"
         links={[{ href: 'https://github.com/c2keesey/c2k.dev', name: 'GitHub' }]}
         note={example && known ? 'My commits didn’t load, so these waves are made up.' : undefined}
       />
