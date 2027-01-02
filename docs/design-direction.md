@@ -189,6 +189,12 @@ On the quotes in brighter, heavier type, with the contours running on behind the
 
 > "have my handpicked quotes text fade out after 5 seconds."
 
+On the land around San Francisco:
+> "All the locations and text in the SF section of the map is a bit crowded. Can you give me a few other options for placement?"
+
+On three of them, for A, with the Ocean Beach report out on the water:
+> "Do A."
+
 ### Lightning Cloud, and a design system (2027-01-01)
 > "I want to redo the lightning animation so that it more fits the actual thing."
 
