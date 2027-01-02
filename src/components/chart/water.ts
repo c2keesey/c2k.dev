@@ -1,4 +1,4 @@
-import { BENDS, SLIDE } from '@/components/opening/close-up';
+import { BENDS, SLIDE } from '@/components/opening/swell/close-up';
 import type { Lens } from '@/components/opening/opening';
 import { buildProgram } from '@/lib/gl';
 import { BAY, DAY, type Swell } from '@/lib/voyage';
@@ -161,7 +161,8 @@ void main() {
   float foam = edge * swash * smoothstep(0.3, 0.9, depth) * (1.0 - smoothstep(front.x - ${FRONT.toFixed(2)}, front.x, t));
   water = mix(water, vec4(near, 1.0), foam * 0.75);
 
-  floorTint *= 1.0 - close;
+  // Nor is it under the land, which is the last to come up
+  floorTint *= min(1.0 - close, 1.0 - smoothstep(1.2, 4.5, zoom));
   color = water + floorTint * (1.0 - water.a);
 }`;
 

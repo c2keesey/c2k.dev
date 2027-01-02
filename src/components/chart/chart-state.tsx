@@ -85,7 +85,7 @@ export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: r
 const NONE: Swell[] = [];
 
 /** An hour on the chart goes by in a second */
-const PACE = 3600;
+export const PACE = 3600;
 /** As the map opens, the swells come up from the west to the Bay in this long, ms */
 const ARRIVAL = 2600;
 /** Where that ends: past the last of them in the Bay */

@@ -1,0 +1,13 @@
+---
+/**
+ * C2K in the sand at Ocean Beach: what the page opens on, drawn by a worker (paint.ts).
+ * `shore.ts` takes it from there to the map.
+ */
+import { boot } from '../boot';
+import { paintShore } from './paint';
+---
+
+<div data-for="shore">
+  <canvas aria-hidden="true"></canvas>
+  <script is:inline set:html={boot('shore', paintShore, 2_200_000)} />
+</div>

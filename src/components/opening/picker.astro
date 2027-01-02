@@ -1,0 +1,75 @@
+---
+/** Only for choosing between the takes: pick one and the page opens again on it. */
+const TAKES = ['swell', 'print', 'shore', 'line'];
+---
+
+<nav id="picker" aria-label="Loading screens">
+  {TAKES.map((take, i) => <button type="button" data-pick={take} aria-label={`Loading screen ${i + 1}`}>{i + 1}</button>)}
+  <i></i>
+  <button type="button" data-replay>Replay</button>
+  <button type="button" data-linger>Hold</button>
+</nav>
+
+<script is:inline>
+  (function () {
+    var nav = document.getElementById('picker');
+    var again = function () {
+      // Whatever the address asks for has been seen by now
+      history.replaceState(null, '', location.pathname);
+      location.reload();
+    };
+    nav.querySelector('[data-pick="' + document.documentElement.dataset.take + '"]').setAttribute('aria-pressed', 'true');
+    nav.querySelector('[data-linger]').setAttribute('aria-pressed', String(!!sessionStorage.getItem('c2k-opening-slow')));
+    nav.addEventListener('click', function (e) {
+      var button = e.target.closest('button');
+      if (!button) return;
+      var take = button.dataset.pick || document.documentElement.dataset.take;
+      localStorage.setItem('c2k-opening', take);
+      if ('linger' in button.dataset) {
+        if (sessionStorage.getItem('c2k-opening-slow')) sessionStorage.removeItem('c2k-opening-slow');
+        else sessionStorage.setItem('c2k-opening-slow', '1');
+      }
+      again();
+    });
+  })();
+</script>
+
+<style is:global>
+  #picker {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    left: 50%;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    padding: 3px;
+    border: 1px solid var(--popover-border);
+    border-radius: 99px;
+    background: var(--popover);
+    translate: -50% 0;
+    transition: opacity 0.5s 0.4s;
+  }
+  [data-loading] #picker {
+    opacity: 0;
+    transition: none;
+  }
+  #picker i {
+    width: 1px;
+    height: 16px;
+    margin: 0 5px;
+    background: var(--popover-border);
+  }
+  #picker button {
+    min-width: 38px;
+    height: 34px;
+    padding: 0 11px;
+    border-radius: 99px;
+    color: var(--text-tertiary);
+    font: 500 12px var(--font-mono);
+    cursor: pointer;
+  }
+  #picker button[aria-pressed='true'] {
+    background: var(--purple-bg);
+    color: var(--text);
+  }
+</style>

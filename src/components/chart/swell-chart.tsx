@@ -321,8 +321,9 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       const moment = read();
       const lens = opening.current?.step() ?? null;
       if (opening.current && !lens) {
+        const { empty } = opening.current;
         opening.current = null;
-        land();
+        if (!empty) land();
       }
       point(moment.now, seconds);
       const wanted = focus.current === undefined ? -1 : repos.indexOf(focus.current);
@@ -351,6 +352,12 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
     const sorted = all.map((r) => r.swell);
     zoom.trace = (view) => traceLines({ ...read(), field, clear, period, swells: sorted }, view);
 
+    /** The swells come in from the top of the window */
+    const come = () => {
+      const across = Array.from({ length: 9 }, (_, i) => port.scrollLeft + (port.clientWidth * i) / 8);
+      arrive(Math.max(0, Math.min(...across.map((x) => readTime(field, x, port.scrollTop)))));
+    };
+
     let raf = 0;
     let last = 0;
     let shown = NaN;
@@ -368,13 +375,12 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
         if (isOpening() && !opening.current) {
           if (!isReady(filled())) return;
           const ages = () => all.map((r) => (Date.now() + offset.current - r.swell.at) / TRAVEL);
-          opening.current = createOpening({ port, field, lines: ages }, reveal);
+          opening.current = createOpening({ port, field, swells: sorted, lines: ages }, reveal, come);
         }
-        if (opening.current) front.current = Infinity;
-        else reveal();
-        const top = port.scrollTop;
-        const across = Array.from({ length: 9 }, (_, i) => port.scrollLeft + (port.clientWidth * i) / 8);
-        if (!opening.current) arrive(Math.max(0, Math.min(...across.map((x) => readTime(field, x, top)))));
+        if (!opening.current) {
+          reveal();
+          come();
+        } else if (!opening.current.empty) front.current = Infinity;
       }
       waking = false;
       opened.current = { sea: true, swells: swells.length > 0 };

@@ -1,0 +1,29 @@
+---
+/**
+ * A sea of type: what the page opens on, drawn by a worker (paint.ts). `print.ts` takes it from
+ * there to the map.
+ */
+import { boot } from '../boot';
+import font from './jetbrains-mono.woff2?url';
+import { paintPrint } from './paint';
+import { entriesOf, written } from './entries';
+---
+
+<div data-for="print">
+  <canvas aria-hidden="true"></canvas>
+  <script is:inline set:html={boot('print', paintPrint)} />
+  <script
+    is:inline
+    set:html={`(function () {
+  var painter = window.openingPainter;
+  if (!painter || document.documentElement.dataset.take !== 'print') return;
+  painter.postMessage({ font: new URL(${JSON.stringify(font)}, location.href).href });
+  var written = ${written};
+  var entriesOf = ${entriesOf};
+  // The commits, as soon as they are in and long before the map is
+  window.firstReport.then(function (r) { return r.clone().json(); }).then(function (report) {
+    if (report.swells) painter.postMessage({ entries: entriesOf(report.swells) });
+  }).catch(function () {});
+})()`}
+  />
+</div>

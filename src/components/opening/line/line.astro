@@ -1,0 +1,13 @@
+---
+/**
+ * One line that is C2K: what the page opens on, drawn by a worker (paint.ts). `line.ts` takes it
+ * from there to the map.
+ */
+import { boot } from '../boot';
+import { paintLine } from './paint';
+---
+
+<div data-for="line">
+  <canvas aria-hidden="true"></canvas>
+  <script is:inline set:html={boot('line', paintLine, 6_000_000)} />
+</div>

@@ -3,6 +3,8 @@ import '../styles/app.css';
 import { toPath } from '../components/chart/frame';
 import { openMap } from '../components/chart/use-pan';
 import Opening from '../components/opening/opening.astro';
+import Picker from '../components/opening/picker.astro';
+import { pickTake } from '../components/opening/picker';
 import { SiteApp } from '../components/site/site-app';
 import depthUrl from '../data/chart/depth.bin?url';
 import { coast } from '../data/chart/seafloor.json';
@@ -29,6 +31,7 @@ const FONTS = [
     <meta name="description" content={METADATA.water.description} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <script is:inline set:html={`(${pickTake})()`} />
     <script is:inline>
       // Before first paint: the saved theme, and which view the address asks for
       (function () {
@@ -58,6 +61,7 @@ const FONTS = [
   </head>
   <body>
     <Opening />
+    <Picker />
     {/* The coast, for the map to draw before any script has loaded */}
     <svg aria-hidden="true" width="0" height="0" style="position:absolute">
       <defs>
