@@ -58,8 +58,8 @@ export function ParleyShowcase() {
       </ShowcaseTitle>
       <ShowcaseCaption aria-hidden="true">{NOW[state.mode]}</ShowcaseCaption>
       <p className="sr-only">
-        In this recording I say “okay computer”, ask Claude Code to run the tests and say “send it”.
-        Parley reads the answer aloud.
+        In this recording I say “okay computer”, tell Claude Code to do what it thinks is best
+        and merge, and say “send it”. Parley reads the answer aloud.
       </p>
 
       <canvas
@@ -72,8 +72,7 @@ export function ParleyShowcase() {
       <ClaudeCode {...state} />
 
       <ShowcaseFacts
-        made="2026"
-        tech={['Python', 'Claude Code', 'Codex', 'OpenAI', 'whisper.cpp', 'tmux']}
+        made="Since 2026"
         links={[{ href: 'https://github.com/c2keesey/parley', name: 'GitHub' }]}
         note="This is a recorded conversation."
       />
@@ -87,7 +86,7 @@ const NOW: Record<Snapshot['mode'], string> = {
   waking: 'I say “okay computer” to start.',
   listening: 'I say what I want, then “send it.”',
   sending: 'Parley types it into the prompt for me.',
-  working: 'Claude gets to work.',
+  working: 'Claude merges it.',
   speaking: 'Parley reads the answer aloud.',
 };
 
@@ -122,7 +121,7 @@ function Caption({ caption, spoken }: Snapshot) {
   return (
     <div
       aria-hidden="true"
-      className="mt-2 mb-4 min-h-[1.6em] font-mono text-body leading-[1.6] max-md:min-h-[4.8em]"
+      className="mt-2 mb-4 min-h-[1.6em] font-mono text-body leading-[1.6] max-md:min-h-[3.2em]"
     >
       {caption && (
         <p

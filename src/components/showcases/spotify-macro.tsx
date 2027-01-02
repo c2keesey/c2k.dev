@@ -80,8 +80,7 @@ export function SpotifyMacroShowcase() {
       </div>
 
       <ShowcaseFacts
-        made="2024"
-        tech={['Python', 'Spotify API', 'EfficientNet', 'scikit-learn', 'React', 'cron']}
+        made="Since 2024"
       />
     </ShowcaseShell>
   );

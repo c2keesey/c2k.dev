@@ -138,13 +138,6 @@ export function ProjectCard({
         <p className="mb-2 font-mono text-[0.7rem] leading-[1.7] text-fg-quaternary">
           {p.description}
         </p>
-        <div className="mb-2 flex flex-wrap gap-[0.2rem]">
-          {p.tech.map((t) => (
-            <Badge key={t} variant="tech" className="px-[0.35rem] py-[0.08rem] text-[0.55rem]">
-              {t}
-            </Badge>
-          ))}
-        </div>
         <div className="mb-2 flex flex-wrap gap-1">
           {CONNECTIONS[p.id].map(({ project, label }) => (
             <Badge

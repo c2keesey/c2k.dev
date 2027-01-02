@@ -47,8 +47,7 @@ export function drawTrace({ ctx, w, h }: CanvasView, loop: ParleyLoop, inks: Ink
       const size = Math.max(1.5, (parseInt(peaks[i], 36) / 35) * reach * grown);
       ctx.fillRect(x, up ? axis - 2 - size : axis + 2, BAR - 1, size);
     }
-    // "Send it" follows your message, which is labelled already
-    if (line.clip.length > 0.5) ctx.fillText(line.speaker, left, up ? LABEL - 4 : h - 3);
+    if (!line.follows) ctx.fillText(line.speaker, left, up ? LABEL - 4 : h - 3);
   }
 
   ctx.fillStyle = `rgba(${inks.you}, 0.4)`;

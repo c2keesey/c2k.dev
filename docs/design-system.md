@@ -13,7 +13,7 @@ So every card is a **live demo behind glass controls**:
 1. The demo is running when the card opens. Nobody has to press anything to see what the project does.
 2. One sentence says what it is doing right now.
 3. What a visitor can press is tinted glass, in the project's color.
-4. It ends with the same row of facts.
+4. It ends the same way: when it was made, and where to go next.
 
 Each demo is built for its project and looks like nothing else on the site. The frame around it is always the same. That is the whole trick: **custom inside, identical outside.**
 
@@ -26,7 +26,9 @@ Each demo is built for its project and looks like nothing else on the site. The 
 | Title and controls | `ShowcaseTitle` | What the demo shows, in a few words. Pause is always last on the right. |
 | Caption | `ShowcaseCaption` | What is happening right now. It changes with the demo. Its room is reserved, so nothing below it moves. |
 | The demo | yours | Drawn straight on the card. |
-| Facts | `ShowcaseFacts` | Year, tech, then up to two links as glass buttons. `note` says so when a demo is recorded or simulated and could pass for live. |
+| Foot | `ShowcaseFacts` | "Built in 2021", or "Since 2024" for one that is still going, then up to two links as glass buttons. `note` says so when a demo is recorded or simulated and could pass for live. |
+
+**No lists of languages or tools**, on a card or on the map. Chris took them off every project: they read like a resume. A tool can come up in a sentence when it is part of the story.
 
 There is no fixed paragraph. If a fact matters, the demo shows it or the caption says it at the right moment.
 
@@ -36,7 +38,7 @@ There is no fixed paragraph. If a fact matters, the demo shows it or the caption
 
 Flux Gauntlet keeps the card it had before this system, at Chris's request. Do not rebuild it.
 
-Two cards are not demos of one thing. Small Projects is a list, each line opening into its own text, tech and link. UC Berkeley ends with his classes instead of the facts.
+Two cards are not demos of one thing. Small Projects is a list, each line opening into its own text and link. UC Berkeley ends with his classes instead of the foot.
 
 ## The demo
 
@@ -73,13 +75,13 @@ Five sizes. Inter for sentences, JetBrains Mono for names, controls and data.
 | `text-title` | 16px | The title |
 | `text-body` | 12.8px | The caption, headings inside a card, names in a demo |
 | `text-data` | 11.2px | Data, buttons |
-| `text-label` | 10.4px | Labels, tech. The smallest text on a card. |
+| `text-label` | 10.4px | Labels. The smallest text on a card. |
 
 Inside a drawing of a real device, such as a phone or a keycap, text may be as small as it has to be. Mark the drawing `data-device`. No letter-spaced capitals except the tag.
 
 ## Color
 
-- One tint per project, from `projects.ts`. The frame, the name, the glass and the facts all follow it.
+- One tint per project, from `projects.ts`. The frame, the name, the glass and the foot all follow it.
 - A demo may have a palette of its own when the colors mean something, as Spotify Macro's folders do. Declare it once on the shell as `"r, g, b"` variables with a `warm:` value for each.
 - Check both themes. A color picked to glow on black does not read on white: `calc(0.15*var(--press))` for tints and hairlines, `toInk` for text.
 - Two cards keep a surface of their own, because it is somebody's brand: MAIA's teal and Berkeley's blue.

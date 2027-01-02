@@ -2,8 +2,8 @@ import { memo, useEffect, useRef, useState, type CSSProperties } from 'react';
 
 import { scramble } from '@/lib/scramble';
 import { cn } from '@/lib/utils';
-import { COMBOS, LAYERS, THUMBS, type Combo, type Key, type LayerId } from './corne-keymap';
-import { comboSpots, createTyping, spot, thumbSpot, type Spot } from './corne-typing';
+import { COMBOS, LAYERS, OUTER, THUMBS, type Combo, type Key, type LayerId } from './corne-keymap';
+import { comboSpots, createTyping, outerSpot, spot, thumbSpot, type Spot } from './corne-typing';
 import { PauseToggle, stillness, useStepLoop } from './demo-kit';
 import {
   GlassTabs,
@@ -29,8 +29,9 @@ const VIEWS: { id: View; name: string; caption: string }[] = [
 /** How long a layer someone picked stays up before the typing goes on, seconds */
 const VISIT = 9;
 
-/** How far each column drops, pinky to index, in key widths */
-const STAGGER = [0.18, 0.06, 0, 0.06, 0.13];
+/** How far each column drops, outer to inner, in key widths */
+const STAGGER = [0.18, 0.18, 0.06, 0, 0.06, 0.13];
+const BLANK: Key = { label: '' };
 /** The thumb keys fan out toward the middle: how far each is turned, and how far it drops */
 const FAN = [
   { turn: 0, drop: 0 },
@@ -102,7 +103,7 @@ export function CorneShowcase() {
           />
         }
       >
-        Typing on 36 keys
+        Typing on 42 keys
       </ShowcaseTitle>
       <ShowcaseCaption aria-hidden="true">{caption}</ShowcaseCaption>
       <p className="sr-only">
@@ -135,9 +136,8 @@ export function CorneShowcase() {
       />
 
       <ShowcaseFacts
-        made="2024"
-        tech={['ZMK', 'C', 'Devicetree', 'Bluetooth']}
-        links={[{ href: 'https://github.com/c2keesey/urob-zmk-config-corne', name: 'GitHub' }]}
+        made="Built in 2024"
+        links={[{ href: 'https://github.com/c2keesey/zmk-config-corne-2', name: 'GitHub' }]}
       />
     </ShowcaseShell>
   );
@@ -201,15 +201,20 @@ function Board({ layer, combos, down, held, pressed, pointed, point }: BoardProp
           {STAGGER.map((_, c) => (
             <div
               key={c}
-              style={{ marginTop: `calc(var(--k) * ${STAGGER[side === 'L' ? c : 4 - c]})` }}
+              style={{ marginTop: `calc(var(--k) * ${STAGGER[side === 'L' ? c : 5 - c]})` }}
               className="flex flex-col gap-(--g)"
             >
-              {rows.map((row, r) => keycap(row[c], spot(side, r, c), r * 30 + (side === 'L' ? c : 5 + c) * 22))}
+              {rows.map((row, r) => {
+                const sweep = r * 30 + (side === 'L' ? c : 6 + c) * 20;
+                if (c === (side === 'L' ? 0 : 5)) return keycap(OUTER[layer]?.[name][r] ?? BLANK, outerSpot(side, r), sweep);
+                const column = side === 'L' ? c - 1 : c;
+                return keycap(row[column], spot(side, r, column), sweep);
+              })}
             </div>
           ))}
         </div>
         <div
-          style={{ translate: `calc(var(--k) * ${0.3 * inward})` }}
+          style={{ translate: `calc(var(--k) * ${0.1 * inward})` }}
           className={cn('mt-[calc(var(--k)*0.16)] flex gap-(--g)', side === 'L' && 'justify-end')}
         >
           {THUMBS[layer][name].map((key, i) => {
@@ -239,11 +244,11 @@ function Board({ layer, combos, down, held, pressed, pointed, point }: BoardProp
   };
 
   return (
-    <div className="@container">
+    <div className="@container max-md:-mx-2">
       <div
         data-device
         aria-hidden="true"
-        className="flex justify-center gap-[calc(var(--k)*0.85)] pb-[calc(var(--k)*0.24)] font-mono select-none [--g:calc(var(--k)*0.08)] [--k:8.68cqw]"
+        className="flex justify-center gap-[calc(var(--k)*0.5)] pb-[calc(var(--k)*0.24)] font-mono select-none [--g:calc(var(--k)*0.08)] [--k:7.5cqw]"
       >
         {half('L')}
         {half('R')}
@@ -364,9 +369,11 @@ function Bridge({
   const { side, row, c1, c2, output, detail } = combo;
   const skips = c2 - c1 > 1;
   const middle = (c1 + c2) / 2;
-  const drop = (c: number) => STAGGER[side === 'L' ? c : 4 - c];
+  // On the left half the outer column comes first
+  const column = (c: number) => (side === 'L' ? c + 1 : c);
+  const drop = (c: number) => STAGGER[side === 'L' ? c + 1 : 5 - c];
   // In key widths: a column is 1.08 wide and a row 0.92 tall
-  const x = middle * 1.08 + 0.5;
+  const x = column(middle) * 1.08 + 0.5;
   const y = row * 0.92 + (skips ? drop(middle) + 0.8 : (drop(c1) + drop(c2)) / 2 + 0.42);
   return (
     <span

@@ -10,6 +10,8 @@ export interface Line {
   speaker: Speaker;
   clip: Clip;
   text: string;
+  /** It follows another line by the same speaker, so it needs no name of its own */
+  follows?: boolean;
 }
 
 /** A line that has been said, or is being said, and where it starts on the tape. */
@@ -42,7 +44,7 @@ const line = (speaker: Speaker, id: ClipId): Line => {
 };
 const WAKE = line('you', 'wake');
 const ASK = line('you', 'ask');
-const SEND = line('you', 'send');
+const SEND: Line = { ...line('you', 'send'), follows: true };
 const ANSWER = line('claude', 'answer');
 
 /** Each moment of the loop, in order: a line to say, or a number of seconds to wait */

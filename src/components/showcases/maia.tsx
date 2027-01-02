@@ -168,7 +168,6 @@ export function MaiaShowcase() {
       </div>
 
       <ShowcaseFacts
-        tech={['React', 'FastAPI', 'Python', 'Postgres', 'DuckDB', 'Pydantic AI', 'GCP']}
         links={[{ href: 'https://maia-analytics.com', name: 'Visit MAIA' }]}
         note="These are saved examples."
       />

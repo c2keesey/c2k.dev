@@ -13,7 +13,6 @@ import {
   ShowcaseShell,
   ShowcaseTagline,
   ShowcaseText,
-  TechStack,
 } from './kit';
 
 const EFFECTS: { id: FluxEffect; title: string }[] = [
@@ -113,7 +112,6 @@ export function FluxGauntletShowcase() {
         ))}
       </div>
 
-      <TechStack items={['C++', 'PlatformIO', 'FastLED', 'ESP32', 'U8g2', 'WS2812']} />
 
       <ShowcaseFooter>
         <Badge variant="note" className="text-[rgba(var(--ember-text),calc(0.5*var(--press)))]">

@@ -249,8 +249,7 @@ export function AgentConsoleShowcase() {
       </div>
 
       <ShowcaseFacts
-        made="2026"
-        tech={['TypeScript', 'React', 'Node.js', 'Claude Agent SDK', 'Web Push', 'systemd']}
+        made="Since 2026"
         note="442 pull requests merged from Aug to Dec 2026."
       />
     </ShowcaseShell>
