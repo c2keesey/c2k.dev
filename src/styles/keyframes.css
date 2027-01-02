@@ -76,10 +76,6 @@
   50% { opacity: 0.4; }
 }
 /* Flux Gauntlet card glow, and the All Look Different passport stamp */
-@keyframes fg-glow-shift {
-  0% { transform: translate(0, 0); }
-  100% { transform: translate(5%, -5%); }
-}
 @keyframes ald-thump {
   from { transform: rotate(var(--rot, 0deg)) scale(1.7); opacity: 0; }
   to { transform: rotate(var(--rot, 0deg)) scale(1); opacity: 1; }
