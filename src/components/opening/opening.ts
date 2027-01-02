@@ -158,7 +158,7 @@ export function createScene(el: HTMLElement, port: HTMLElement, reveal: () => vo
       page().dataset.loading = 'out';
     },
     /** Put the map's sheets where the camera has them. `x` and `y` is the spot on the map that holds still. They come up as it gets near, unless told how far. */
-    move(x: number, y: number, zoom: number, shown?: (kind: 'land' | 'print') => number) {
+    move(x: number, y: number, zoom: number, shown?: (kind: 'land' | 'print') => number | undefined) {
       for (const { sheet, from, kind } of sheets) {
         const opacity = shown?.(kind) ?? 1 - smooth(1, from, zoom);
         const { style } = sheet;

@@ -178,6 +178,9 @@ On the diagram:
 ### A loading state (2027-01-01)
 > "Also build like a loading state, because now the site's pretty heavy for like to preload things. That's kind of cool, because currently it kind of sometimes half loads parts of it, and like the commit waves don't come immediately. Maybe we can have something like a zoomed in ocean waves kind of, and then it zooms out to the main page after it loads. I guess I still want maybe I can still have like C2K there somewhere. Anyways, give me an option for that."
 
+On the first one, close on the swell with C2K afloat on it:
+> "I don't know if I like the loading screen. Give me another couple of versions that are different takes. And like another alternative that's completely up to Claude."
+
 ### Lightning Cloud, and a design system (2027-01-01)
 > "I want to redo the lightning animation so that it more fits the actual thing."
 

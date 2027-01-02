@@ -60,7 +60,8 @@ export function createShore(el: HTMLElement, { port }: Water, reveal: () => void
 
       // The same camera, as a spot on the map that holds still
       const pivot = [(x - goal[0] * zoom) / (1 - zoom) - corner.x + left, (y - goal[1] * zoom) / (1 - zoom) - corner.y + top];
-      scene.move(pivot[0], pivot[1], zoom);
+      // The land is there under the sand before that goes
+      scene.move(pivot[0], pivot[1], zoom, (sheet) => (sheet === 'land' ? 1 - smooth(6, 12, zoom) : undefined));
       if (ms > NAME) scene.show();
       return {
         x: pivot[0], y: pivot[1], zoom, close: 0,

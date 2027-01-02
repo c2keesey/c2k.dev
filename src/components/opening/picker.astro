@@ -49,8 +49,10 @@ const TAKES = ['swell', 'print', 'shore', 'line'];
     translate: -50% 0;
     transition: opacity 0.5s 0.4s;
   }
-  [data-loading] #picker {
+  [data-loading] #picker,
+  :has([data-phase='web'], [data-phase='in']) > #picker {
     opacity: 0;
+    visibility: hidden;
     transition: none;
   }
   #picker i {

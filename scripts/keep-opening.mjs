@@ -40,7 +40,7 @@ change(`${OPENING}/opening.ts`,
   [/There is\n \* more than one take on it: each is a folder here, with what the page is served with \(`\.astro`\)\n \* and what takes it to the map once that is ready \(`\.ts`\)\. This file is what they share\./,
     `\`${keep}/\`\n * has the picture, and what takes it to the map. This file knows when the map is ready, and has the\n * parts of the way there that the map has to know about.`],
   ["const take = () => page().dataset.take as Take;\n\n", ''],
-  ['const TYPE = 3000;', `const TYPE = 3000;`.concat(`\n/** Nobody gets to see a picture that is gone sooner than this, ms after it came up */\nconst LEAST = ${least};`)],
+  ['const ALL = 5000;', `const ALL = 5000;`.concat(`\n/** Nobody gets to see a picture that is gone sooner than this, ms after it came up */\nconst LEAST = ${least};`)],
   ['  const { drawn = 0, held = 0 } = page().dataset;\n  const seen = Math.max(Number(drawn) + LEAST[take()], Number(held));',
     keep === 'swell' ? '  const seen = LEAST;' : '  const seen = Number(page().dataset.drawn ?? 0) + LEAST;'],
   ['TAKES[take()](el, water, reveal, come)', `create${title(keep)}(el, water, reveal${keep === 'line' ? ', come' : ''})`],
@@ -107,17 +107,20 @@ if (keep === 'swell') {
 if (keep !== 'line') {
   change(`${OPENING}/opening.ts`,
     [/  \/\*\* The sea is empty until.*\n  empty\?: boolean;\n/, ''],
-    [', come: () => void)', ')'],
-    [' They come up as it gets near, unless told how far. */', ' They come up as it gets near. */'],
-    [", shown?: (kind: 'land' | 'print') => number)", ')'],
-    ['{ sheet, from, kind }', '{ sheet, from }'],
-    ['shown?.(kind) ?? 1 -', '1 -'],
-    [/    kind: sheet.*\n/, '']);
+    [', come: () => void)', ')']);
   change('src/components/chart/swell-chart.tsx',
     ['        const { empty } = opening.current;\n', ''],
     ['if (!empty) land();', 'land();'],
     ['}, reveal, come);', '}, reveal);'],
     ['} else if (!opening.current.empty) front', '} else front']);
+}
+if (keep === 'swell' || keep === 'print') {
+  change(`${OPENING}/opening.ts`,
+    [' They come up as it gets near, unless told how far. */', ' They come up as it gets near. */'],
+    [", shown?: (kind: 'land' | 'print') => number | undefined)", ')'],
+    ['{ sheet, from, kind }', '{ sheet, from }'],
+    ['shown?.(kind) ?? 1 -', '1 -'],
+    [/    kind: sheet.*\n/, '']);
 }
 change('CLAUDE.md', [/- \*\*The opening picture\*\*.*\n/, NOTE()]);
 
