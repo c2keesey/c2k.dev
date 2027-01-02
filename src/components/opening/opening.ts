@@ -19,7 +19,7 @@ const NAME = 1900;
 const OWN = 3000;
 const FADE = 200;
 /** The longest a frame counts for. After a stall everything carries on from where it was. */
-const FRAME = 50;
+const FRAME = 90;
 
 /** How close it starts, and how close it may start to find a good stretch of water */
 const CLOSEST = [9, 10, 11, 12, 13, 14];
