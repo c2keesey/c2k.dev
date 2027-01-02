@@ -86,6 +86,10 @@ const NARROW: Layout = {
   new: [0.5, 0.86],
 };
 
+const layoutFor = (w: number, h: number) => (w / h > 1.5 ? WIDE : NARROW);
+/** Where a folder grows, as shares of a dish this size */
+export const place = (id: FolderId, w: number, h: number) => layoutFor(w, h).folders[id];
+
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const ease = (v: number) => {
   const t = clamp(v);
@@ -152,8 +156,8 @@ export function culture(view: CanvasView, loop: SorterLoop, still: boolean) {
   const radius = (songs: number) => spacing() * Math.sqrt(songs) + 2.5 * u;
 
   const build = () => {
-    const wide = view.w / view.h > 1.5;
-    layout = wide ? WIDE : NARROW;
+    layout = layoutFor(view.w, view.h);
+    const wide = layout === WIDE;
     u = wide ? Math.min(view.w / 584, view.h / 300) * 0.86 : Math.min(view.w / 330, view.h / 290) * 0.65;
     colonies = FOLDER_IDS.map((id, c) => {
       const middle = at(layout.folders[id]);

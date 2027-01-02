@@ -1,16 +1,12 @@
 import { useState, type CSSProperties } from 'react';
 
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Decoded, PauseToggle, useDemoCanvas, useStepLoop } from './demo-kit';
-import {
-  ShowcaseFooter,
-  ShowcaseHeader,
-  ShowcaseLink,
-  ShowcaseShell,
-  ShowcaseTagline,
-  ShowcaseText,
-} from './kit';
+import { EdgeLight } from './featured-edge';
+import { ShowcaseCaption, ShowcaseFacts, ShowcaseHeader, ShowcaseShell, ShowcaseTitle } from './kit';
 import { culture, INK_NAMES } from './spotify-macro-culture';
+import { rim } from './spotify-macro-edge';
 import {
   FOLDER_IDS,
   FOLDER_NAMES,
@@ -35,9 +31,10 @@ function caption({ kind, song, into }: Step) {
     const leaders = FOLDER_IDS.filter((id) => song.scores[id] === song.scores[best]);
     const names = leaders.map((id) => FOLDER_NAMES[id]).join(' and ');
     const score = Math.round(song.scores[best] * 100);
-    return leaders.length > 1 ? `${names} tied at ${score}%.` : `${names} scored highest at ${score}%.`;
+    const top = leaders.length > 1 ? `${names} tied at ${score}%.` : `${names} scored highest at ${score}%.`;
+    return `${top} It takes ${GATE * 100}% to get in.`;
   }
-  if (!into.length) return `Nothing reached ${GATE * 100}%, so ${song.title} stayed in New.`;
+  if (!into.length) return `Nothing reached ${GATE * 100}%, so I sort ${song.title} by hand.`;
   return `${song.title} went into ${into.map((id) => FOLDER_NAMES[id]).join(' and ')}.`;
 }
 
@@ -50,15 +47,17 @@ export function SpotifyMacroShowcase() {
   const scored = kind === 'score' || kind === 'settle';
 
   return (
-    <ShowcaseShell tint="34, 197, 94" className={INKS}>
+    <ShowcaseShell
+      tint="34, 197, 94"
+      className={INKS}
+      cardClassName="border-transparent"
+      backdrop={<EdgeLight setup={(edge, shell, still) => rim(edge, shell, still, loop, () => canvas.current!)} />}
+    >
       <ShowcaseHeader name="Spotify Macro" badge="automation" />
-      <div className="mb-1 flex items-center justify-between gap-4">
-        <ShowcaseTagline className="mb-0">Five songs from my Spotify library</ShowcaseTagline>
-        <PauseToggle paused={paused} onClick={loop.togglePause} />
-      </div>
-      <ShowcaseText aria-hidden="true" className="mb-2 min-h-[1.5em] max-md:min-h-[3em]">
-        {caption(step)}
-      </ShowcaseText>
+      <ShowcaseTitle controls={<PauseToggle paused={paused} onClick={loop.togglePause} />}>
+        Five songs from my Spotify library
+      </ShowcaseTitle>
+      <ShowcaseCaption aria-hidden="true">{caption(step)}</ShowcaseCaption>
       <p className="sr-only">
         The sorter puts each song in every folder that scores at least {GATE * 100}%.
         {SONGS.map((track) => {
@@ -70,64 +69,59 @@ export function SpotifyMacroShowcase() {
       <canvas
         ref={canvas}
         aria-hidden="true"
-        className="block h-[300px] w-full max-md:h-[290px]"
+        className="block h-[330px] w-full max-md:h-[290px]"
       />
 
-      <div aria-hidden="true">
-        <NowSorting song={kind === 'arrive' ? null : song} heard={kind !== 'listen'} />
-        <div className="grid grid-cols-3 gap-x-4 gap-y-2">
-          {FOLDER_IDS.map((id, i) => (
-            <Meter key={id} id={id} order={i} score={scored ? song.scores[id] : null} />
-          ))}
-        </div>
+      <NowSorting song={kind === 'arrive' ? null : song} heard={kind !== 'listen'} />
+      <div aria-hidden="true" className="grid grid-cols-3 gap-x-4 gap-y-2.5">
+        {FOLDER_IDS.map((id, i) => (
+          <Meter key={id} id={id} order={i} score={scored ? song.scores[id] : null} />
+        ))}
       </div>
 
-      <ShowcaseFooter className="mt-4 flex-col items-start">
-        <span className="text-[0.7rem] text-fg-tertiary">
-          I use a {GATE * 100}% cutoff for each folder and sort the rest by hand.
-        </span>
-        <div className="flex flex-wrap gap-x-3 gap-y-1">
-          <span className="text-[0.7rem] text-fg-tertiary">Listen on Spotify</span>
-          {SONGS.map((track) => (
-            <ShowcaseLink
-              key={track.spotifyId}
-              href={`https://open.spotify.com/track/${track.spotifyId}`}
-              aria-label={`Listen to ${track.title} by ${track.artist} on Spotify`}
-              className="text-[0.7rem] text-[rgba(var(--tint),0.9)] warm:text-green-800"
-            >
-              {track.title} ↗
-            </ShowcaseLink>
-          ))}
-        </div>
-      </ShowcaseFooter>
+      <ShowcaseFacts
+        made="2024"
+        tech={['Python', 'Spotify API', 'EfficientNet', 'scikit-learn', 'React', 'cron']}
+      />
     </ShowcaseShell>
   );
 }
 
-/** The song on the stage and what the sorter reads about it. */
+/** The song on the stage, what the sorter reads about it, and where to hear it. */
 function NowSorting({ song, heard }: { song: Song | null; heard: boolean }) {
   return (
-    <div className="mt-1 mb-4 flex min-h-[2.4rem] items-end justify-between gap-2 max-[380px]:text-[0.6rem] font-mono text-[0.7rem] leading-[1.5]">
+    <div className="mt-1 mb-4 flex min-h-[2.4rem] items-center justify-between gap-3 font-mono text-data">
       {song && (
         <>
-          <div className="min-w-0">
-            <Decoded text={song.title} className="block truncate text-[0.8rem] max-[380px]:text-[0.7rem] text-fg-secondary" />
+          <div aria-hidden="true" className="min-w-0 flex-1">
+            <Decoded text={song.title} className="block truncate text-body text-fg-secondary" />
             <span className="block truncate text-fg-tertiary">{song.artist}</span>
           </div>
           <div
             key={song.title}
+            aria-hidden="true"
             className={cn(
               'min-w-0 text-right text-fg-tertiary',
               !heard && 'animate-[building-fade-in_0.5s_0.8s_ease-out_backwards] motion-reduce:animate-none',
             )}
           >
             <span className="block truncate">
-              <span className="opacity-60 max-[440px]:hidden">label</span> {song.label}
+              <span className="opacity-60 max-md:hidden">label</span> {song.label}
             </span>
             <span className="block truncate">
-              <span className="opacity-60 max-[440px]:hidden">tag</span> {song.tag}
+              <span className="opacity-60 max-md:hidden">tag</span> {song.tag}
             </span>
           </div>
+          <Button asChild variant="glass" size="card">
+            <a
+              href={`https://open.spotify.com/track/${song.spotifyId}`}
+              target="_blank"
+              rel="noopener"
+              aria-label={`Listen to ${song.title} by ${song.artist} on Spotify`}
+            >
+              Listen <span aria-hidden="true">↗</span>
+            </a>
+          </Button>
         </>
       )}
     </div>
@@ -148,7 +142,7 @@ function Meter({
   return (
     <div
       style={{ '--folder': `var(--${id})` } as CSSProperties}
-      className="min-w-0 font-mono text-[0.65rem] max-md:text-[0.55rem]"
+      className="min-w-0 font-mono text-label"
     >
       <div className="flex justify-between gap-1 whitespace-nowrap max-[380px]:flex-col max-[380px]:gap-0">
         <span className="truncate text-[rgb(var(--folder))]">{FOLDER_NAMES[id]}</span>

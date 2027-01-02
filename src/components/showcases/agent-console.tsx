@@ -1,19 +1,14 @@
-import { useEffect, useId } from 'react';
+import { useCallback, useId, useRef, useState, useSyncExternalStore } from 'react';
 
 import { Scramble } from '@/components/site/scramble';
-import { Badge } from '@/components/ui/badge';
 import { useHoverOrTap } from '@/hooks/use-hover-or-tap';
 import { cn } from '@/lib/utils';
-import { inView, landed, LIVE, STAGES, useFlights, type Flight } from './agent-console-flights';
+import { outerOrbit } from './agent-console-edge';
+import { caption, landed, LIVE, REQUESTS, STAGES, Tower, type Flight } from './agent-console-flights';
 import { Phone } from './agent-console-phone';
-import {
-  ShowcaseFooter,
-  ShowcaseHeader,
-  ShowcaseShell,
-  ShowcaseTagline,
-  ShowcaseText,
-  TechStack,
-} from './kit';
+import { PauseToggle, stillness } from './demo-kit';
+import { EdgeLight } from './featured-edge';
+import { ShowcaseCaption, ShowcaseFacts, ShowcaseHeader, ShowcaseShell, ShowcaseTitle } from './kit';
 
 // The app's icon is a moon going around a dark planet. Here each moon is a
 // request: it leaves the phone, goes around, and comes back as a change to it.
@@ -21,8 +16,6 @@ import {
 const CENTER = 150;
 const ORBIT = 104;
 const PLANET = 66;
-/** Where the orbit passes the phone */
-const PHONE = 162;
 
 function at(angle: number, radius: number) {
   const a = (angle * Math.PI) / 180;
@@ -44,34 +37,15 @@ const LABEL: { dx: number; dy: number; anchor: 'start' | 'middle' | 'end' }[] = 
   { dx: -9, dy: 15, anchor: 'end' },
 ];
 
-/** Halfway between a stage and the next */
-const after = (stage: number) => STAGES[stage].angle + 36;
-
-/**
- * A moon spends each stage crossing that stage's part of the orbit, so it
- * passes the label midway and is never parked, except in the queue.
- */
-function Moon({ flight, place }: { flight: Flight; place: number }) {
+/** One request. The tower's clock turns it, so React only draws it once a stage. */
+function Moon({ flight, bind }: { flight: Flight; bind: (id: string, el: SVGGElement | null) => void }) {
   const { stage, request } = flight;
-  const home = landed(flight);
-  let angle = home ? 360 + PHONE : after(stage);
-  let ms = home ? 1500 : STAGES[stage].ms;
-  let ease = 'linear';
-  if (stage === 0) {
-    angle = STAGES[0].angle - place * 11;
-    ease = 'cubic-bezier(.2, .8, .2, 1)';
-  }
-
+  const ref = useCallback((el: SVGGElement | null) => bind(request.id, el), [bind, request.id]);
   return (
     <g
-      className="starting:[transform:rotate(162deg)] motion-reduce:transition-none!"
-      style={{
-        transform: `rotate(${angle}deg)`,
-        transformOrigin: `${CENTER}px ${CENTER}px`,
-        transition: `transform ${ms}ms ${ease}, opacity 400ms ease-out ${home ? 1100 : 0}ms`,
-        opacity: home ? 0 : 1,
-        color: request.color,
-      }}
+      ref={ref}
+      style={{ transformOrigin: `${CENTER}px ${CENTER}px`, color: `rgb(${request.color})` }}
+      className="warm:brightness-75"
     >
       {[0, 1, 2, 3].map((i) => (
         <path
@@ -91,12 +65,20 @@ function Moon({ flight, place }: { flight: Flight; place: number }) {
   );
 }
 
-function Orbit({ flights, className }: { flights: Flight[]; className?: string }) {
+function Orbit({
+  flights,
+  bindMoon,
+  className,
+}: {
+  flights: Flight[];
+  bindMoon: (id: string, el: SVGGElement | null) => void;
+  className?: string;
+}) {
   const id = useId();
   const { active, bind } = useHoverOrTap();
-  const lead = flights.find(inView);
-  const queue = flights.filter((f) => f.stage === 0);
-  const occupied = new Set(flights.filter(inView).map((f) => f.stage));
+  const flying = flights.filter((f) => !landed(f));
+  const lead = flying[0];
+  const occupied = new Set(flying.map((f) => f.stage));
   // With nothing in the air, the planet says where the last one ended up
   const told = active ?? lead?.stage ?? (flights.length > 0 ? LIVE : null);
 
@@ -167,7 +149,7 @@ function Orbit({ flights, className }: { flights: Flight[]; className?: string }
                 y={y + dy}
                 textAnchor={anchor}
                 className={cn(
-                  'text-[9px] tracking-[0.06em] uppercase transition-[fill] duration-300 group-hover/stage:fill-foreground',
+                  'text-[8.5px] transition-[fill] duration-300 group-hover/stage:fill-foreground',
                   lit ? 'fill-foreground' : 'fill-fg-tertiary',
                 )}
               >
@@ -178,8 +160,8 @@ function Orbit({ flights, className }: { flights: Flight[]; className?: string }
         })}
 
         <g className="pointer-events-none">
-          {flights.map((f) => (
-            <Moon key={f.request.id} flight={f} place={Math.max(0, queue.indexOf(f))} />
+          {flying.map((f) => (
+            <Moon key={f.request.id} flight={f} bind={bindMoon} />
           ))}
         </g>
       </svg>
@@ -190,9 +172,9 @@ function Orbit({ flights, className }: { flights: Flight[]; className?: string }
             <Scramble
               key={told}
               text={STAGES[told].label}
-              className="font-mono text-[0.7rem] font-semibold tracking-[0.04em]"
+              className="font-mono text-body font-semibold"
             />
-            <span className="mt-1 text-[0.6rem] leading-[1.35] text-white/70 warm:text-fg-tertiary">
+            <span className="mt-1 text-label leading-[1.35] text-white/70 warm:text-fg-tertiary">
               {STAGES[told].text}
             </span>
           </>
@@ -205,51 +187,72 @@ function Orbit({ flights, className }: { flights: Flight[]; className?: string }
   );
 }
 
-function Demo() {
-  const { flights, draft, send, reset } = useFlights();
-  const untouched = flights.length === 0;
-
-  // The first one goes on its own, so there is something in the air to look at
-  useEffect(() => {
-    if (!untouched || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const timer = setTimeout(send, 2200);
-    return () => clearTimeout(timer);
-  }, [untouched]);
-
-  return (
-    <div className="mb-4 flex items-center gap-4 pt-1 pl-[5px] max-[600px]:flex-col max-[600px]:gap-2 max-[600px]:pl-0">
-      <Phone
-        flights={flights}
-        draft={draft}
-        onSend={send}
-        onReset={reset}
-        className="h-[392px] w-[212px] shrink-0 max-[600px]:order-2 max-[600px]:h-[290px] max-[350px]:h-[260px] max-[600px]:w-[calc(100%-10px)]"
-      />
-      <Orbit
-        flights={flights}
-        className="min-w-0 flex-1 max-[600px]:-my-3 max-[600px]:w-[250px] max-[600px]:flex-none"
-      />
-    </div>
-  );
-}
-
 export function AgentConsoleShowcase() {
+  const [tower] = useState(() => new Tower(stillness()));
+  const { flights, paused } = useSyncExternalStore(tower.subscribe, tower.getSnapshot, tower.getSnapshot);
+
+  // The edge keeps the clock, and turns the moons with it, so the two orbits never drift apart
+  const moons = useRef(new Map<string, SVGGElement>());
+  const turn = useCallback(() => {
+    for (const flight of tower.flights) {
+      const el = moons.current.get(flight.request.id);
+      if (el) el.style.transform = `rotate(${tower.place(flight).angle}deg)`;
+    }
+  }, [tower]);
+  const bindMoon = useCallback(
+    (id: string, el: SVGGElement | null) => {
+      if (el) moons.current.set(id, el);
+      else moons.current.delete(id);
+      turn();
+    },
+    [turn],
+  );
+
   return (
-    <ShowcaseShell tint="129, 140, 248">
+    <ShowcaseShell
+      tint="129, 140, 248"
+      cardClassName="border-transparent"
+      backdrop={
+        <EdgeLight
+          setup={(edge, shell) => {
+            const orbit = outerOrbit(edge, shell, tower);
+            return {
+              ...orbit,
+              draw: (seconds, fresh) => {
+                orbit.draw(seconds, fresh);
+                turn();
+              },
+            };
+          }}
+        />
+      }
+    >
       <ShowcaseHeader name="Agent Console" badge="agents" />
-      <ShowcaseTagline>Requesting a feature from my phone</ShowcaseTagline>
-      <ShowcaseText className="mb-4">
-        Send a request in Tower. You can follow the change from
-        the first edit through testing to the update on my phone.
-      </ShowcaseText>
+      <ShowcaseTitle controls={<PauseToggle paused={paused} onClick={tower.togglePause} />}>
+        Requesting a feature from my phone
+      </ShowcaseTitle>
+      <ShowcaseCaption>{caption(flights)}</ShowcaseCaption>
 
-      <Demo />
+      <div className="mt-4 flex items-center gap-7 pt-1 pl-[5px] max-[600px]:mt-1 max-[600px]:flex-col max-[600px]:gap-2 max-[600px]:pl-0">
+        <Phone
+          flights={flights}
+          draft={REQUESTS.at(flights.length)}
+          onSend={tower.send}
+          onReset={tower.reset}
+          className="h-[408px] w-[226px] shrink-0 max-[600px]:order-2 max-[600px]:h-[290px] max-[350px]:h-[260px] max-[600px]:w-[calc(100%-10px)]"
+        />
+        <Orbit
+          flights={flights}
+          bindMoon={bindMoon}
+          className="min-w-0 flex-1 max-[600px]:-my-3 max-[600px]:w-[250px] max-[600px]:flex-none"
+        />
+      </div>
 
-      <TechStack items={['TypeScript', 'React', 'Node.js', 'Claude Agent SDK', 'Web Push', 'systemd']} />
-
-      <ShowcaseFooter>
-        <Badge variant="note">442 pull requests merged · Aug to Dec 2026</Badge>
-      </ShowcaseFooter>
+      <ShowcaseFacts
+        made="2026"
+        tech={['TypeScript', 'React', 'Node.js', 'Claude Agent SDK', 'Web Push', 'systemd']}
+        note="442 pull requests merged from Aug to Dec 2026."
+      />
     </ShowcaseShell>
   );
 }
