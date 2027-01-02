@@ -113,7 +113,6 @@ export function ProjectCard({
             always
             className={cn(
               'font-mono text-[0.85rem] font-semibold text-[rgba(var(--tint),calc(0.85*var(--press)))]',
-              p.hero === 'flux' && 'text-sunset',
             )}
           />
           <span

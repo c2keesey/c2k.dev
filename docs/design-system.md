@@ -42,7 +42,7 @@ Two cards are not demos of one thing. Small Projects is a list, each line openin
 - **Smooth at 60 frames a second.** Move with transforms, opacity or canvas. Ease with `ease-snap`. Nothing jumps, pops or resizes the card while it plays.
 - **Text resolves.** Words that change are `Decoded`, not faded.
 - **Reduced motion** gets a good still frame, and the controls still work.
-- **Off screen it stops.** `useCanvas` handles that for a canvas.
+- **It ends with the card.** A closed card is unmounted, so clear timers and listeners when it goes.
 
 ## Glass
 
@@ -52,6 +52,8 @@ Everything that can be pressed on a card is glass, and nothing else is.
 - `GlassTabs` to pick one of a few. The glass slides to the one that is picked.
 - `ShowcaseFacts` draws links as glass.
 - For a control of your own, such as a key on a keyboard, use the `glass` class and set `--tint` on it.
+
+Words on glass start with a capital. Names that come from code, such as Flux's effects and Corne's layers, stay as the code has them.
 
 A light runs across glass when it is pointed at, and it fills up when it is pressed or picked. It takes its color from `--tint`, so never write a color on it.
 
@@ -94,7 +96,7 @@ Aim for no taller than 650px at the standard width, so a card fits a laptop with
 
 ## Featured cards
 
-Chris asked for a little more highlight on Agent Console and Spotify Macro, "special for each of those". A featured card is wider, and has light on its own edge that **comes from its demo**: where the request is in its orbit, or the color of the folder a song just landed in. It is never a generic glow. Two is the most there should be.
+Chris asked for a little more highlight on Agent Console and Spotify Macro, "special for each of those". A featured card is wider, and has light on its own edge that **comes from its demo**: where the request is in its orbit, or the color of the folder a song just landed in. It is never a generic glow. Two is the most there should be. The edges are drawn with `featured-edge.tsx`, and `featured-rest.tsx` has the quiet version for the map and the phone stack.
 
 ## Checking a card
 

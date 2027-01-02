@@ -22,7 +22,7 @@ export interface Project {
   color: string;
   /** Stands in for `color` on card text in the light theme, for colors too pale to read there */
   warmColor?: string;
-  hero?: 'maia' | 'flux';
+  hero?: 'maia';
   /** Position on the desktop map, in percent */
   x: number;
   y: number;
@@ -53,7 +53,7 @@ export const PROJECTS: Project[] = [
     action: 'Try the effects',
     badge: 'hardware', status: 'STANDBY', pulseRate: 7,
     tech: ['C++', 'FastLED', 'ESP32'],
-    color: '249, 115, 22', hero: 'flux', x: 50, y: 87.5,
+    color: '249, 115, 22', x: 50, y: 87.5,
   },
   {
     id: 'corne', name: 'Corne', tagline: 'My split keyboard',
