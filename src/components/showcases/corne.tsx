@@ -3,7 +3,7 @@ import { memo, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { scramble } from '@/lib/scramble';
 import { cn } from '@/lib/utils';
 import { COMBOS, LAYERS, THUMBS, type Combo, type Key, type LayerId } from './corne-keymap';
-import { comboSpots, createTyping, spot, thumbSpot, type Moment, type Spot } from './corne-typing';
+import { comboSpots, createTyping, spot, thumbSpot, type Spot } from './corne-typing';
 import { PauseToggle, stillness, useStepLoop } from './demo-kit';
 import {
   GlassTabs,
@@ -84,7 +84,7 @@ export function CorneShowcase() {
       setPointed((was) => (toggle && was && to && was.detail === to.detail ? null : to)),
   );
 
-  const view: View = visit ?? step.layer;
+  const view: View = visit ?? 'base';
   const typing = visit === null;
   const caption = pointed?.detail ?? (typing ? step.caption : VIEWS.find(({ id }) => id === visit)!.caption);
 
@@ -106,12 +106,11 @@ export function CorneShowcase() {
       </ShowcaseTitle>
       <ShowcaseCaption aria-hidden="true">{caption}</ShowcaseCaption>
       <p className="sr-only">
-        A drawing of my split keyboard types three lines by itself, and the last one says I mostly dictate these days. I hold F for Shift and press D and
-        F together for Return. While I hold Backspace, the left half is a number pad.
+        A drawing of my split keyboard types “but I mostly dictate these days”, with a sad face.
       </p>
 
       <div ref={root}>
-        <Output {...step} />
+        <Output text={step.text} />
         <Board
           layer={view === 'combos' ? 'base' : view}
           combos={view === 'combos'}
@@ -146,35 +145,18 @@ export function CorneShowcase() {
 
 const NONE: Spot[] = [];
 
-/** What has been typed, two lines at a time. A letter arrives in the keyboard's color and settles. */
-function Output({ lines, cursor }: Moment) {
+/** What has been typed. A letter arrives in the keyboard's color and settles. */
+function Output({ text }: { text: string }) {
   return (
     <div aria-hidden="true" className="@container mt-1 mb-5">
-      {/* The longest line is 34 letters, and a phone has to fit it */}
-      <div className="h-[3.4em] overflow-hidden font-mono text-[length:min(1rem,4.7cqw)] leading-[1.7] text-fg-secondary">
-        <div
-          style={{ translate: `0 ${Math.min(0, 1 - cursor.line) * 1.7}em` }}
-          className={cn(cursor.line > 1 && 'transition-[translate] duration-300 ease-snap motion-reduce:transition-none')}
-        >
-          {lines.map((line, l) => (
-            <div key={l} className="relative h-[1.7em] whitespace-pre">
-              {Array.from(line, (char, i) => (
-                <span
-                  key={`${i}${char}`}
-                  className="transition-colors duration-900 ease-out starting:text-[rgb(var(--tint))]"
-                >
-                  {char}
-                </span>
-              ))}
-              {cursor.line === l && (
-                <span
-                  style={{ left: `${cursor.column}ch` }}
-                  className="absolute inset-y-[0.22em] w-[2px] bg-[rgb(var(--tint))]"
-                />
-              )}
-            </div>
-          ))}
-        </div>
+      {/* All 34 letters have to fit on a phone */}
+      <div className="h-[1.7em] font-mono text-[length:min(1rem,4.7cqw)] leading-[1.7] whitespace-pre text-fg-secondary">
+        {Array.from(text, (char, i) => (
+          <span key={i} className="transition-colors duration-900 ease-out starting:text-[rgb(var(--tint))]">
+            {char}
+          </span>
+        ))}
+        <span className="inline-block h-[1.25em] w-[2px] bg-[rgb(var(--tint))] align-[-0.25em]" />
       </div>
     </div>
   );

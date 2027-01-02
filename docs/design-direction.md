@@ -191,6 +191,9 @@ On the first version of all the cards rebuilt that way (dictated):
 
 > "Let's also make Parley a little simpler, the showcase component. Keep the actual Claude Code status line, but we don't need as much like the 3 options or anything, just like a quick OK computer, speaking, send it, etc. like one loop."
 
+On what the keyboard types, after seeing that line follow two others (dictated):
+> "For the corn, remove the other parts of the typing. It should just do the one that I said, not house it or get whatever."
+
 On the connections between projects:
 > "I think that we can have better ones. Some of them are kind of silly and arbitrary. I want a little bit more good ones maybe, but it is an artsy thing. So I'm not sure how much we actually want to change that would affect the look of the design."
 
