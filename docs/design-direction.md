@@ -223,6 +223,14 @@ On the lists of languages and tools:
 On the connections between projects:
 > "I think that we can have better ones. Some of them are kind of silly and arbitrary. I want a little bit more good ones maybe, but it is an artsy thing. So I'm not sure how much we actually want to change that would affect the look of the design."
 
+### A loading screen (2027-01-01)
+> "Also build like a loading state, because now the site's pretty heavy for like to preload things. That's kind of cool, because currently it kind of sometimes half loads parts of it, and like the commit waves don't come immediately. Maybe we can have something like a zoomed in ocean waves kind of, and then it zooms out to the main page after it loads. I guess I still want maybe I can still have like C2K there somewhere. Anyways, give me an option for that."
+
+Four versions followed: swells with C2K floating on them, a sea of type, C2K in the sand, and one line that writes C2K and becomes the coast.
+> "I don't know if I like the loading screen. Give me another couple of versions that are different takes. And like another alternative that's completely up to Claude."
+
+> "For the loading screen, let's do one more option and get rid of the rest. That is just like a full page descramble, where as each component loads, it descrambles, so it's actually kind of loading in."
+
 ### Circuit-board feel (2026-11-26)
 > "i do kinda like the circuit board feel tho. maybe log that for later for some other thing"
 
