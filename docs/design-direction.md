@@ -185,6 +185,8 @@ On the diagram:
 On the quotes in brighter, heavier type, with the contours running on behind them:
 > "quotes look good, and add a feature where if you tap the quotes, they will shuffle to the next one, and then also display like a small kind of low-key description that just says like, these are my hand-picked favorite quotes."
 
+> "For the text that says handpicked favorite quotes, it should be hidden until someone taps it."
+
 ### Lightning Cloud, and a design system (2027-01-01)
 > "I want to redo the lightning animation so that it more fits the actual thing."
 

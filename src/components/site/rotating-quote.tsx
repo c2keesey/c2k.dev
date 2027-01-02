@@ -25,6 +25,8 @@ export function RotatingQuote() {
   const [index, setIndex] = useState(0);
   const { text, author } = QUOTES[index];
   const coming = useRef<number[]>([]);
+  /** Whose quotes they are is for whoever is curious enough to tap one */
+  const [tapped, setTapped] = useState(false);
 
   const next = useCallback(() => {
     if (!coming.current.length) coming.current = others(index);
@@ -49,14 +51,22 @@ export function RotatingQuote() {
           <Decoded key={index} text={`// — ${author}`} />
         </figcaption>
       </figure>
-      <p className="mt-2 flex items-center gap-1.5 text-[0.6rem] leading-[1.4] font-normal whitespace-nowrap text-fg-tertiary transition-colors [@media(hover:hover)]:group-hover/quote:text-fg-secondary">
-        My hand-picked favorite quotes
-        <Shuffle aria-hidden="true" className="size-2.5 shrink-0" />
+      {/* Its room is kept, so the quote stays where it is when this comes up */}
+      <p className="mt-2 flex h-[1.4em] items-center gap-1.5 text-[0.6rem] leading-[1.4] font-normal whitespace-nowrap text-fg-tertiary transition-colors [@media(hover:hover)]:group-hover/quote:text-fg-secondary">
+        {tapped && (
+          <>
+            <Decoded text="My hand-picked favorite quotes" />
+            <Shuffle aria-hidden="true" className="size-2.5 shrink-0 animate-in duration-700 fade-in-0" />
+          </>
+        )}
       </p>
       <button
         type="button"
         aria-label="Another quote"
-        onClick={next}
+        onClick={() => {
+          next();
+          setTapped(true);
+        }}
         className="absolute -inset-2 cursor-pointer rounded-lg outline-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-1 focus-visible:outline-purple"
       />
     </div>
