@@ -469,6 +469,7 @@
   paint-order: stroke fill;
   -webkit-text-stroke: 4px var(--background);
 }
+
 /* A link to the web shows no water while the page is still waking up, and the map is not seen
    before it is where it opens */
 [data-view='web'] [data-layer='water'],
