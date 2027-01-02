@@ -182,6 +182,9 @@ On the diagram:
 
 > "add a feature where when you tap in the ocean, right, I think the current behavior is that there's like the location, and as the waves pass it, it shows what commit it is. But let's add a little like buoy indicator that's what's being displayed when the waves pass it. It should just be really small. It doesn't actually need to look like a buoy, and it should be on theme."
 
+On the quotes in brighter, heavier type, with the contours running on behind them:
+> "quotes look good, and add a feature where if you tap the quotes, they will shuffle to the next one, and then also display like a small kind of low-key description that just says like, these are my hand-picked favorite quotes."
+
 ### Lightning Cloud, and a design system (2027-01-01)
 > "I want to redo the lightning animation so that it more fits the actual thing."
 
