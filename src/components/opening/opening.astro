@@ -1,0 +1,215 @@
+---
+/**
+ * What the page opens on, while everything else loads: the swell close up, with C2K afloat on it.
+ * It is all in the HTML and only ever slides and fades, which the browser does by itself however
+ * busy the scripts are. `opening.ts` takes it from here once the map is ready.
+ */
+import { ASCENT, bend, BODY, CRESTS, FROM, GLYPHS, lineOf, MARK, ride, SLIDE, TO, TRIP } from './close-up';
+
+/** Room over a crest for its glow, px, and how far past the window's sides it is drawn, in widths */
+const [TALL, LOW, PAST] = [180, 24, 0.2];
+
+const curve = Array.from({ length: 57 }, (_, i) => {
+  const x = (1000 * i) / 56;
+  return `${x.toFixed(0)} ${(TALL + bend(-PAST + ((1 + 2 * PAST) * x) / 1000)).toFixed(1)}`;
+}).join('L');
+
+/** A glow is a stack of strokes, each fainter than the one before */
+const STEP = 7;
+const swell = (weight: number) => {
+  const { half, solid, glow, length } = lineOf(weight);
+  const strokes = [];
+  const end = Math.min(TALL - 20, length * 3.2);
+  for (let up = STEP / 2; up < end; up += STEP) {
+    strokes.push({ part: 'glow', up: -up, width: STEP, opacity: (1.15 * glow * Math.exp(-up / length) * (1 - (up / end) ** 2)).toFixed(3) });
+  }
+  return [...strokes, { part: 'line', up: 0, width: 2 * half, opacity: solid.toFixed(2) }];
+};
+
+/** Each crest is there three times, and fades from one color of the sunset into the next */
+const INKS = ['far', 'mid', 'near'];
+
+const wide = MARK.reduce((sum, letter) => sum + GLYPHS[letter].wide, 0);
+const letters = MARK.map((letter, i) => {
+  const before = MARK.slice(0, i).reduce((sum, l) => sum + GLYPHS[l].wide, 0);
+  return { letter, ...GLYPHS[letter], from: -before, to: wide - before, lag: i * 0.2 };
+});
+
+const at = (share: number) => `translate(${(100 * SLIDE * (share - 0.5)).toFixed(2)}cqw, ${100 * share}cqh)`;
+const motion = `
+@keyframes opening-run { from { transform: ${at(FROM)} } to { transform: ${at(TO)} } }
+@keyframes opening-ride { ${ride().map(({ at, up, tip }) => `${at.toFixed(1)}% { transform: translateY(${(-0.085 * up).toFixed(4)}em) rotate(${tip.toFixed(2)}deg) }`).join(' ')} }
+`;
+---
+
+<div id="opening" role="status" aria-label="Loading">
+  <style is:inline set:html={motion} />
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs><path id="swell-curve" d={`M${curve}`} fill="none" /></defs>
+  </svg>
+  <div data-part="sea" aria-hidden="true">
+    {CRESTS.map(({ at, weight }) => (
+      <div data-part="crest" style={`--lead:${-at * TRIP}s`}>
+        {INKS.map((ink) => (
+          <svg data-ink={ink} viewBox={`0 0 1000 ${TALL + LOW}`} preserveAspectRatio="none">
+            {swell(weight).map(({ part, up, width, opacity }) => (
+              <use data-part={part} href="#swell-curve" y={up} stroke-width={width} stroke-opacity={opacity} />
+            ))}
+          </svg>
+        ))}
+      </div>
+    ))}
+  </div>
+  <div data-part="mark" aria-hidden="true">
+    {letters.map(({ letter, wide, d, from, to, lag }) => (
+      <span data-part="letter" style={`width:${wide / 1000}em`}>
+        <svg viewBox={`0 ${-ASCENT} ${wide} ${BODY}`} style={`--lag:${lag}s`}>
+          <linearGradient id={`sunset-${letter}`} gradientUnits="userSpaceOnUse" x1={from} x2={to} y1="0" y2="0">
+            <stop offset="0" stop-color="var(--swell-far)" />
+            <stop offset="0.5" stop-color="var(--swell-mid)" />
+            <stop offset="1" stop-color="var(--swell-near)" />
+          </linearGradient>
+          <path data-part="gap" d={d} />
+          <path d={d} fill={`url(#sunset-${letter})`} />
+          <path data-part="cool" d={d} opacity="0" />
+        </svg>
+      </span>
+    ))}
+  </div>
+</div>
+
+<style is:global>
+  #opening {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    overflow: hidden;
+    container-type: size;
+    background: var(--background);
+    /* Should the scripts never come, the page is there anyway */
+    animation: opening-give-up 0s 15s forwards;
+  }
+  [data-loading] #opening {
+    display: block;
+  }
+  @keyframes opening-give-up {
+    to {
+      visibility: hidden;
+    }
+  }
+  #opening [data-part='sea'],
+  #opening [data-part='mark'] {
+    position: absolute;
+    inset: 0;
+    animation: opening-in 0.5s ease-out backwards;
+  }
+  @keyframes opening-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  #opening [data-part='crest'] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 0;
+    will-change: transform;
+    animation: opening-run 12s var(--lead) linear infinite;
+  }
+  #opening [data-ink] {
+    position: absolute;
+    top: -180px;
+    left: -20cqw;
+    width: 140cqw;
+    height: 204px;
+    will-change: opacity;
+    animation: 12s var(--lead) linear infinite;
+  }
+  /* As on the map: orange light over blue water goes gray */
+  [data-theme='warm'] #opening [data-part='glow'] {
+    opacity: 0.6;
+  }
+  #opening [data-ink='far'] {
+    stroke: var(--swell-far);
+    animation-name: opening-far;
+  }
+  #opening [data-ink='mid'] {
+    stroke: var(--swell-mid);
+    animation-name: opening-mid;
+  }
+  #opening [data-ink='near'] {
+    stroke: var(--swell-near);
+    animation-name: opening-near;
+  }
+  @keyframes opening-far {
+    0%, 22% { opacity: 1; }
+    52%, 100% { opacity: 0; }
+  }
+  @keyframes opening-mid {
+    0%, 22% { opacity: 0; }
+    52%, 60% { opacity: 1; }
+    82%, 100% { opacity: 0; }
+  }
+  @keyframes opening-near {
+    0%, 60% { opacity: 0; }
+    82%, 100% { opacity: 1; }
+  }
+
+  #opening [data-part='mark'] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(7rem, 15cqw, 13rem);
+    animation-duration: 0.9s;
+  }
+  #opening [data-part='letter'] {
+    height: 1.25em;
+    /* The middle of the letters, not of the line they stand on */
+    margin-top: -0.04em;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+  #opening [data-part='letter'] svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    transform-origin: 50% 80%;
+    will-change: transform;
+    animation: opening-ride 12s var(--lag) linear infinite both;
+  }
+  /* Type on a chart breaks the lines it crosses */
+  #opening [data-part='gap'] {
+    fill: var(--background);
+    stroke: var(--background);
+    stroke-width: 90;
+    stroke-linejoin: round;
+  }
+
+  /* What is in the corners of the window comes up once the map is there */
+  [data-waits] {
+    transition: opacity 0.7s ease-out;
+  }
+  [data-loading] [data-waits],
+  [data-loading=''] [data-waits='less'] {
+    opacity: 0;
+  }
+  [data-loading='out'] [data-waits='less'] {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #opening [data-part],
+    #opening [data-ink],
+    #opening [data-part='letter'] svg {
+      animation-play-state: paused;
+    }
+    #opening [data-part='sea'],
+    #opening [data-part='mark'] {
+      animation: none;
+    }
+  }
+</style>

@@ -2,6 +2,7 @@
 import '../styles/app.css';
 import { toPath } from '../components/chart/frame';
 import { openMap } from '../components/chart/use-pan';
+import Opening from '../components/opening/opening.astro';
 import { SiteApp } from '../components/site/site-app';
 import depthUrl from '../data/chart/depth.bin?url';
 import { coast } from '../data/chart/seafloor.json';
@@ -37,6 +38,8 @@ const FONTS = [
           document.querySelector('meta[name="theme-color"]').content = '#f8fcfe';
         }
         if (location.pathname.indexOf('/projects') === 0) document.documentElement.dataset.view = 'web';
+        // Until everything is in (components/opening)
+        document.documentElement.dataset.loading = '';
         // Until the map is where it opens, at the end of the body
         document.documentElement.dataset.opening = '';
         // The sea, asked for now instead of once the scripts are in (chart-state.tsx)
@@ -54,6 +57,7 @@ const FONTS = [
     <link rel="preload" as="fetch" href={depthUrl} crossorigin="anonymous" fetchpriority="low" />
   </head>
   <body>
+    <Opening />
     {/* The coast, for the map to draw before any script has loaded */}
     <svg aria-hidden="true" width="0" height="0" style="position:absolute">
       <defs>

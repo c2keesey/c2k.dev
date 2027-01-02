@@ -1,3 +1,5 @@
+import { BENDS, SLIDE } from '@/components/opening/close-up';
+import type { Lens } from '@/components/opening/opening';
 import { buildProgram } from '@/lib/gl';
 import { BAY, DAY, type Swell } from '@/lib/voyage';
 import type { Field } from './field';
@@ -42,6 +44,9 @@ uniform float period;      // seconds between waves
 uniform float swash;       // how much has just landed
 uniform float lines;       // 0 once something else is drawing them
 uniform vec2 front;        // how far in the lines have come, and the look of the bottom
+uniform vec3 lens;         // as the page opens: what the camera pulls back from, and how close it is
+uniform vec2 near_look;    // how much the lines look as they do close up, and how far they are up
+uniform vec4 pane;         // the window
 out vec4 color;
 ${RIPPLE_GLSL}
 // \`way\` is the direction the swell runs here
@@ -62,8 +67,20 @@ vec3 ramp(float t) {
   return t < 0.6 ? mix(far, mid, smoothstep(0.0, 0.6, t)) : mix(mid, near, smoothstep(0.6, 1.0, t));
 }
 
+// The bends of the opening picture (close-up.ts)
+float bend(vec2 at) {
+  float u = at.x - ${SLIDE.toFixed(2)} * (at.y - 0.5);
+  return ${BENDS.map(([high, turns, start]) => `${high.toFixed(1)} * sin(${(2 * Math.PI * turns).toFixed(4)} * u + ${start.toFixed(1)})`).join(' + ')};
+}
+
 void main() {
   vec2 p = vec2(gl_FragCoord.x, size.y * dpr - gl_FragCoord.y) / dpr;
+  float close = near_look.x, zoom = lens.z;
+  vec2 share = (p - pane.xy) / pane.zw;
+  if (close > 0.0) p.y -= bend(share) * close;
+  p = lens.xy + (p - lens.xy) / zoom;
+  // Everything is measured on the map, and grows with it, lines less than what is between them
+  float fat = pow(zoom, 0.26) / zoom, soft = 0.5 / zoom, far_off = pow(zoom, 0.83) / zoom;
   vec2 way, unused;
   vec4 f = sampleField(rippled(p), way);
   float t = f.r;
@@ -73,14 +90,14 @@ void main() {
 
   // The sea is never quite still
   float drift = sin(p.x * 0.013 + p.y * 0.021 + clock * 0.5) + sin(p.y * 0.034 - p.x * 0.008 - clock * 0.37);
-  t += drift * 0.55 * grad;
+  t += drift * 0.55 * grad / zoom;
 
   float quiet = 1.0;
   for (int i = 0; i < 4; i++) {
     vec4 c = clear[i];
     if (c.z <= 0.0) continue;
     vec2 d = max(max(c.xy - p, p - c.xy - c.zw), 0.0);
-    quiet = min(quiet, mix(0.12, 1.0, smoothstep(0.0, 64.0, length(d))));
+    quiet = min(quiet, mix(0.12, 1.0, max(close, smoothstep(0.0, 64.0, length(d)))));
   }
 
   // Seven days to the beach, and on through the Gate until the Bay has worn the line down
@@ -95,13 +112,14 @@ void main() {
   reach *= smoothstep(0.3, 1.1, depth);
 
   // Low in deep water, standing up as the bottom rises
-  float stand = mix(0.62, 1.0, smoothstep(0.1, 0.8, t)) * f.a;
+  float stand = mix(mix(0.62, 1.0, smoothstep(0.1, 0.8, t)) * f.a, 1.0, close);
 
   float line = 0.0, wash = 0.0;
   for (int k = -6; k < 6; k++) {
     int i = first + k;
     if (i < 0 || i >= count) continue;
     vec4 s = texelFetch(swells, ivec2(i, 0), 0);
+    s.g = mix(s.g, 0.45 + 0.55 * s.g, close);
     // Pixels ahead of the line (toward shore) are positive
     float ahead = (s.r - sent) / 7.0 / grad;
     float hot = 0.0;
@@ -112,22 +130,23 @@ void main() {
     float gap = min(
       i > 0 ? s.r - texelFetch(swells, ivec2(i - 1, 0), 0).r : 9.0,
       i < count - 1 ? texelFetch(swells, ivec2(i + 1, 0), 0).r - s.r : 9.0) / 7.0 / grad;
-    float half_w = min((0.3 + 1.35 * s.g) * stand, max(0.3 + 0.35 * s.g, gap * 0.5 - 0.5)) + max(0.5 * mine, 0.7 * hot);
-    float a = 1.0 - smoothstep(half_w - 0.5, half_w + 0.5, abs(ahead));
+    float half_w = min((0.3 + 1.35 * s.g) * stand, max(0.3 + 0.35 * s.g, gap * 0.5 / fat - 0.5)) + max(0.5 * mine, 0.7 * hot);
+    half_w *= fat;
+    float a = 1.0 - smoothstep(half_w - soft, half_w + soft, abs(ahead));
     a *= mix(0.42 + 0.58 * s.g, 1.0, hot);
     line = max(line, a * dim);
     // The back of the swell, seaward of its crest
     float back = -ahead;
-    if (back > 0.0) wash = max(wash, (0.03 + 0.15 * s.g) * exp(-back / (2.0 + 13.0 * s.g)) * stand * dim);
+    if (back > 0.0) wash = max(wash, (0.03 + 0.15 * s.g) * exp(-back / ((2.0 + 13.0 * s.g) * far_off)) * stand * dim);
   }
 
   // Light runs in along the swell at the buoy's own period
-  float beat = pow(0.5 + 0.5 * cos(6.28318 * (clock / period - t * 3.2) + drift * 0.25), 3.0);
+  float beat = mix(pow(0.5 + 0.5 * cos(6.28318 * (clock / period - t * 3.2) + drift * 0.25), 3.0), 0.55, close);
   line *= mix(mix(0.74, 1.12, beat), 1.0, focused);
   wash *= mix(0.7, 1.5, beat) * haze;
 
-  vec3 c = ramp(clamp(t, 0.0, 1.0));
-  float alpha = min(1.0, max(line * lines, wash)) * reach * quiet;
+  vec3 c = ramp(clamp(mix(t, share.y, close), 0.0, 1.0));
+  float alpha = min(1.0, max(line * lines, wash)) * reach * quiet * near_look.y;
   vec4 water = vec4(c * alpha, alpha);
 
   // Shoal water carries a tint, stepped at three and six fathoms like a printed chart
@@ -142,6 +161,7 @@ void main() {
   float foam = edge * swash * smoothstep(0.3, 0.9, depth) * (1.0 - smoothstep(front.x - ${FRONT.toFixed(2)}, front.x, t));
   water = mix(water, vec4(near, 1.0), foam * 0.75);
 
+  floorTint *= 1.0 - close;
   color = water + floorTint * (1.0 - water.a);
 }`;
 
@@ -174,6 +194,8 @@ export interface Moment {
   lines: boolean;
   /** How far in the lines have come as the map opens, and the shoals. Infinite once they are all in. */
   front: [number, number];
+  /** What it is seen through as the page opens. Null once the camera has stopped. */
+  lens: Lens | null;
 }
 
 /** Draws the swell lines, once the shader is built. Null where WebGL 2 is missing. */
@@ -189,7 +211,7 @@ export async function createWater(canvas: HTMLCanvasElement) {
 
   const at = (name: string) => gl.getUniformLocation(program, name);
   const u = Object.fromEntries(
-    'size dpr grid now clock range count focus focused far mid near shallows haze tint clear swash period home ripple lines front'
+    'size dpr grid now clock range count focus focused far mid near shallows haze tint clear swash period home ripple lines front lens near_look pane'
       .split(' ')
       .map((name) => [name, at(name)]),
   );
@@ -270,7 +292,7 @@ export async function createWater(canvas: HTMLCanvasElement) {
       gl.uniform1f(u.haze, haze);
       gl.uniform1f(u.tint, tint);
     },
-    draw({ now, clock, focus, focused, lit, swash, ripple, lines, front, view }: Moment) {
+    draw({ now, clock, focus, focused, lit, swash, ripple, lines, front, view, lens }: Moment) {
       if (!ready) return;
       gl.uniform1f(u.now, (now - epoch) / DAY);
       gl.uniform1f(u.clock, clock);
@@ -282,6 +304,9 @@ export async function createWater(canvas: HTMLCanvasElement) {
       gl.uniform3f(u.ripple, ripple.radius, ripple.width, ripple.height);
       gl.uniform1f(u.lines, lines ? 1 : 0);
       gl.uniform2f(u.front, Math.min(front[0], 99), Math.min(front[1], 99));
+      gl.uniform3f(u.lens, lens?.x ?? 0, lens?.y ?? 0, lens?.zoom ?? 1);
+      gl.uniform2f(u.near_look, lens?.close ?? 0, lens?.shown ?? 1);
+      gl.uniform4f(u.pane, lens?.pane.x ?? 0, lens?.pane.y ?? 0, lens?.pane.w ?? 1, lens?.pane.h ?? 1);
       gl.scissor(
         Math.floor(view.x * sharp),
         Math.floor(canvas.height - (view.y + view.h) * sharp),

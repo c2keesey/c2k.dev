@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
 import { reducedMotion, useChart } from '@/components/chart/chart-state';
+import { isOpening } from '@/components/opening/opening';
 import { PROJECTS } from '@/data/projects';
 import { useView, type View } from '@/hooks/use-view';
 import { createCrossing, type Crossing } from './crossing';
@@ -148,9 +149,11 @@ export function useZoom(refs: {
   // A dry run, unseen, so the first press does not wait for everything to be compiled. It is
   // not worth holding up the swells for as they come in, so it waits until they have. The web is
   // put on the page at about the same time, and on a phone its cards are where the lines go, so
-  // it waits for that too.
+  // it waits for that too. Behind the opening picture none of it is in the way, and the map
+  // waits for it.
   useEffect(() => {
-    if (!ready || !settled || reducedMotion()) return;
+    const hidden = isOpening();
+    if (!ready || !(settled || hidden) || zoom.rehearsed || reducedMotion()) return;
     let live = true;
     let dry = 0;
     let cancel = () => {};
@@ -159,22 +162,26 @@ export function useZoom(refs: {
       const made = strokes.current ?? (await prepareStrokes(canvas.current!));
       if (!live || crossing.current) return;
       strokes.current ??= made;
-      if (!strokes.current) return;
+      if (!strokes.current) return void (zoom.rehearsed = true);
       const run = prepare(0);
       run.turn(1);
-      let left = 40;
+      let left = hidden ? 10 : 40;
       dry = requestAnimationFrame(function frame() {
         if (crossing.current) return;
         run.step(1 / 60);
         // Fully cooled, so there is nothing to see
         strokes.current?.draw(run.render(1));
         if (--left > 0) dry = requestAnimationFrame(frame);
-        else strokes.current?.clear();
+        else {
+          strokes.current?.clear();
+          zoom.rehearsed = true;
+        }
       });
     };
     const begin = () => {
       zoom.onUnfold = null;
-      cancel = whenIdle(rehearse);
+      if (hidden) rehearse();
+      else cancel = whenIdle(rehearse);
     };
     if (zoom.unfolded) begin();
     else zoom.onUnfold = begin;

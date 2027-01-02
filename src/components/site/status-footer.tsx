@@ -63,6 +63,7 @@ export function StatusFooter({ children }: { children?: ReactNode }) {
 
   return (
     <footer
+      data-waits="less"
       onClick={onClick}
       className="border-t bg-nav px-[30px] py-[0.6rem] backdrop-blur-[12px] max-md:hidden"
     >

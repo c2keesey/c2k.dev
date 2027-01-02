@@ -132,6 +132,7 @@ export function Stage({
       </div>
       <div
         inert={inWeb}
+        data-waits
         className="pointer-events-none absolute right-0 bottom-(--dock,0px) transition-opacity duration-300 group-data-[held]/stage:opacity-0 group-data-[phase=in]/stage:opacity-0 group-data-[phase=out]/stage:opacity-0 group-data-[phase=web]/stage:invisible group-data-[phase=web]/stage:opacity-0"
       >
         {corner}

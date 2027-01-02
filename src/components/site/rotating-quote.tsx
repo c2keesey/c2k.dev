@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { useChart } from '@/components/chart/chart-state';
 import { QUOTES } from '@/data/quotes';
 import { idleMarkup, scramble } from '@/lib/scramble';
 
@@ -38,6 +39,7 @@ export function RotatingQuote() {
 
 function Decoded({ text }: { text: string }) {
   const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => scramble(ref.current!, text, { duration: 1200 }), [text]);
+  const { revealed } = useChart();
+  useEffect(() => (revealed ? scramble(ref.current!, text, { duration: 1200 }) : undefined), [revealed, text]);
   return <span ref={ref} dangerouslySetInnerHTML={{ __html: idleMarkup(text) }} />;
 }

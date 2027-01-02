@@ -12,6 +12,8 @@ interface ScrambleOptions {
   pace?: number;
   /** Keep every letter's place while it decodes, for type that is not monospaced */
   steady?: boolean;
+  /** Leave this many of the first letters out until the end. With `steady`, their places are kept. */
+  skip?: number;
 }
 
 /**
@@ -73,7 +75,7 @@ export function setIdle(el: HTMLElement, text: string) {
 export function scramble(
   el: HTMLElement,
   text: string,
-  { duration = 900, delay = 0, glyphs = HEX_GLYPHS, pace = 0, steady = false }: ScrambleOptions = {},
+  { duration = 900, delay = 0, glyphs = HEX_GLYPHS, pace = 0, steady = false, skip = 0 }: ScrambleOptions = {},
 ): () => void {
   // Each character is born, then resolves, at its own moment, with a
   // left-to-right bias so the line reads as directional but organic.
@@ -97,7 +99,8 @@ export function scramble(
   const show = (chars: (string | HTMLElement)[]) =>
     el.replaceChildren(...(steady ? byWord(chars) : chars));
 
-  show(Array.from(text, (c) => (isSpace(c) ? c : idle(c))));
+  const leave = (letter: string) => glyph('scramble-stand', letter);
+  show(Array.from(text, (c, i) => (isSpace(c) ? c : i < skip ? leave(c) : idle(c))));
 
   let frame = 0;
   let start: number | null = null;
@@ -115,6 +118,7 @@ export function scramble(
     drawn = now;
     show(
       Array.from({ length: text.length }, (_, i) => {
+        if (i < skip) return leave(text[i]);
         if (isSpace(text[i]) || elapsed >= resolve[i]) return text[i];
         return elapsed >= birth[i] ? spin(text[i]) : idle(text[i]);
       }),
