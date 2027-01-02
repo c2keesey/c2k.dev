@@ -42,3 +42,6 @@ README.md
 
 # Beads / Dolt files (added by bd init)
 .beads/proxieddb/
+
+# private, its own repo (see CLAUDE.md)
+/brand

@@ -187,6 +187,8 @@ On the quotes in brighter, heavier type, with the contours running on behind the
 
 > "For the text that says handpicked favorite quotes, it should be hidden until someone taps it."
 
+> "have my handpicked quotes text fade out after 5 seconds."
+
 ### Lightning Cloud, and a design system (2027-01-01)
 > "I want to redo the lightning animation so that it more fits the actual thing."
 

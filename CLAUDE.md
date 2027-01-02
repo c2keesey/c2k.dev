@@ -15,8 +15,9 @@ Use "brah", "howzit", "da kine", "no worry", "shoots" naturally but don't overdo
 
 **Read `docs/design-direction.md` first.** It is Chris's own record of inspiration and ideas, and it outranks the design system. Only Chris adds to it: record his words verbatim and dated, never add your own ideas there.
 
-**Then read Chris's personal brand note**, `Personal Brand.md` in his C2K Obsidian vault (on mi-casa, `~/Dropbox/Apps/remotely-save/C2K/`). It collects his ideas and themes, which may or may not end up on the site.
-- It is private and this repo is public. Nothing from it goes in the repo, the site, a commit message or a pull request unless he says so.
+**Then read Chris's personal brand note**, `brand/Personal Brand.md`. It collects his ideas and themes, which may or may not end up on the site. His personal brand is the bigger thing, and this site is one part of it, so anything else for it is saved in `brand/` too.
+- `brand/` is private: this repo ignores it, and it is a repo of its own (`c2keesey/personal-brand`). Commit and push it from inside the folder. On mi-casa it is a link in `~/repos/c2k.dev-lab` to `~/Dropbox/Apps/remotely-save/C2K/Personal Brand`, so he can edit it in Obsidian; a worktree doesn't have the link, so use that path there. Commit his own edits when you find them.
+- This repo is public. Nothing from `brand/` goes in the repo, the site, a commit message or a pull request unless he says so.
 - When he shares a thought for it, add it under a short heading with the date. Edit very lightly, for readability and so it doesn't sound stupid. Add none of your own ideas.
 - Keep only the idea. What he says to you around it ("I want to add this", "part of this is for my personal brand") is a message to you and stays out.
 
