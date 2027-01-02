@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 
+import { Scramble } from '@/components/site/scramble';
 import { SPOTS, type Spot } from '@/lib/spots';
 import type { Breakers, Swell, Tide } from '@/lib/surf';
 import { cn } from '@/lib/utils';
@@ -36,44 +37,48 @@ const range = ({ low, high }: Breakers) => {
   return a === b ? `${b} ft` : `${a}–${b} ft`;
 };
 
-/** Surf at every spot on the map, the tide at Ocean Beach, and what the buoys feel */
+/**
+ * Surf at every spot on the map, the tide at Ocean Beach, and what the buoys feel. All of it has
+ * its place from the start, and decodes once it has been heard from.
+ */
 export function Surf() {
-  const { report } = useChart();
-  if (!report) return null;
-  const { spots, buoys, tide } = report.surf;
+  const { report, loadFailed } = useChart();
+  if (!report && loadFailed) return null;
+  const surf = report?.surf;
   return (
     <div className="font-mono text-[0.68rem] whitespace-nowrap">
-      {BUOYS.map(({ id, lat, lon }) => buoys[id] && <Buoy key={id} swell={buoys[id]} style={placeAt(lat, lon)} />)}
+      {BUOYS.map(({ id, lat, lon }) => (!surf || surf.buoys[id]) && <Buoy key={id} swell={surf?.buoys[id]} style={placeAt(lat, lon)} />)}
       {SPOTS.map((spot) => (
-        <SpotMark key={spot.id} spot={spot} surf={spots[spot.id]}>
-          {spot.id === 'ocean-beach' && tide && <TideLine tide={tide} />}
+        <SpotMark key={spot.id} spot={spot} ready={!!surf} surf={surf?.spots[spot.id]}>
+          {spot.id === 'ocean-beach' && (surf ? surf.tide && <TideLine tide={surf.tide} /> : <TideText />)}
         </SpotMark>
       ))}
     </div>
   );
 }
 
-function SpotMark({ spot, surf, children }: { spot: Spot; surf?: Breakers; children?: ReactNode }) {
+function SpotMark({ spot, ready, surf, children }: { spot: Spot; ready: boolean; surf?: Breakers; children?: ReactNode }) {
   const main = spot.id === 'ocean-beach';
   return (
     <div data-spot={spot.id} style={placeAt(spot.lat, spot.lon)} className="on-map size-0">
-      <span className="absolute -top-[3px] -left-[3px] size-1.5 rounded-full border border-orange bg-background" />
+      <span data-ready={ready} className="resolves absolute -top-[3px] -left-[3px] size-1.5 rounded-full border border-orange bg-background" />
       {main && (
-        <svg aria-hidden="true" className="absolute size-px overflow-visible">
+        <svg aria-hidden="true" data-ready={ready} className="resolves absolute size-px overflow-visible">
           <path d="M0 4V44L10 54H130" fill="none" stroke="var(--chart-coast)" />
         </svg>
       )}
       <div data-chart-print className={cn('absolute', SIDE[spot.id])}>
-        <span className="block text-fg-tertiary">{spot.name}</span>
-        {surf && (
-          <span
+        <Scramble text={spot.name} ready={ready} className="block text-fg-tertiary" />
+        {(surf || !ready) && (
+          <Scramble
+            text={surf ? range(surf) : '00–00 ft'}
+            ready={ready}
+            delay={80}
             className={cn(
               'text-foreground',
               main ? 'mt-1.5 block text-[1.05rem] leading-[1.3] font-medium' : 'block',
             )}
-          >
-            {range(surf)}
-          </span>
+          />
         )}
         {children}
       </div>
@@ -81,19 +86,21 @@ function SpotMark({ spot, surf, children }: { spot: Spot; surf?: Breakers; child
   );
 }
 
-function Buoy({ swell, style }: { swell: Swell; style: React.CSSProperties }) {
+function Buoy({ swell, style }: { swell?: Swell; style: React.CSSProperties }) {
+  const ready = !!swell;
   return (
     <div style={style} className="on-map size-0">
-      <span className="absolute -top-1 -left-1 size-2 rounded-full border-[1.5px] border-orange bg-background" />
+      <span data-ready={ready} className="resolves absolute -top-1 -left-1 size-2 rounded-full border-[1.5px] border-orange bg-background" />
       <span data-chart-print className="absolute -top-2 right-2.5 flex items-center gap-1.5 text-fg-secondary halo">
-        {Math.round(swell.height)} ft · {Math.round(swell.period)} s
+        <Scramble text={swell ? `${Math.round(swell.height)} ft · ${Math.round(swell.period)} s` : '00 ft · 00 s'} ready={ready} />
         {/* The way it is heading. On this map north is a quarter turn to the right. */}
         <svg
           viewBox="-6 -6 12 12"
           role="img"
-          aria-label={`Swell from ${Math.round(swell.from)}°`}
-          style={{ rotate: `${swell.from + 180 + NORTH}deg` }}
-          className="size-3 overflow-visible"
+          aria-label={swell && `Swell from ${Math.round(swell.from)}°`}
+          data-ready={ready}
+          style={{ rotate: `${(swell?.from ?? 270) + 180 + NORTH}deg` }}
+          className="resolves size-3 overflow-visible"
         >
           <path d="M0 5V-5M-3 -2L0 -5L3 -2" fill="none" stroke="var(--orange)" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -119,6 +126,17 @@ function level(turns: Tide['turns'], ms: number): number | null {
 const [BACK, AHEAD] = [5 * HOUR, 15 * HOUR];
 const [W, H] = [130, 18];
 
+/** What the tide is doing, and what it does next. Without either it only holds their place. */
+function TideText({ now, next, children }: { now?: string; next?: string; children?: ReactNode }) {
+  return (
+    <div className="text-fg-tertiary">
+      <Scramble text="Tide" ready={!!now} delay={120} /> <Scramble text={now ?? '0.0 ft'} ready={!!now} delay={120} className="text-fg-secondary" />
+      <Scramble text={next ?? 'High 0.0 ft at 0:00 PM'} ready={!!next} delay={180} className="block" />
+      {children}
+    </div>
+  );
+}
+
 /** The tide now, and a curve from a few hours back to the next few turns */
 function TideLine({ tide: { turns } }: { tide: Tide }) {
   const [now, setNow] = useState(() => Date.now());
@@ -141,14 +159,11 @@ function TideLine({ tide: { turns } }: { tide: Tide }) {
     return then === null ? [] : [`${x(ms).toFixed(1)} ${y(then).toFixed(1)}`];
   });
   return (
-    <div className="text-fg-tertiary">
-      Tide <span className="text-fg-secondary">{feet(height)} ft</span>
-      <br />
-      {rising ? 'High' : 'Low'} {feet(next.height)} ft at {clock(next.at)}
-      <svg aria-hidden="true" width={W} height={H} className="mt-2 block overflow-visible">
+    <TideText now={`${feet(height)} ft`} next={`${rising ? 'High' : 'Low'} ${feet(next.height)} ft at ${clock(next.at)}`}>
+      <svg aria-hidden="true" data-ready style={{ '--at': '300ms' } as CSSProperties} width={W} height={H} className="resolves mt-2 block overflow-visible">
         <path d={`M${points.join('L')}`} fill="none" stroke="var(--chart-coast)" strokeWidth="1.25" />
         <circle cx={x(now)} cy={y(height)} r="2.5" fill="var(--orange)" />
       </svg>
-    </div>
+    </TideText>
   );
 }

@@ -4,6 +4,13 @@
 const HEX_GLYPHS = '0123456789abcdefABCDEF~!@#$%^&*()+=_';
 const IDLE_CHAR = '–';
 
+/** What a character is before its turn. While the page is still opening it is a glyph, like all that is around it (cover.ts). */
+const idleChar = (i: number, salt: number) =>
+  typeof document !== 'undefined' && 'covered' in document.documentElement.dataset ? HEX_GLYPHS[(i * i * 7 + i * 17 + salt) % HEX_GLYPHS.length] : IDLE_CHAR;
+
+/** So that no two lines wait in the same glyphs */
+const anySalt = () => Math.floor(Math.random() * 1000);
+
 interface ScrambleOptions {
   duration?: number;
   delay?: number;
@@ -66,17 +73,15 @@ function byWord(chars: (string | HTMLElement)[]): (string | HTMLElement)[] {
 }
 
 export function setIdle(el: HTMLElement, text: string) {
-  el.replaceChildren(...Array.from(text, (c) => (isSpace(c) ? c : glyph('scramble-idle', IDLE_CHAR))));
+  const salt = anySalt();
+  el.replaceChildren(...Array.from(text, (c, i) => (isSpace(c) ? c : glyph('scramble-idle', idleChar(i, salt)))));
 }
 
-/** Decode `text` into `el`. Returns a function that stops it. */
-export function scramble(
-  el: HTMLElement,
-  text: string,
-  { duration = 900, delay = 0, glyphs = HEX_GLYPHS, pace = 0, steady = false }: ScrambleOptions = {},
-): () => void {
-  // Each character is born, then resolves, at its own moment, with a
-  // left-to-right bias so the line reads as directional but organic.
+/**
+ * When each character is born, and when it resolves: each at its own moment, with a
+ * left-to-right bias so the line reads as directional but organic.
+ */
+function plan(text: string, duration: number) {
   const birthWindow = duration * 0.3;
   const resolveWindow = duration * 0.7;
   const birth: number[] = [];
@@ -86,9 +91,36 @@ export function scramble(
     birth[i] = bias + Math.random() * birthWindow * 0.5;
     resolve[i] = birthWindow + bias + Math.random() * resolveWindow * 0.4;
   }
+  return { birth, resolve };
+}
 
-  const idle = (letter: string) =>
-    steady ? stand('idle', IDLE_CHAR, letter) : glyph('scramble-idle', IDLE_CHAR);
+/** The same for type in a drawing, which cannot have a color for each of its letters */
+export function scrambleDrawn(el: SVGTextElement, text: string, duration = 900) {
+  const { birth, resolve } = plan(text, duration);
+  const salt = anySalt();
+  let start: number | null = null;
+  const step = (now: number) => {
+    start ??= now;
+    const elapsed = now - start;
+    el.textContent = Array.from(text, (c, i) =>
+      elapsed >= resolve[i] || isSpace(c) ? c : elapsed >= birth[i] ? HEX_GLYPHS[Math.floor(Math.random() * HEX_GLYPHS.length)] : idleChar(i, salt),
+    ).join('');
+    if (elapsed < duration && el.isConnected) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/** Decode `text` into `el`. Returns a function that stops it. */
+export function scramble(
+  el: HTMLElement,
+  text: string,
+  { duration = 900, delay = 0, glyphs = HEX_GLYPHS, pace = 0, steady = false }: ScrambleOptions = {},
+): () => void {
+  const { birth, resolve } = plan(text, duration);
+
+  const salt = anySalt();
+  const idle = (letter: string, i: number) =>
+    steady ? stand('idle', idleChar(i, salt), letter) : glyph('scramble-idle', idleChar(i, salt));
   const spin = (letter: string) => {
     const char = glyphs[Math.floor(Math.random() * glyphs.length)];
     return steady ? stand('glyph', char, letter) : glyph('scramble-glyph', char);
@@ -97,7 +129,7 @@ export function scramble(
   const show = (chars: (string | HTMLElement)[]) =>
     el.replaceChildren(...(steady ? byWord(chars) : chars));
 
-  show(Array.from(text, (c) => (isSpace(c) ? c : idle(c))));
+  show(Array.from(text, (c, i) => (isSpace(c) ? c : idle(c, i))));
 
   let frame = 0;
   let start: number | null = null;
@@ -116,7 +148,7 @@ export function scramble(
     show(
       Array.from({ length: text.length }, (_, i) => {
         if (isSpace(text[i]) || elapsed >= resolve[i]) return text[i];
-        return elapsed >= birth[i] ? spin(text[i]) : idle(text[i]);
+        return elapsed >= birth[i] ? spin(text[i]) : idle(text[i], i);
       }),
     );
   };

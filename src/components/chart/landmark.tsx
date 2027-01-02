@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogPanel, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Scramble } from '@/components/site/scramble';
+import { useType } from '@/hooks/use-type';
 import { useView } from '@/hooks/use-view';
-import { scramble } from '@/lib/scramble';
+import { idleMarkup, scramble } from '@/lib/scramble';
 import { cn } from '@/lib/utils';
 import { useChart } from './chart-state';
 import { at } from './frame';
@@ -83,6 +85,7 @@ export function Landmark({
   const point = useRef<SVGCircleElement>(null);
   const line = useRef<HTMLSpanElement>(null);
   const stop = useRef<() => void>(undefined);
+  const typed = useType('JetBrains Mono');
   const [sheet, setSheet] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -95,7 +98,13 @@ export function Landmark({
     if (view === 'web') setOpen(false);
   }, [view]);
 
+  useEffect(() => {
+    if (typed) stop.current = scramble(line.current!, note, { delay: 120 });
+    return () => stop.current?.();
+  }, [typed, note]);
+
   const near = (on: boolean) => {
+    if (!typed) return;
     if (swells && (on || !open)) setFocus(on ? swells : undefined);
     stop.current?.();
     stop.current = scramble(line.current!, on ? hint : note, { duration: 420 });
@@ -130,7 +139,7 @@ export function Landmark({
           )}
         >
           <svg aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
-            <g transform={`translate(${POINT.x} ${POINT.y})`}>
+            <g data-ready={typed} className="resolves" transform={`translate(${POINT.x} ${POINT.y})`}>
               <path
                 d={`M0 0L${RISE} ${-RISE}`}
                 fill="none"
@@ -144,16 +153,21 @@ export function Landmark({
           <span className="block transition-opacity group-data-[state=open]/landmark:opacity-0">
             <span
               style={{ height: POINT.y - RISE + 0.5 }}
-              className="flex items-end gap-1.5 border-b border-(--chart-coast) pr-1.5 pl-0.5 transition-[border-color] group-hover/landmark:border-foreground"
+              className={cn(
+                'flex items-end gap-1.5 border-b pr-1.5 pl-0.5 transition-[border-color] group-hover/landmark:border-foreground',
+                typed ? 'border-(--chart-coast)' : 'border-transparent',
+              )}
             >
-              <span className="origin-bottom transition-[scale] duration-300 ease-snap *:block group-hover/landmark:scale-115">
+              <span data-ready={typed} className="resolves origin-bottom transition-[scale] duration-300 ease-snap *:block group-hover/landmark:scale-115">
                 {symbol}
               </span>
-              <span className="pb-[3px] text-[0.75rem] leading-none text-foreground">{name}</span>
+              <span className="pb-[3px] text-[0.75rem] leading-none text-foreground"><Scramble text={name} /></span>
             </span>
-            <span ref={line} className="block pt-1 pl-0.5 text-[0.65rem] leading-[1.2] text-fg-tertiary transition-colors group-hover/landmark:text-foreground">
-              {note}
-            </span>
+            <span
+              ref={line}
+              dangerouslySetInnerHTML={{ __html: idleMarkup(note) }}
+              className="block pt-1 pl-0.5 text-[0.65rem] leading-[1.2] text-fg-tertiary transition-colors group-hover/landmark:text-foreground"
+            />
           </span>
         </button>
       </DialogTrigger>

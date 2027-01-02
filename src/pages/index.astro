@@ -1,5 +1,6 @@
 ---
 import '../styles/app.css';
+import { coverMap } from '../components/chart/cover';
 import { toPath } from '../components/chart/frame';
 import { openMap } from '../components/chart/use-pan';
 import { SiteApp } from '../components/site/site-app';
@@ -61,6 +62,6 @@ const FONTS = [
       </defs>
     </svg>
     <SiteApp client:load isPrivate={isPrivate} />
-    <script is:inline set:html={`(${openMap})();delete document.documentElement.dataset.opening`} />
+    <script is:inline set:html={`(${openMap})();delete document.documentElement.dataset.opening;(${coverMap})()`} />
   </body>
 </html>

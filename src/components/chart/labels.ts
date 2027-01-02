@@ -1,3 +1,4 @@
+import { scrambleDrawn } from '@/lib/scramble';
 import { ageOf, TRAVEL, type Swell } from '@/lib/voyage';
 import { readField, readTime } from './field';
 import { toPage, type Rect } from './frame';
@@ -97,6 +98,8 @@ export function createLabels(g: SVGGElement, layout: Layout, swells: Swell[]) {
       if (label.shown !== shown) {
         label.shown = shown;
         text.style.opacity = shown ? '1' : '0';
+        // As it comes in with the first of them, it decodes like everything else
+        if (shown && front < Infinity) scrambleDrawn(text, swell.repo!);
       }
     }
   };

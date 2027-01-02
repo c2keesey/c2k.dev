@@ -36,6 +36,9 @@ export interface ChartState {
   land: () => void;
   /** The map has opened and nothing is on its way in, so there is time for what can wait */
   settled: boolean;
+  /** The script with the projects in it is in, so there is a web to zoom into */
+  projectsIn: boolean;
+  setProjectsIn: (there: boolean) => void;
   setFocus: (focus: Focus) => void;
   /** Where everything on the chart is, once it has been solved */
   layout: Layout | null;
@@ -103,6 +106,7 @@ export function ChartProvider({ children }: { children: ReactNode }) {
   const listeners = useRef(new Set<() => void>());
   const front = useRef(-1);
   const [settled, setSettled] = useState(false);
+  const [projectsIn, setProjectsIn] = useState(false);
   const zoom = useRef<ChartState['zoom']>({
     near: false, lent: false, away: false, trace: () => [], back: null,
     unfold: () => false, unfolded: false, onUnfold: null,
@@ -165,7 +169,7 @@ export function ChartProvider({ children }: { children: ReactNode }) {
         if (!live) return;
         setLoadFailed(false);
         setReport(body);
-        if (!body.swells) next = 5_000;
+        if (!body.swells) next = 1_000;
       } catch {
         if (live) setLoadFailed(true);
         next = 60_000;
@@ -189,9 +193,9 @@ export function ChartProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       report, loadFailed, known, swells: report?.swells ?? NONE, offset, focus, layout, setLayout, front, settled,
-      zoom, ...controls,
+      projectsIn, setProjectsIn, zoom, ...controls,
     }),
-    [report, loadFailed, known, layout, settled, zoom, controls],
+    [report, loadFailed, known, layout, settled, projectsIn, zoom, controls],
   );
   return <ChartContext.Provider value={value}>{children}</ChartContext.Provider>;
 }

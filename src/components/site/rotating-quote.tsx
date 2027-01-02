@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Shuffle } from 'lucide-react';
 
 import { QUOTES } from '@/data/quotes';
+import { useType } from '@/hooks/use-type';
 import { idleMarkup, scramble } from '@/lib/scramble';
 
 /** Long enough to read the short ones twice, and more for the long ones, ms */
@@ -75,6 +76,7 @@ export function RotatingQuote() {
 
 function Decoded({ text }: { text: string }) {
   const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => scramble(ref.current!, text, { duration: 1200 }), [text]);
+  const typed = useType('JetBrains Mono');
+  useEffect(() => (typed ? scramble(ref.current!, text, { duration: 1200 }) : undefined), [typed, text]);
   return <span ref={ref} dangerouslySetInnerHTML={{ __html: idleMarkup(text) }} />;
 }

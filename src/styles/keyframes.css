@@ -43,6 +43,16 @@
   to { translate: var(--to); opacity: 0; }
 }
 
+/* A picture decoding, next to type that does */
+@keyframes resolve-in {
+  0% { opacity: 0; }
+  14% { opacity: 0.8; }
+  22% { opacity: 0.2; }
+  40% { opacity: 1; }
+  50% { opacity: 0.45; }
+  64%, 100% { opacity: 1; }
+}
+
 /* Desktop project network */
 @keyframes edge-flow {
   to { stroke-dashoffset: -20; }
