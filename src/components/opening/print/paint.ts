@@ -197,6 +197,18 @@ void main() {
     s.canvas.width = Math.round(w * dpr);
     s.canvas.height = Math.round(h * dpr);
 
+    // Under way before anything else, since it takes the longest
+    const compile = (kind: number, code: string) => {
+      const shader = gl.createShader(kind)!;
+      gl.shaderSource(shader, code);
+      gl.compileShader(shader);
+      return shader;
+    };
+    const program = gl.createProgram();
+    const parts = [compile(gl.VERTEX_SHADER, VERTEX), compile(gl.FRAGMENT_SHADER, FRAGMENT)];
+    parts.forEach((part) => gl.attachShader(program, part));
+    gl.linkProgram(program);
+
     // ── The type ──
     const face = new FontFace('Print', `url(${font})`);
     try {
@@ -213,16 +225,6 @@ void main() {
     pen.fillStyle = '#fff';
     for (let i = 0; i < 95; i++) pen.fillText(i ? String.fromCharCode(32 + i) : '–', (i % 16 + 0.5) * CW, (Math.floor(i / 16) + 0.74) * CH);
 
-    const compile = (kind: number, code: string) => {
-      const shader = gl.createShader(kind)!;
-      gl.shaderSource(shader, code);
-      gl.compileShader(shader);
-      return shader;
-    };
-    const program = gl.createProgram();
-    const parts = [compile(gl.VERTEX_SHADER, VERTEX), compile(gl.FRAGMENT_SHADER, FRAGMENT)];
-    parts.forEach((part) => gl.attachShader(program, part));
-    gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       console.error(parts.map((part) => gl.getShaderInfoLog(part)).join('\n'), gl.getProgramInfoLog(program));
       return scope.postMessage('failed');
@@ -252,7 +254,7 @@ void main() {
     gl.generateMipmap(gl.TEXTURE_2D);
 
     // ── How big it is set ──
-    const narrow = w < 700;
+    const narrow = Math.min(w, h) < 500;
     const cols = Math.ceil(w / (narrow ? 6.6 : 8.4));
     const cell = [w / cols, narrow ? 13.4 : 16.6];
     const rows = Math.min(128, Math.ceil(h / cell[1]) + 1);
@@ -380,6 +382,7 @@ void main() {
     waiting.forEach(orders);
     if (s.still) draw();
     else tick();
+    scope.postMessage('drawn');
   };
 
   let begin: Start | null = null;

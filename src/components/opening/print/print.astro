@@ -4,7 +4,8 @@
  * there to the map.
  */
 import { boot } from '../boot';
-import font from './jetbrains-mono.woff2?url';
+// In the page with the rest of it: 18 KB, and it would be the one thing to wait for
+import font from './jetbrains-mono.woff2?inline';
 import { paintPrint } from './paint';
 import { entriesOf, written } from './entries';
 ---
@@ -17,7 +18,7 @@ import { entriesOf, written } from './entries';
     set:html={`(function () {
   var painter = window.openingPainter;
   if (!painter || document.documentElement.dataset.take !== 'print') return;
-  painter.postMessage({ font: new URL(${JSON.stringify(font)}, location.href).href });
+  painter.postMessage({ font: ${JSON.stringify(font)} });
   var written = ${written};
   var entriesOf = ${entriesOf};
   // The commits, as soon as they are in and long before the map is

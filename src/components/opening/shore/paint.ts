@@ -331,6 +331,7 @@ void main() {
     };
     if (s.still) draw();
     else tick();
+    scope.postMessage('drawn');
     return (m: Shot) => void (now = m);
   };
 

@@ -93,7 +93,7 @@ export function createPrint(el: HTMLElement, water: Water, reveal: () => void): 
   const { ids, ages: along, ...course } = chart(water, ages);
 
   // ── Which row of type goes to which line ──
-  const narrow = box.width < 700;
+  const narrow = Math.min(box.width, box.height) < 500; // as in paint.ts
   const tall = narrow ? 13.4 : 16.6;
   const taken = new Set<number>();
   const info = new Float32Array(Math.max(1, ids.length) * 4);

@@ -11,3 +11,20 @@ import { paintShore } from './paint';
   <canvas aria-hidden="true"></canvas>
   <script is:inline set:html={boot('shore', paintShore, 2_200_000)} />
 </div>
+
+<style is:global>
+  /* The sea and the sand, until the first wave is drawn over them */
+  #opening [data-for='shore'] {
+    --sea: color-mix(in srgb, var(--swell-far) 9%, var(--background));
+    --sand: color-mix(in srgb, var(--swell-far) 5%, var(--chart-land));
+    background: linear-gradient(174.4deg, var(--sea) 42%, var(--sand) 46%);
+  }
+  [data-theme='warm'] #opening [data-for='shore'] {
+    --sea: color-mix(in srgb, var(--chart-shoal) 32%, var(--background));
+    --sand: var(--chart-land);
+  }
+  [data-loading='out'] #opening [data-for='shore'],
+  html:not([data-loading]) #opening [data-for='shore'] {
+    background: none;
+  }
+</style>

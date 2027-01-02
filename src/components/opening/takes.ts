@@ -13,5 +13,5 @@ export const TAKES: Record<Take, (el: HTMLElement, water: Water, reveal: () => v
 };
 export type Take = 'swell' | 'print' | 'shore' | 'line';
 
-/** Nobody gets to see a picture that is gone sooner than this, ms after the page was asked for */
-export const LEAST: Record<Take, number> = { swell: 1200, print: 1500, shore: 1700, line: 2000 };
+/** Nobody gets to see a picture that is gone sooner than this, ms after it came up */
+export const LEAST: Record<Take, number> = { swell: 1200, print: 1200, shore: 1300, line: 1900 };

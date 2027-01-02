@@ -44,13 +44,70 @@ export function paintLine() {
   const WIDE = 258;
   const JOIN = 6;
 
+  /** Each piece of the line is a box with room for its light. `at` is a point, and how strong the line is there. */
+  const VERTEX = `#version 300 es
+in vec3 a, b;
+uniform vec2 size;
+uniform float room;
+uniform vec3 dot_;   // the pen: where it is and how strong, in place of a piece
+uniform bool pen;
+out vec2 p;
+flat out vec3 from, to;
+void main() {
+  from = pen ? dot_ : a; to = pen ? dot_ : b;
+  vec2 along = to.xy - from.xy;
+  along = length(along) > 0.001 ? normalize(along) : vec2(1.0, 0.0);
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
+  p = mix(from.xy, to.xy, corner.x * 0.5 + 0.5) + room * (corner.x * along + corner.y * vec2(-along.y, along.x));
+  gl_Position = vec4(p / size * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+}`;
+  const FRAGMENT = `#version 300 es
+precision highp float;
+uniform vec2 size;
+uniform float dpr, half_, glow, reach;
+uniform vec3 far, mid, near, white;
+uniform bool pen;
+in vec2 p;
+flat in vec3 from, to;
+out vec4 color;
+void main() {
+  vec2 d = to.xy - from.xy, q = p - from.xy;
+  float t = clamp(dot(q, d) / max(dot(d, d), 1e-6), 0.0, 1.0);
+  float off = length(q - t * d), strong = mix(from.z, to.z, t);
+  float u = clamp(p.x / size.x * 1.08 - 0.04, 0.0, 1.0);
+  vec3 c = pen ? white : u < 0.5 ? mix(far, mid, u * 2.0) : mix(mid, near, u * 2.0 - 1.0);
+  float line = 1.0 - smoothstep(half_ - 0.5 / dpr, half_ + 0.5 / dpr, off);
+  float fall = max(0.0, 1.0 - off / (reach * 3.2));
+  float light = glow * exp(-off / reach) * fall * fall;
+  float alpha = max(line, light) * strong;
+  color = vec4(c * alpha, alpha);
+}`;
+
   const run = (s: Start) => {
-    const ctx = s.canvas.getContext('2d');
-    if (!ctx) return scope.postMessage('failed');
+    const gl = s.canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false, alpha: true });
+    if (!gl) return scope.postMessage('failed');
     const { w, h, dpr } = s;
     s.canvas.width = Math.round(w * dpr);
     s.canvas.height = Math.round(h * dpr);
-    ctx.lineCap = ctx.lineJoin = 'round';
+    const compile = (kind: number, code: string) => {
+      const shader = gl.createShader(kind)!;
+      gl.shaderSource(shader, code);
+      gl.compileShader(shader);
+      return shader;
+    };
+    const program = gl.createProgram();
+    const shaders = [compile(gl.VERTEX_SHADER, VERTEX), compile(gl.FRAGMENT_SHADER, FRAGMENT)];
+    shaders.forEach((shader) => gl.attachShader(program, shader));
+    ['a', 'b'].forEach((name, i) => gl.bindAttribLocation(program, i, name));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.error(shaders.map((shader) => gl.getShaderInfoLog(shader)).join('\n'));
+      return scope.postMessage('failed');
+    }
+    gl.useProgram(program);
+    gl.viewport(0, 0, s.canvas.width, s.canvas.height);
+    gl.enable(gl.BLEND);
+    const u = (name: string) => gl.getUniformLocation(program, name);
 
     // ── The line at rest, as points the same way apart ──
     const size = Math.min((w * 0.7) / WIDE, (h * 0.34) / 100, 2.3);
@@ -75,7 +132,7 @@ export function paintLine() {
     const far = [0];
     for (let i = 1; i < raw.length; i++) far.push(far[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
     const long = far.at(-1)!;
-    const N = Math.round(Math.min(1600, long / 2));
+    const N = Math.round(Math.min(900, long / 3));
     const [a0, a1] = join.map((i) => Math.round((far[i] / long) * (N - 1)));
     const X = new Float32Array(N), Y = new Float32Array(N);
     for (let i = 0, j = 1; i < N; i++) {
@@ -102,25 +159,27 @@ export function paintLine() {
       return -tall * set * (0.62 + 0.38 * off) * (Math.sin(a) + 0.24 * Math.sin(2 * a + 0.5) + 0.2 * Math.sin(a * 2.7 - t * 0.9));
     };
 
-    const css = (c: number[], a = 1) => `rgba(${c.map((v) => Math.round(v * 255)).join(',')},${a})`;
-    const sunset = (a: number) => {
-      const g = ctx.createLinearGradient(w * 0.04, 0, w * 0.96, 0);
-      g.addColorStop(0, css(s.ink['swell-far'], a));
-      g.addColorStop(0.5, css(s.ink['swell-mid'], a));
-      g.addColorStop(1, css(s.ink['swell-near'], a));
-      return g;
-    };
     const LINE = w < 700 ? 3 : 3.6;
-    const looks: [number, string | CanvasGradient][] = [[LINE, sunset(1)]];
-    // Light is a stack of strokes, each wider and fainter than the one before
-    if (!s.warm) for (let i = 1; i <= 9; i++) looks.unshift([LINE * (1 + 0.95 * i), sunset(0.052 * Math.exp(-i / 5))]);
+    const REACH = 7;
+    gl.uniform2f(u('size'), w, h);
+    gl.uniform1f(u('dpr'), dpr);
+    for (const [name, color] of [['far', 'swell-far'], ['mid', 'swell-mid'], ['near', 'swell-near']] as const) gl.uniform3f(u(name), ...s.ink[color]);
+    gl.uniform3f(u('white'), ...(s.warm ? s.ink.text : ([1, 1, 1] as [number, number, number])));
+    const [pen, dot_, half, glow, reach, room] = ['pen', 'dot_', 'half_', 'glow', 'reach', 'room'].map(u);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, N * 12, gl.DYNAMIC_DRAW);
+    for (const i of [0, 1]) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 12, 12 * i);
+      gl.vertexAttribDivisor(i, 1);
+    }
 
     const began = performance.timeOrigin + performance.now();
     /** How long the pen takes, s. It is quick over the water and slower in the letters. */
     const WRITE = 1.5;
     let coast: { coast: Float32Array; from: number; apart: number } | null = null;
     let now = { ms: -1, zoom: 1, x: 0, y: 0 };
-    const at = new Float32Array(N * 2);
+    const at = new Float32Array(N * 3);
     const shore = (x: number) => {
       const { coast: down, from, apart } = coast!;
       const i = Math.max(0, Math.min(down.length - 1.001, (x - from) / apart));
@@ -130,9 +189,10 @@ export function paintLine() {
     const draw = () => {
       const t = s.still ? 4 : (performance.timeOrigin + performance.now() - began) / 1000;
       const wrote = s.still ? 1 : Math.min(1, t / WRITE);
-      const pen = wrote < 1 ? 0.5 - 0.5 * Math.cos(Math.PI * wrote ** 0.9) : 1;
-      const last = Math.max(1, Math.floor(pen * (N - 1)));
+      const done = wrote < 1 ? 0.5 - 0.5 * Math.cos(Math.PI * wrote ** 0.9) : 1;
+      const last = Math.max(1, Math.floor(done * (N - 1)));
       const landing = coast && now.ms >= 0;
+      const thin = landing ? 0.38 + 0.62 * ramp(200, 800, now.ms) : 0.38;
       for (let i = 0; i < N; i++) {
         let x = X[i], y = Y[i] + swell(X[i], t);
         if (landing) {
@@ -147,47 +207,35 @@ export function paintLine() {
           x += (tx - x) * e;
           y += (ty - y) * e;
         }
-        at[2 * i] = x;
-        at[2 * i + 1] = y;
+        at[3 * i] = x;
+        at[3 * i + 1] = y;
+        at[3 * i + 2] = i > a0 && i < a1 ? thin : 1;
       }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
       const settled = landing ? ramp(700, 1500, now.ms) : 0;
-      /** From one point to another of what is drawn so far */
-      const stretch = (from: number, to: number) => {
-        const path = new Path2D();
-        for (let i = from; i <= Math.min(to, last); i++) path.lineTo(at[2 * i], at[2 * i + 1]);
-        return path;
-      };
-      const thin = landing ? 0.38 + 0.62 * ramp(200, 800, now.ms) : 0.38;
-      const parts: [Path2D, number][] =
-        thin < 1 ? [[stretch(0, a0), 1], [stretch(a0, a1), thin], [stretch(a1, N - 1), 1]] : [[stretch(0, N - 1), 1]];
-      for (const [width, color] of looks) {
-        const glow = width > LINE;
-        ctx.lineWidth = glow ? width : width + (1.3 - width) * settled;
-        ctx.lineCap = glow ? 'butt' : 'round';
-        ctx.strokeStyle = color;
-        for (const [path, alpha] of parts) {
-          ctx.globalAlpha = alpha * (glow ? 1 - settled : 1);
-          ctx.stroke(path);
-        }
-      }
-      ctx.globalAlpha = 1;
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      // The brightest piece counts wherever they meet, so it is one line and not a chain
+      gl.blendEquation(gl.MAX);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, at);
+      gl.uniform1i(pen, 0);
+      gl.uniform1f(half, (LINE + (1.3 - LINE) * settled) / 2);
+      gl.uniform1f(glow, s.warm ? 0 : 0.34 * (1 - settled));
+      gl.uniform1f(reach, REACH);
+      gl.uniform1f(room, s.warm ? LINE : REACH * 3.2);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, last);
 
       // ── The pen, and after it whatever rides along ──
       const dot = (i: number, r: number, a: number) => {
-        const [x, y] = [at[2 * i], at[2 * i + 1]];
-        if (!s.warm) {
-          const halo = ctx.createRadialGradient(x, y, 0, x, y, r * 6);
-          halo.addColorStop(0, `rgba(255,255,255,${0.34 * a})`);
-          halo.addColorStop(1, 'rgba(255,255,255,0)');
-          ctx.fillStyle = halo;
-          ctx.fillRect(x - r * 6, y - r * 6, r * 12, r * 12);
-        }
-        ctx.fillStyle = css(s.warm ? s.ink.text : [1, 1, 1], a);
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, 7);
-        ctx.fill();
+        gl.blendEquation(gl.FUNC_ADD);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.uniform1i(pen, 1);
+        gl.uniform3f(dot_, at[3 * i], at[3 * i + 1], a);
+        gl.uniform1f(half, r);
+        gl.uniform1f(glow, s.warm ? 0 : 0.5);
+        gl.uniform1f(reach, r * 2.1);
+        gl.uniform1f(room, r * 6.8);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
       };
       if (s.still) return;
       if (wrote < 1) dot(last, LINE * 1.35, 1);
@@ -202,6 +250,7 @@ export function paintLine() {
     };
     if (s.still) draw();
     else tick();
+    scope.postMessage('drawn');
     return (m: Order) => {
       if ('coast' in m) coast = m;
       else if ('ms' in m) now = m;

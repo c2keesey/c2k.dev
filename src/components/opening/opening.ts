@@ -65,8 +65,9 @@ const take = () => page().dataset.take as Take;
 export function isReady(filled: boolean): boolean {
   const now = performance.now();
   const typed = now > TYPE || [...document.fonts].some((f) => f.family.includes('Satoshi') && f.status === 'loaded');
-  const held = Number(page().dataset.held ?? 0);
-  return now > Math.max(ALL, held) || (now > Math.max(LEAST[take()], held) && filled && typed);
+  const { drawn = 0, held = 0 } = page().dataset;
+  const seen = Math.max(Number(drawn) + LEAST[take()], Number(held));
+  return now > Math.max(ALL, seen) || (now > seen && filled && typed);
 }
 
 /** Take the opening picture away without the way to the map */

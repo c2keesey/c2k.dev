@@ -40,7 +40,13 @@ function start(take: string, paint: string, colors: readonly string[], most: num
     const [w, h] = [window.innerWidth, window.innerHeight];
     const worker = new Worker(URL.createObjectURL(new Blob([`(${paint})()`], { type: 'text/javascript' })));
     worker.onerror = fail;
-    worker.onmessage = (e) => e.data === 'failed' && fail();
+    // One that says nothing for this long is not going to draw
+    const late = setTimeout(fail, 2500);
+    worker.onmessage = (e) => {
+      clearTimeout(late);
+      if (e.data === 'failed') fail();
+      else root.dataset.drawn = String(Math.round(performance.now()));
+    };
     const off = canvas.transferControlToOffscreen();
     worker.postMessage(
       {
