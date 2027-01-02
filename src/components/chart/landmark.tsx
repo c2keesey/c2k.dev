@@ -153,7 +153,10 @@ export function Landmark({
           <span className="block transition-opacity group-data-[state=open]/landmark:opacity-0">
             <span
               style={{ height: POINT.y - RISE + 0.5 }}
-              className="flex items-end gap-1.5 border-b border-(--chart-coast) pr-1.5 pl-0.5 transition-[border-color] group-hover/landmark:border-foreground"
+              className={cn(
+                'flex items-end gap-1.5 border-b pr-1.5 pl-0.5 transition-[border-color] group-hover/landmark:border-foreground',
+                typed ? 'border-(--chart-coast)' : 'border-transparent',
+              )}
             >
               <span data-ready={typed} className="resolves origin-bottom transition-[scale] duration-300 ease-snap *:block group-hover/landmark:scale-115">
                 {symbol}

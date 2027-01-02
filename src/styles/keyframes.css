@@ -45,7 +45,7 @@
 
 /* A picture decoding, next to type that does */
 @keyframes resolve-in {
-  0% { opacity: 0.12; }
+  0% { opacity: 0; }
   14% { opacity: 0.8; }
   22% { opacity: 0.2; }
   40% { opacity: 1; }

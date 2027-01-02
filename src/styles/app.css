@@ -419,9 +419,26 @@
   opacity: 0.3;
 }
 
+/* As the page opens, what is waiting is in glyphs and not in dashes (components/chart/cover.ts) */
+[data-covered] .scramble-idle {
+  opacity: 0.3;
+  /* They are there before the page's own type is, and would go out while that comes in */
+  font-family: Menlo, Consolas, 'DejaVu Sans Mono', monospace;
+}
+[data-covered] .scramble-stand[data-idle]::after {
+  font-family: -apple-system, system-ui, sans-serif;
+  font-size: 1em;
+  opacity: 0.28;
+}
+[data-covered] .scramble-idle[data-lit],
+[data-covered] .scramble-stand[data-lit]::after {
+  @apply text-sunset;
+  opacity: 1;
+}
+
 /* A picture next to type that decodes: it flickers in with it, after `--at` */
 @utility resolves {
-  opacity: 0.12;
+  opacity: 0;
   &[data-ready='true'] {
     animation: resolve-in 0.6s step-end var(--at, 0ms) both;
   }

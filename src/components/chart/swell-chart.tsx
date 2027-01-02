@@ -201,10 +201,10 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
     };
   }, [root]);
 
-  // Lay the chart out around what is on it, and again whenever the map changes size. What the
-  // buoys say comes first: solving for the usual swell and then again for theirs would jump.
+  // Lay the chart out around what is on it, and again whenever the map changes size. What is
+  // printed needs nothing else. The swell waits for what the buoys say: solving for the usual
+  // one and then again for theirs would jump.
   useEffect(() => {
-    if (!known) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
     let last = '';
@@ -214,7 +214,8 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       const key = JSON.stringify(m);
       if (key === last) return;
       last = key;
-      setGround(m);
+      setGround((was) => (was && JSON.stringify(was) === key ? was : m));
+      if (!known) return;
       const field = await solve({ frame: m.frame, from, period });
       if (live && key === last) setLayout({ ...m, field });
     };

@@ -63,7 +63,7 @@ function SpotMark({ spot, ready, surf, children }: { spot: Spot; ready: boolean;
     <div data-spot={spot.id} style={placeAt(spot.lat, spot.lon)} className="on-map size-0">
       <span data-ready={ready} className="resolves absolute -top-[3px] -left-[3px] size-1.5 rounded-full border border-orange bg-background" />
       {main && (
-        <svg aria-hidden="true" className="absolute size-px overflow-visible">
+        <svg aria-hidden="true" data-ready={ready} className="resolves absolute size-px overflow-visible">
           <path d="M0 4V44L10 54H130" fill="none" stroke="var(--chart-coast)" />
         </svg>
       )}

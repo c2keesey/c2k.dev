@@ -156,7 +156,7 @@ export function WebMark() {
         style={{ left: PAD.left + EDGE.x, top: PAD.top + EDGE.y }}
         className="absolute size-0 font-mono text-[0.65rem] text-fg-tertiary transition-colors group-hover/mark:text-foreground"
       >
-        <svg aria-hidden="true" className="absolute size-px overflow-visible">
+        <svg aria-hidden="true" data-ready={ready} className="resolves absolute size-px overflow-visible">
           <path
             d="M0 0L14 14H86"
             fill="none"
