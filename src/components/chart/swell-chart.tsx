@@ -1,13 +1,13 @@
-import { useContext, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 
 import { PanelContext } from '@/components/site/scramble';
-import { ageOf, DAY, rounds, TRAVEL, type Swell } from '@/lib/voyage';
+import { ageOf, BAY, DAY, rounds, TRAVEL, type Swell } from '@/lib/voyage';
 import { isWarmTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { reducedMotion, useChart } from './chart-state';
 import { readField, readTime, type Field } from './field';
 import {
-  contours, fathoms, frameOf, fromLatLon, GROUND, lakes, soundings, toMatrix, toPage, toPath, within,
+  contours, fathoms, frameOf, fromLatLon, GROUND, lakes, soundings, toGround, toMatrix, toPage, toPath, within,
   type Frame, type Rect,
 } from './frame';
 import { createLabels } from './labels';
@@ -15,6 +15,7 @@ import { PLACES, type Place } from './places';
 import { CALM, createRipples } from './ripple';
 import { solve } from './solver';
 import { traceLines } from './trace';
+import { SLACK } from './use-pan';
 import { createWater, LIT, type Water } from './water';
 
 const FATHOMS = Object.entries(fathoms).map(([fm, lines]) => ({ fm: Number(fm), d: toPath(lines) }));
@@ -156,7 +157,10 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
   /** The bottom comes up behind the first front, and stays */
   const floor = useRef(-1);
   /** Where the pointer is in the window, and when it last moved */
-  const pointer = useRef<{ x: number; y: number; at: number; touch: boolean } | null>(null);
+  const pointer = useRef<{ x: number; y: number; at: number } | null>(null);
+  /** The float: put on the water by a tap, and every swell that passes it is named. On the ground, so it stays put. */
+  const afloat = useRef<[number, number] | null>(null);
+  const float = useRef<HTMLDivElement>(null);
   /** Seconds the sea has been moving. It holds still while its lines are away, so they come
       back to where they left. */
   const sea = useRef(0);
@@ -251,19 +255,23 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
     let on = -1;
     let left = 0;
     const lights = new Map<number, number>();
+    /** One is on its way up or down, so every frame counts */
+    let turning = false;
     const lit = new Float32Array(LIT * 2);
     const point = (now: number, seconds: number) => {
       const p = pointer.current;
       // Nothing is being asked about while the map is dragged, or once the pointer has gone idle
       const asking = p && !port.dataset.dragging && performance.now() - p.at < IDLE;
       const corner = port.getBoundingClientRect();
-      const at = asking && {
-        x: p.x - corner.x + port.scrollLeft, y: p.y - corner.y + port.scrollTop, touch: p.touch,
-      };
+      // The pointer comes first, and then the float
+      const spot = afloat.current && toPage(frame, ...afloat.current);
+      const at = asking
+        ? { x: p.x - corner.x + port.scrollLeft, y: p.y - corner.y + port.scrollTop, above: false }
+        : spot && { x: spot[0], y: spot[1], above: true };
       let near = -1;
       if (at) {
         const [t, depth, grad] = readField(field, at.x, at.y);
-        const reach = at.touch ? 22 : 11;
+        const reach = at.above ? 14 : 11;
         /** How far off a swell's line is, px. The one already lit is let go of last. */
         const off = (i: number) =>
           Math.abs(ageOf(swells[i].at, now) / TRAVEL - t) / grad - (i === on ? 5 : 0);
@@ -283,17 +291,28 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
         if (on >= 0) setNamed(swells[on]);
       }
       if (on >= 0 && !lights.has(on)) lights.set(on, 0);
+      turning = false;
       for (const [i, light] of lights) {
         const now = ease(light, i === on ? 1 : 0, seconds, i === on ? 0.1 : 0.22);
         if (now === 0 && i !== on) lights.delete(i);
         else lights.set(i, now);
+        turning ||= now < 1;
       }
       lit.fill(-1);
       [...lights].sort((a, b) => b[1] - a[1]).slice(0, LIT).forEach((l, i) => lit.set(l, i * 2));
       const box = tag.current;
       if (box) {
-        box.style.opacity = on >= 0 && at ? '1' : '0';
-        if (at) placeTag(box, at, port);
+        // The float may have been left behind, and its tag with it
+        const seen = at && at.x > port.scrollLeft && at.x < port.scrollLeft + port.clientWidth
+          && at.y > port.scrollTop && at.y < port.scrollTop + port.clientHeight;
+        box.style.opacity = on >= 0 && seen ? '1' : '0';
+        if (seen) placeTag(box, at, port);
+      }
+      const mark = float.current;
+      if (mark && spot) {
+        mark.style.transform = `translate(${spot[0]}px, ${spot[1]}px)`;
+        // It rides up as a swell goes under it
+        mark.style.setProperty('--lift', String(at && at.above && on >= 0 ? (lights.get(on) ?? 0) : 0));
       }
     };
 
@@ -370,7 +389,7 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       // Anyone who goes to the web before they are all in finds them there on the way back
       if (zoom.lent && front.current < Infinity) land();
       const gone = Math.min(100, time - last);
-      const lively = !zoom.lent && (front.current < Infinity || ripples.lively || lights.size > 0);
+      const lively = !zoom.lent && (front.current < Infinity || ripples.lively || turning);
       const due = lively || zoom.lent !== lent || gone > 30;
       if (due && !zoom.away) {
         if (last && !zoom.lent && !waking) pass(gone);
@@ -395,7 +414,12 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
 
     const redraw = () => draw(1);
     const unsubscribe = still ? subscribe(redraw) : undefined;
-    if (still) port.addEventListener('scroll', redraw);
+    // A tap is heard by the page after it is by the map
+    const redrawSoon = () => requestAnimationFrame(redraw);
+    if (still) {
+      port.addEventListener('scroll', redraw);
+      port.addEventListener('click', redrawSoon);
+    }
     const theme = new MutationObserver(() => {
       water?.setInk(inkFromTheme());
       if (still) redraw();
@@ -406,15 +430,39 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       cancelAnimationFrame(raf);
       unsubscribe?.();
       port.removeEventListener('scroll', redraw);
+      port.removeEventListener('click', redrawSoon);
       theme.disconnect();
       document.removeEventListener('visibilitychange', start);
     };
   }, [root, water, layout, swells, repos, period, active, offset, focus, front, arrive, land, zoom, pass, subscribe]);
 
   const move = (e: PointerEvent) => {
-    pointer.current = {
-      x: e.clientX, y: e.clientY, at: performance.now(), touch: e.pointerType === 'touch',
-    };
+    pointer.current = { x: e.clientX, y: e.clientY, at: performance.now() };
+  };
+
+  /** Put the float where the water was tapped. Tapped itself, or on land, it is taken in. */
+  const pressed = useRef({ x: 0, y: 0 });
+  const tap = (e: MouseEvent) => {
+    // Letting go of the map after a drag is a click as well
+    if (!layout || Math.hypot(e.clientX - pressed.current.x, e.clientY - pressed.current.y) > SLACK) return;
+    const { frame, field } = layout;
+    const map = root.current!.getBoundingClientRect();
+    const [x, y] = [e.clientX - map.x, e.clientY - map.y];
+    const [t, depth] = readField(field, x, y);
+    const wet = depth > 0.5 && t > 0 && t < BAY[1];
+    const was = afloat.current && toPage(frame, ...afloat.current);
+    const again = was && Math.hypot(was[0] - x, was[1] - y) < 16;
+    afloat.current = wet && !again ? toGround(frame, x, y) : null;
+    const mark = float.current!;
+    mark.dataset.afloat = String(afloat.current !== null);
+    if (!afloat.current) return;
+    mark.style.transform = `translate(${x}px, ${y}px)`;
+    const inks = ['var(--swell-far)', 'var(--swell-mid)', 'var(--swell-near)'];
+    const along = Math.min(1.999, 2 * t);
+    const [a, b] = inks.slice(Math.floor(along));
+    mark.style.color = `color-mix(in oklab, ${b} ${Math.round(100 * (along % 1))}%, ${a})`;
+    // Drops in again wherever it goes
+    for (const part of mark.children) part.getAnimations().forEach((a) => (a.cancel(), a.play()));
   };
 
   return (
@@ -423,7 +471,8 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       className="absolute inset-0 overflow-hidden"
       onPointerMove={(e) => e.pointerType === 'mouse' && move(e)}
       onPointerLeave={(e) => e.pointerType === 'mouse' && (pointer.current = null)}
-      onClick={(e) => move(e as unknown as PointerEvent)}
+      onPointerDown={(e) => (pressed.current = { x: e.clientX, y: e.clientY })}
+      onClick={tap}
     >
       {ground && <Seabed layout={ground} />}
       <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 size-full" />
@@ -432,6 +481,15 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       </svg>
       <Land />
       {ground && <Ashore layout={ground} />}
+      <div
+        ref={float}
+        data-slot="float"
+        aria-hidden="true"
+        className="group/float pointer-events-none absolute top-0 left-0 z-10 size-0 opacity-0 transition-opacity duration-200 data-[afloat=true]:opacity-100"
+      >
+        <span className="absolute -top-[7px] -left-[7px] size-3.5 animate-in rounded-full border border-current opacity-[calc(0.45+0.55*var(--lift,0))] duration-500 ease-snap zoom-in-300 fade-in-0 scale-[calc(1+0.35*var(--lift,0))] motion-reduce:animate-none" />
+        <span className="absolute -top-[2.5px] -left-[2.5px] size-[5px] animate-in rounded-full bg-foreground shadow-[0_0_0_1.5px_var(--background)] duration-300 ease-snap zoom-in-0 translate-y-[calc(-2.5px*var(--lift,0))] motion-reduce:animate-none" />
+      </div>
       <div
         ref={tag}
         className="pointer-events-none absolute top-0 left-0 z-10 rounded-md border border-popover-border bg-popover px-2.5 py-1 font-mono text-[0.7rem] whitespace-nowrap text-fg-secondary opacity-0 transition-opacity duration-200"
@@ -451,14 +509,14 @@ const commits = (n: number) => `${n} commit${n === 1 ? '' : 's'}`;
 const when = (ms: number) =>
   new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric' });
 
-/** Beside the pointer, on whichever side has room */
-function placeTag(tag: HTMLElement, { x, y, touch }: { x: number; y: number; touch: boolean }, port: HTMLElement) {
+/** Beside the pointer, on whichever side has room, or above the float */
+function placeTag(tag: HTMLElement, { x, y, above }: { x: number; y: number; above: boolean }, port: HTMLElement) {
   const { offsetWidth: w, offsetHeight: h } = tag;
   const right = port.scrollLeft + port.clientWidth;
-  const left = touch
+  const left = above
     ? Math.max(port.scrollLeft + 8, Math.min(right - w - 8, x - w / 2))
     : x + 14 + w > right - 8 ? x - 14 - w : x + 14;
-  tag.style.transform = `translate(${left}px, ${touch ? y - h - 22 : y - h / 2}px)`;
+  tag.style.transform = `translate(${left}px, ${above ? y - h - 14 : y - h / 2}px)`;
 }
 
 /** Depth lines and soundings: printed under the swell */

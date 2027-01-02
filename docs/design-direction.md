@@ -175,6 +175,13 @@ On the Berkeley card with the processor sorting (2027-01-01):
 On the diagram:
 > "That is replacing the sorting animation, right?"
 
+### Legend, quotes and the water (2027-01-01)
+> "Move the legend to the top left."
+
+> "How else can we make the quotes be more readable over the topo lines?"
+
+> "add a feature where when you tap in the ocean, right, I think the current behavior is that there's like the location, and as the waves pass it, it shows what commit it is. But let's add a little like buoy indicator that's what's being displayed when the waves pass it. It should just be really small. It doesn't actually need to look like a buoy, and it should be on theme."
+
 ### Lightning Cloud, and a design system (2027-01-01)
 > "I want to redo the lightning animation so that it more fits the actual thing."
 

@@ -30,13 +30,13 @@ function useLifted(corner: RefObject<HTMLElement | null>) {
     const start = () => {
       watch?.disconnect();
       inside.clear();
-      const [left, top] = [port.clientWidth - el.offsetWidth, port.clientHeight - el.offsetHeight];
+      const [right, bottom] = [port.clientWidth - el.offsetWidth, port.clientHeight - el.offsetHeight];
       watch = new IntersectionObserver(
         (entries) => {
           for (const { target, isIntersecting } of entries) inside[isIntersecting ? 'add' : 'delete'](target);
           setLifted(inside.size > 0);
         },
-        { root: port, rootMargin: `${-Math.max(0, top)}px 0px 0px ${-Math.max(0, left)}px` },
+        { root: port, rootMargin: `0px ${-Math.max(0, right)}px ${-Math.max(0, bottom)}px 0px` },
       );
       port.querySelectorAll(UNDER).forEach((under) => watch!.observe(under));
     };
@@ -77,13 +77,17 @@ export function Legend() {
       <input id="legend" type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} className="peer sr-only xl:hidden" />
       <label
         htmlFor="legend"
-        className="pointer-events-auto absolute right-4 bottom-3 cursor-pointer p-2 peer-checked:text-fg-secondary peer-focus-visible:outline-1 peer-focus-visible:outline-purple xl:hidden"
+        className="pointer-events-auto absolute top-3 left-2 cursor-pointer p-2 halo peer-checked:text-fg-secondary peer-focus-visible:outline-1 peer-focus-visible:outline-purple xl:hidden"
       >
         Legend
       </label>
-      <ul className="relative grid gap-[0.55rem] py-6 pr-7 pl-16 transition-opacity duration-300 max-xl:invisible max-xl:pb-12 max-xl:opacity-0 max-xl:peer-checked:visible max-xl:peer-checked:opacity-100 max-xl:text-fg-tertiary">
+      <ul className="relative grid gap-[0.55rem] py-6 pr-16 pl-7 transition-opacity duration-300 max-xl:invisible max-xl:pt-14 max-xl:pl-4 max-xl:opacity-0 max-xl:peer-checked:visible max-xl:peer-checked:opacity-100 max-xl:text-fg-tertiary">
         <Entry name="My git commits, a week to shore">
           <path d="M-11 3Q-3 -4 11 1" stroke="var(--swell-mid)" strokeWidth="1.6" strokeLinecap="round" />
+        </Entry>
+        <Entry name="Tap the water to name them">
+          <circle r="5" stroke="var(--swell-mid)" strokeOpacity="0.6" />
+          <circle r="2" fill="var(--foreground)" />
         </Entry>
         <Entry name="My projects">
           <Web />
@@ -126,7 +130,7 @@ function Fog() {
   return (
     <div
       style={{ mask: `url("${fog}") 0 0 / 100% 100% no-repeat` }}
-      className="absolute -top-20 right-0 bottom-[calc(-1*var(--dock,0px))] -left-24 bg-background opacity-92 transition-opacity duration-300 max-xl:opacity-0 max-xl:group-has-checked/legend:opacity-98"
+      className="absolute top-0 -right-24 -bottom-20 left-0 rotate-180 bg-background opacity-92 transition-opacity duration-300 max-xl:opacity-0 max-xl:group-has-checked/legend:opacity-98"
     />
   );
 }

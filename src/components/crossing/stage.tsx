@@ -43,7 +43,7 @@ export function Stage({
   web,
 }: {
   water: ReactNode;
-  /** In front of the water, at the bottom right of the window however the map is dragged */
+  /** In front of the water, at the top left of the window however the map is dragged */
   corner: ReactNode;
   web: (state: WebState) => ReactNode;
 }) {
@@ -132,7 +132,7 @@ export function Stage({
       </div>
       <div
         inert={inWeb}
-        className="pointer-events-none absolute right-0 bottom-(--dock,0px) transition-opacity duration-300 group-data-[held]/stage:opacity-0 group-data-[phase=in]/stage:opacity-0 group-data-[phase=out]/stage:opacity-0 group-data-[phase=web]/stage:invisible group-data-[phase=web]/stage:opacity-0"
+        className="pointer-events-none absolute top-0 left-0 transition-opacity duration-300 group-data-[held]/stage:opacity-0 group-data-[phase=in]/stage:opacity-0 group-data-[phase=out]/stage:opacity-0 group-data-[phase=web]/stage:invisible group-data-[phase=web]/stage:opacity-0"
       >
         {corner}
       </div>
