@@ -1,5 +1,5 @@
 import { readTime, type Field } from '@/components/chart/field';
-import { CRESTS, DECODE, FROM, GLYPHS, SLIDE, TO } from './close-up';
+import { DECODE, FROM, GLYPHS, SLIDE, TO } from './close-up';
 
 /**
  * From the swell close up (opening.astro) out to the map. Each wave on the opening picture moves
@@ -191,15 +191,14 @@ export function createOpening(water: Water, reveal: () => void): Opening | null 
   /** How far down the window a line is, in the middle */
   const place = (t: number, zoom: number) => corner.y + spot.y + ((t - t0) / down) * zoom + slope * middle * (1 - zoom / spot.zoom);
 
-
   // ── The waves on the opening picture ──
-  const crests = [...el.querySelectorAll<HTMLElement>('[data-part=crest]')].map((crest, i) => {
+  const crests = [...el.querySelectorAll<HTMLElement>('[data-part=crest]')].map((crest) => {
     const [run] = crest.getAnimations();
     const { duration, delay } = run.effect!.getComputedTiming();
     const along = ((((Number(run.currentTime) - Number(delay)) / Number(duration)) % 1) + 1) % 1;
     // They keep the color they have
     for (const ink of crest.children) ink.getAnimations().forEach((a) => a.pause());
-    return { el: crest, run, y: mix(FROM, TO, along) * H, speed: ((TO - FROM) * H) / Number(duration), weight: CRESTS[i].weight };
+    return { el: crest, run, y: mix(FROM, TO, along) * H, speed: ((TO - FROM) * H) / Number(duration) };
   });
   crests.sort((a, b) => a.y - b.y);
   const seen = lines()
