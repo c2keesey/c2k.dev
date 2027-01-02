@@ -173,7 +173,7 @@ Astro serves one page, and the page is one React app (`src/components/site/site-
 - `src/data/projects.ts`: every project and connection, for both the desktop map and the mobile stack. Edit project text only here. A build too small for a card of its own goes in `SMALL`, and shares the Small Projects card.
 - `src/styles/app.css`: colors, fonts and radii. The theme is dark by default, and `data-theme="warm"` on `<html>` is the light one (`warm:` variant): a printed sea chart, white deep water, blue shoals, buff land and blue-black ink.
 - On the map, place names are Inter, italic on water. The quote, the legend and live readings are mono. A long quote is set smaller, to stay off the coast.
-- A color picked to glow on black does not read on white. `toInk` and `inkOf` (`src/lib/network.ts`) take it down to one that does, and `ShowcaseShell` does it for `--tint`. Faint tints and hairlines go through `calc(0.15*var(--press))`, which is heavier in the light theme. What makes its own light (a terminal, an LED panel) gets `data-lit` and stays dark on both.
+- A color picked to glow on black does not read on white. `toInk` and `inkOf` (`src/lib/network.ts`) take it down to one that does, and `ShowcaseShell` does it for `--tint`. Faint tints and hairlines go through `calc(0.15*var(--press))`, which is heavier in the light theme. What makes its own light (an LED panel, a video) gets `data-lit` and stays dark on both. The terminal in Dotfiles follows the theme, as Chris's own does.
 - `scripts/parity/`: compares a build with the pre-shadcn site, element by element. Useful until the swap, then it can go.
 
 Check types with `bun run typecheck`.

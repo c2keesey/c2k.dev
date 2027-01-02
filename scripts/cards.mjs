@@ -3,6 +3,8 @@
 //
 //   C2K_ENV=production bun run build && PORT=5371 HOST=127.0.0.1 node dist/server/entry.mjs &
 //   node scripts/cards.mjs http://127.0.0.1:5371 <out dir> flux corne ...      [WAIT=6000]
+//
+// `school` and `company` are the two that open on the water instead.
 import { chromium } from 'playwright';
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -58,12 +60,16 @@ for (const id of ids) {
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
       await page.addInitScript((t) => localStorage.setItem('c2k-theme', t), theme);
-      await page.goto(`${base}/projects`);
-      const node = page.locator(`[data-slot=${phone ? 'project-card' : 'project-node'}][data-project="${id}"]`);
+      const onWater = id === 'school' || id === 'company';
+      await page.goto(onWater ? base : `${base}/projects`);
+      const node = onWater
+        ? page.locator(`[data-slot=${id}]`)
+        : page.locator(`[data-slot=${phone ? 'project-card' : 'project-node'}][data-project="${id}"]`);
       await node.waitFor();
       await page.waitForTimeout(2200);
-      for (let i = 0; i < 2; i++) {
-        if (phone) await node.click({ position: { x: 40, y: 15 } });
+      for (let i = 0; i < (onWater ? 1 : 2); i++) {
+        if (onWater) await node.evaluate((el) => el.click());
+        else if (phone) await node.click({ position: { x: 40, y: 15 } });
         else {
           await node.focus();
           await page.keyboard.press('Enter');
@@ -71,7 +77,11 @@ for (const id of ids) {
         await page.waitForTimeout(700);
       }
       await page.waitForTimeout(wait);
-      const card = phone ? node : page.locator('[data-slot=dialog-scroll] [data-slot=card]').first();
+      const card = onWater
+        ? page.locator('[data-slot=dialog-panel]')
+        : phone
+          ? node
+          : page.locator('[data-slot=dialog-scroll] [data-slot=card]').first();
       const name = `${id}-${theme}${phone ? '-phone' : ''}`;
       await card.screenshot({ path: join(out, `${name}.png`) });
       console.log(name, JSON.stringify({ ...(await card.evaluate(check)), errors }));

@@ -1,27 +1,31 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Database, Zap } from 'lucide-react';
 
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useHoverOrTap } from '@/hooks/use-hover-or-tap';
 import { cn } from '@/lib/utils';
-import { Decoded } from './demo-kit';
+import { Decoded, PauseToggle, stillness } from './demo-kit';
 import {
-  ShowcaseFooter,
+  GlassTabs,
+  ShowcaseCaption,
+  ShowcaseFacts,
   ShowcaseHeader,
-  ShowcaseLink,
+  ShowcaseLabel,
   ShowcaseShell,
-  ShowcaseTagline,
-  ShowcaseText,
-  TechStack,
+  ShowcaseTitle,
 } from './kit';
 
 type Agent = 'claude' | 'codex';
 
 /** Claude Code calls a skill with a slash, Codex with a dollar sign. */
-const AGENTS: Record<Agent, { name: string; sigil: string }> = {
-  claude: { name: 'Claude Code', sigil: '/' },
-  codex: { name: 'Codex', sigil: '$' },
+const AGENTS: Record<Agent, { name: string; sigil: string; intro: string }> = {
+  claude: {
+    name: 'Claude Code',
+    sigil: '/',
+    intro: 'One script sets up my shell, editor and shortcuts, and teaches Claude Code my commands.',
+  },
+  codex: { name: 'Codex', sigil: '$', intro: 'Codex gets the same commands and status line.' },
 };
+const AGENT_TABS = (Object.keys(AGENTS) as Agent[]).map((id) => ({ id, name: AGENTS[id].name }));
 
 const COMMANDS = [
   { name: 'sync', does: 'get my latest settings', about: 'Pulls my latest settings, so all my machines are set up the same way.' },
@@ -156,51 +160,109 @@ function statusLine(agent: Agent, pace: number): Segment[][] {
     : [[model, changes], [context, week, machine, session]];
 }
 
+/** How long the tour stays on each thing, and on the week, ms */
+const STAY = 2800;
+const SWEEP = 7000;
+/** How long it leaves the week alone after somebody drags it, ms */
+const HANDS_OFF = 6000;
+/** Where the day rests, in days worked */
+const TODAY = 2.6;
+
+/**
+ * Goes through everything on the card by itself: the intro (-1), each command, each part of the
+ * status line, and then the week. Then the same for the other agent.
+ */
+function useTour(stops: number, held: boolean, onWeek: (worked: number) => void, onEnd: () => void) {
+  const [at, setAt] = useState(-1);
+  useEffect(() => {
+    if (held) return;
+    if (at < stops) {
+      const timer = setTimeout(() => setAt(at + 1), STAY);
+      return () => clearTimeout(timer);
+    }
+    let start: number | undefined;
+    let frame = requestAnimationFrame(function sweep(now) {
+      start ??= now;
+      const t = Math.min((now - start) / SWEEP, 1);
+      // Out to the start of the week, through to its end, and back to today
+      const swing = TODAY + Math.sin(t * 2 * Math.PI) * -(t < 0.5 ? TODAY - START : WEEK - TODAY);
+      onWeek(swing);
+      if (t < 1) frame = requestAnimationFrame(sweep);
+      else {
+        setAt(-1);
+        onEnd();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [at, stops, held]);
+  return [at, setAt] as const;
+}
+
 export function DotfilesShowcase() {
   const [agent, setAgent] = useState<Agent>('claude');
-  const [worked, setWorked] = useState(2.6);
-  const { active, last, bind } = useHoverOrTap();
+  const [worked, setWorked] = useState(TODAY);
+  const [paused, setPaused] = useState(stillness);
+  const [dragged, setDragged] = useState(0);
+  const { active, bind } = useHoverOrTap();
 
   const expected = (worked / WEEK) * 100;
-  const rows = statusLine(agent, USED / expected);
+  const pace = USED / expected;
+  const rows = statusLine(agent, pace);
   const abouts = [...COMMANDS, ...rows.flat()].map((item) => item.about);
-  const { sigil } = AGENTS[agent];
+  const { sigil, intro } = AGENTS[agent];
+
+  useEffect(() => {
+    if (!dragged) return;
+    const timer = setTimeout(() => setDragged(0), HANDS_OFF);
+    return () => clearTimeout(timer);
+  }, [dragged]);
+
+  const [at, setAt] = useTour(
+    abouts.length,
+    paused || active !== null || dragged > 0,
+    setWorked,
+    () => setAgent((a) => (a === 'claude' ? 'codex' : 'claude')),
+  );
+  const lit = active ?? at;
+  const typed = lit >= 0 && lit < COMMANDS.length ? COMMANDS[lit].name : '';
+  const line =
+    dragged > 0 || lit >= abouts.length
+      ? pace > 1
+        ? 'At this pace I’d run out before the week is over.'
+        : 'At this pace my weekly limit lasts.'
+      : (abouts[lit] ?? intro);
+
+  /** Hover, focus and tap for one stop, lit when the tour is on it too */
+  const stop = (i: number) => ({ ...bind(i), 'data-active': lit === i, 'aria-description': abouts[i] });
 
   return (
     <ShowcaseShell tint="168, 85, 247">
       <ShowcaseHeader name="Dotfiles" badge="tooling" />
-      <ShowcaseTagline>How I set up a new machine</ShowcaseTagline>
-      <ShowcaseText className="mb-4 text-pretty">
-        One script sets up my shell, editor and shortcuts. Claude Code and Codex get the same
-        commands and status line. I wrote the status line to see when I’m using up my weekly limit
-        too fast.
-      </ShowcaseText>
+      <ShowcaseTitle controls={<PauseToggle paused={paused} onClick={() => setPaused(!paused)} />}>
+        My commands and status line
+      </ShowcaseTitle>
+      <ShowcaseCaption>{line}</ShowcaseCaption>
+
+      <GlassTabs
+        label="Coding agent"
+        options={AGENT_TABS}
+        value={agent}
+        onPick={(next) => {
+          setAgent(next);
+          setAt(-1);
+        }}
+        className="mb-3"
+      />
 
       <div className={GHOSTTY}>
-        <Tabs
-          value={agent}
-          onValueChange={(next) => setAgent(next as Agent)}
-          className="overflow-hidden rounded-lg border border-(--rule) bg-(--term) font-mono text-[0.75rem] leading-[1.6] text-(--text) max-sm:text-[0.68rem]"
-        >
-          <TabsList aria-label="Coding agent" className="grid grid-cols-2 border-b border-(--rule)">
-            {(Object.keys(AGENTS) as Agent[]).map((id) => (
-              <TabsTrigger
-                key={id}
-                value={id}
-                className="cursor-pointer py-1.5 text-(--dim) transition-colors not-first:border-l not-first:border-(--rule) hover:text-(--text) focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-(--name) data-[state=active]:bg-(--pick) data-[state=active]:text-(--text)"
-              >
-                {AGENTS[id].name}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-
+        <div className="overflow-hidden rounded-lg border border-(--rule) bg-(--term) font-mono text-data leading-[1.6] text-(--text)">
           <div className="px-2 pt-2.5">
             {COMMANDS.map(({ name, does }, i) => (
               <button
                 key={name}
                 type="button"
-                {...bind(i)}
-                className="grid w-full cursor-default grid-cols-[16ch_1fr] rounded-xs px-2 py-px text-left outline-none focus-visible:bg-(--pick) data-[active=true]:bg-(--pick)"
+                {...stop(i)}
+                className="grid w-full cursor-default grid-cols-[16ch_1fr] rounded-xs px-2 py-px text-left outline-none transition-[background] duration-200 focus-visible:bg-(--pick) data-[active=true]:bg-(--pick)"
               >
                 <Decoded text={sigil + name} className="text-(--name)" />
                 <span className="truncate text-(--dim)">{does}</span>
@@ -210,6 +272,7 @@ export function DotfilesShowcase() {
 
           <div aria-hidden="true" className="mx-4 my-2.5 border-y border-(--rule) py-1">
             <span className="text-(--dim)">{agent === 'claude' ? '❯' : '›'}</span> {sigil}
+            <Decoded text={typed} />
             <span className="animate-[blink_1s_step-end_infinite] motion-reduce:animate-none">▊</span>
           </div>
 
@@ -221,8 +284,8 @@ export function DotfilesShowcase() {
                     {i > 0 && <span className="text-(--dim)">│</span>}
                     <button
                       type="button"
-                      {...bind(COMMANDS.length + (r ? rows[0].length : 0) + i)}
-                      className="cursor-default rounded-xs px-[0.5ch] outline-none focus-visible:bg-(--pick) data-[active=true]:bg-(--pick)"
+                      {...stop(COMMANDS.length + (r ? rows[0].length : 0) + i)}
+                      className="cursor-default rounded-xs px-[0.5ch] outline-none transition-[background] duration-200 focus-visible:bg-(--pick) data-[active=true]:bg-(--pick)"
                     >
                       {text}
                     </button>
@@ -231,26 +294,23 @@ export function DotfilesShowcase() {
               </div>
             ))}
           </div>
-        </Tabs>
+        </div>
 
-        <p
-          aria-live="polite"
-          className="mt-2 mb-4 min-h-[2.6em] text-[0.75rem] sm:min-h-[1.3em] leading-[1.3] text-fg-tertiary"
-        >
-          {active !== null && last !== null
-            ? abouts[last]
-            : 'Pick a command or a part of the status line to see what it does.'}
-        </p>
-
-        <WeekPace worked={worked} expected={expected} onChange={setWorked} />
+        <WeekPace
+          worked={worked}
+          expected={expected}
+          onChange={(next) => {
+            setWorked(next);
+            setDragged(Date.now());
+          }}
+        />
       </div>
 
-      <TechStack items={['Zsh', 'tmux', 'Ghostty', 'Helix', 'Claude Code', 'Codex', 'Go']} className="mt-5" />
-      <ShowcaseFooter className="justify-end">
-        <ShowcaseLink href="https://github.com/c2keesey/codex-statusline">
-          Status line on GitHub ↗
-        </ShowcaseLink>
-      </ShowcaseFooter>
+      <ShowcaseFacts
+        made="2026"
+        tech={['Zsh', 'tmux', 'Ghostty', 'Helix', 'Claude Code', 'Codex', 'Go']}
+        links={[{ href: 'https://github.com/c2keesey/codex-statusline', name: 'Status line on GitHub' }]}
+      />
     </ShowcaseShell>
   );
 }
@@ -271,10 +331,10 @@ function WeekPace({
   const pace = USED / expected;
   const today = dayAt(worked).name;
   return (
-    <div>
-      <h3 className="mb-2 text-[0.8rem] font-semibold text-fg-secondary">How it works out my pace</h3>
+    <div className="mt-4">
+      <ShowcaseLabel>How it works out my pace</ShowcaseLabel>
       <div className="relative">
-        <div aria-hidden="true" className="flex font-mono text-[0.65rem] text-fg-tertiary">
+        <div aria-hidden="true" className="flex font-mono text-label text-fg-tertiary">
           {DAYS.map(({ name, weight }) => (
             <span
               key={name}
@@ -313,11 +373,11 @@ function WeekPace({
           <span className="absolute top-1/2 left-1/2 size-3 -translate-1/2 rounded-full border-2 border-foreground bg-background" />
         </span>
       </div>
-      <p className="mt-2.5 font-mono text-[0.7rem] text-fg-tertiary">
+      <p className="mt-2.5 font-mono text-data text-fg-tertiary">
         {USED}% used ÷ {Math.round(expected)}% of the week ={' '}
         <b className={paceHeat(pace)}>{pace.toFixed(1)}×</b>
       </p>
-      <p className="mt-1 text-[0.75rem] leading-[1.5] text-fg-tertiary">
+      <p className="mt-1 text-data text-fg-tertiary">
         Drag through the week. A weekend day counts half, because I work less then.
       </p>
     </div>

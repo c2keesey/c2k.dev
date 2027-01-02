@@ -114,6 +114,8 @@ export function Datapath({ cycle, done, smooth }: { cycle: Cycle; done: boolean;
       viewBox="0 0 340 408"
       role="img"
       aria-label="The processor's datapath in three stages, fetch, execute and memory, sorting sixteen numbers in its data memory"
+      // The card grows out of a point, and letters first measured that small can keep no width
+      textRendering="geometricPrecision"
       className="block w-full text-[9px]"
     >
       <path d={ALL} fill="none" shapeRendering="crispEdges" className="stroke-foreground opacity-18" />

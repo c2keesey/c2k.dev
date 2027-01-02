@@ -33,6 +33,7 @@ export function ShowcaseShell({
       style={
         {
           '--tint': tint,
+          '--tint-lit': tint,
           '--tint-ink': tint.startsWith('var') ? tint : toInk(tint),
           ...style,
         } as CSSProperties
@@ -190,7 +191,7 @@ export function ShowcaseScreen({ className, ...props }: React.ComponentProps<'di
     <div
       data-lit
       className={cn(
-        'overflow-hidden rounded-lg border border-[rgba(var(--tint),0.16)] bg-[#0b0b0f] text-foreground',
+        'overflow-hidden rounded-lg border border-[rgba(var(--tint),0.16)] bg-[#0b0b0f] text-foreground warm:[--tint:var(--tint-lit)]',
         className,
       )}
       {...props}

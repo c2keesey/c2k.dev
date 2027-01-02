@@ -1,11 +1,11 @@
 import { useState, type CSSProperties } from 'react';
 import { ChevronDown } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { SMALL, type SmallProject } from '@/data/projects';
 import { inkOf } from '@/lib/network';
-import { ShowcaseHeader, ShowcaseLink, ShowcaseShell, ShowcaseTagline } from './kit';
+import { ShowcaseHeader, ShowcaseShell, ShowcaseTagline } from './kit';
 
 /** Side by side where there is room, so opening a line moves only the ones under it */
 const COLUMNS: SmallProject['group'][][] = [
@@ -25,7 +25,7 @@ export function SmallShowcase() {
           <div key={groups[0]} className="grid gap-y-5">
             {groups.map((group) => (
               <section key={group}>
-                <h3 className="border-b pb-1 text-[0.75rem] font-semibold text-fg-secondary">{group}</h3>
+                <h3 className="border-b pb-1 text-body font-semibold text-fg-secondary">{group}</h3>
                 {SMALL.filter((p) => p.group === group).map((p) => (
                   <Row key={p.id} project={p} open={open === p.id} onOpen={(on) => setOpen(on ? p.id : null)} />
                 ))}
@@ -59,10 +59,10 @@ function Row({
           aria-hidden="true"
           className="ml-0.5 size-2 shrink-0 rotate-45 border border-[rgb(var(--tint))] transition-[background] group-hover/row:bg-[rgba(var(--tint),0.5)] group-data-[state=open]/row:bg-[rgb(var(--tint))]"
         />
-        <span className="shrink-0 font-mono text-[0.75rem] font-medium text-[rgba(var(--tint),calc(0.9*var(--press)))]">
+        <span className="shrink-0 font-mono text-body font-medium text-[rgba(var(--tint),calc(0.9*var(--press)))]">
           {p.name}
         </span>
-        <span className="min-w-0 flex-1 truncate text-right text-[0.7rem] text-fg-tertiary">
+        <span className="min-w-0 flex-1 truncate text-right text-data text-fg-tertiary">
           {p.tagline}
         </span>
         <ChevronDown
@@ -72,18 +72,14 @@ function Row({
       </CollapsibleTrigger>
       <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down motion-reduce:animate-none">
         <div className="pb-3 pl-5">
-          <p className="mb-2 text-[0.75rem] leading-[1.5] text-fg-tertiary">{p.description}</p>
-          <div className="flex flex-wrap gap-1">
-            {p.tech.map((t) => (
-              <Badge key={t} variant="tech" className="text-[0.6rem]">
-                {t}
-              </Badge>
-            ))}
-          </div>
+          <p className="mb-2 text-body text-fg-tertiary">{p.description}</p>
+          <p className="font-mono text-label leading-[1.5] text-fg-tertiary">{p.tech.join(' · ')}</p>
           {p.link && (
-            <ShowcaseLink href={p.link} className="mt-2 inline-block text-[0.7rem] text-[rgba(var(--tint),calc(0.8*var(--press)))]">
-              {p.linkText} ↗
-            </ShowcaseLink>
+            <Button asChild variant="glass" size="card" className="mt-2.5">
+              <a href={p.link} target="_blank" rel="noopener">
+                {p.linkText} <span aria-hidden="true">↗</span>
+              </a>
+            </Button>
           )}
         </div>
       </CollapsibleContent>

@@ -30,7 +30,9 @@ Each demo is built for its project and looks like nothing else on the site. The 
 
 There is no fixed paragraph. If a fact matters, the demo shows it or the caption says it at the right moment.
 
-**No boxes around a demo.** The one exception is something that makes its own light, such as LEDs, a terminal or a deck's display: that is a `ShowcaseScreen`, dark in both themes.
+**No boxes around a demo.** The one exception is something that makes its own light, such as LEDs, a video or a deck's display: that is a `ShowcaseScreen`, dark in both themes. A drawing of an app does what the app does. Chris's terminal follows the computer between light and dark, so the one in Dotfiles follows the page.
+
+Two cards are not demos of one thing. Small Projects is a list, each line opening into its own text, tech and link. UC Berkeley ends with his classes instead of the facts.
 
 ## The demo
 
@@ -86,6 +88,7 @@ Proposed, and Chris's to settle.
 |---|---|---|
 | Standard | 640px | Every project |
 | Featured | 720px | Agent Console and Spotify Macro |
+| Landmark | up to 400px | MAIA and UC Berkeley, when opened on the water |
 
 Aim for no taller than 650px at the standard width, so a card fits a laptop without scrolling. Selecta is taller, because its list is the demo.
 
