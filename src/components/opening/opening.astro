@@ -104,6 +104,11 @@ const motion = `
     inset: 0;
     animation: opening-in 0.5s ease-out backwards;
   }
+  /* The projects can be there so soon that this would only be a flash */
+  [data-entry='web'] #opening [data-part='sea'],
+  [data-entry='web'] #opening [data-part='mark'] {
+    animation-delay: 0.4s;
+  }
   @keyframes opening-in {
     from {
       opacity: 0;

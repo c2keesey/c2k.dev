@@ -37,7 +37,7 @@ const FONTS = [
           document.documentElement.dataset.theme = t;
           document.querySelector('meta[name="theme-color"]').content = '#f8fcfe';
         }
-        if (location.pathname.indexOf('/projects') === 0) document.documentElement.dataset.view = 'web';
+        if (location.pathname.indexOf('/projects') === 0) document.documentElement.dataset.view = document.documentElement.dataset.entry = 'web';
         // Until everything is in (components/opening)
         document.documentElement.dataset.loading = '';
         // Until the map is where it opens, at the end of the body

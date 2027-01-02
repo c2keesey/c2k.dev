@@ -95,7 +95,7 @@ const RUN = 9 * 3_600_000;
 /** Whatever else goes wrong, the map counts as open after this long, ms */
 const PATIENCE = 6000;
 /** Longest the map waits for the sea before it is drawn without, ms. There is no hurry behind the opening picture. */
-const LATE = { behind: 4500, bare: 1500 };
+const LATE = { behind: 3500, bare: 1500 };
 /** How soon to ask again for commits the server was still fetching, ms */
 const AGAIN = { behind: 700, bare: 5000 };
 

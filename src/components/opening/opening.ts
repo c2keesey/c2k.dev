@@ -9,13 +9,17 @@ import { CRESTS, DECODE, FROM, GLYPHS, SLIDE, TO } from './close-up';
 
 /** When things happen, ms from the start. They overlap, so it is all one movement. */
 const STEER = [0, 560];
-const SWAP = [430, 760];
+const SWAP = [430, 660];
+/** The waves go once the lines under them are up, so there is never a moment with neither */
+const GONE = 200;
 const PULL = [320, 2800];
 const LETTERS = { leave: 700, each: 90, flight: 1600 };
 /** When the name starts to decode around its first letters, and when they are its own */
 const NAME = 1900;
-const OWN = 3090;
-const END = 3300;
+const OWN = 3000;
+const FADE = 200;
+/** The longest a frame counts for. After a stall everything carries on from where it was. */
+const FRAME = 50;
 
 /** How close it starts, and how close it may start to find a good stretch of water */
 const CLOSEST = [9, 10, 11, 12, 13, 14];
@@ -26,7 +30,7 @@ const LINES = 6;
 const LEAST = 1200;
 /** Longest to wait for the letters' type, and for anything at all, ms after the page was asked for */
 const TYPE = 3000;
-const ALL = 6000;
+const ALL = 5000;
 
 /** What the water is drawn through as the camera pulls back */
 export interface Lens {
@@ -127,9 +131,8 @@ function pair(waves: number[], lines: number[]): (number | undefined)[] {
 }
 
 /** Where the first letter of each of the name's words is going to be in the window, and its color */
-function findName(port: HTMLElement) {
+function findName(title: HTMLElement, port: HTMLElement) {
   const ink = ['far', 'mid', 'near'].map((name) => `var(--swell-${name})`);
-  const title = port.querySelector('h1')!;
   const across = title.getBoundingClientRect();
   return [...title.children].map((word) => {
     const walk = document.createTreeWalker(word, NodeFilter.SHOW_TEXT);
@@ -170,7 +173,8 @@ export function createOpening(water: Water, reveal: () => void): Opening | null 
   const { clientWidth: w, clientHeight: h } = port;
   const { width: W, height: H } = el.getBoundingClientRect();
   const corner = port.getBoundingClientRect();
-  const name = findName(port);
+  const title = port.querySelector('h1')!;
+  const name = findName(title, port);
   /** The camera pulls back from over the name's left edge, so that is where the name stays */
   const hold = name[0].x - corner.x;
   const spot = findWater(water, hold, w, h);
@@ -227,7 +231,11 @@ export function createOpening(water: Water, reveal: () => void): Opening | null 
     from: sheet.querySelector('[data-slot=swell-names]') ? 1.25 : sheet.querySelector('use') ? 5 : 2.6,
   }));
 
-  let started = 0;
+  let ms = 0;
+  let last = 0;
+  /** When the lines were all the way up, and when the name had all its letters */
+  let swapped = Infinity;
+  let owned = Infinity;
   let uncovered = false;
   let revealed = false;
   const show = () => {
@@ -250,8 +258,8 @@ export function createOpening(water: Water, reveal: () => void): Opening | null 
     stop,
     step() {
       const now = performance.now();
-      started ||= now;
-      const ms = now - started;
+      ms += Math.min(FRAME, now - (last || now));
+      last = now;
       if (!uncovered) {
         // From here on the map shows through, with nothing on it yet
         el.style.background = 'none';
@@ -264,7 +272,9 @@ export function createOpening(water: Water, reveal: () => void): Opening | null 
       const shown = smooth(SWAP[0], SWAP[1], ms);
 
       // ── The waves ──
-      if (shown < 1) {
+      const gone = smooth(0, GONE, ms - swapped);
+      if (shown === 1) swapped = Math.min(swapped, ms);
+      if (gone < 1) {
         const steer = smooth(STEER[0], STEER[1], ms);
         const ages = lines();
         crests.forEach((crest, i) => {
@@ -276,7 +286,7 @@ export function createOpening(water: Water, reveal: () => void): Opening | null 
           crest.run.cancel();
           crest.el.style.transformOrigin = `${W / 2 - x}px 0`;
           crest.el.style.transform = `translate(${x}px, ${to}px) skewY(${Math.atan(slope * steer)}rad)`;
-          crest.el.style.opacity = String(goal === null ? 1 - smooth(0, 300, ms) : 1 - shown);
+          crest.el.style.opacity = String(goal === null ? 1 - smooth(0, 300, ms) : 1 - gone);
         });
       } else if (crests.length) crests.splice(0).forEach((crest) => crest.el.remove());
 
@@ -327,8 +337,10 @@ export function createOpening(water: Water, reveal: () => void): Opening | null 
         style.transform = `scale(${zoom})`;
       }
       if (ms > NAME) show();
-      if (ms > OWN) el.style.opacity = String(1 - smooth(OWN, END, ms));
-      if (ms >= END) {
+      // Its first letters are left out until the rest have decoded
+      if (ms > OWN && !title.querySelector('.scramble-stand')) owned = Math.min(owned, ms);
+      el.style.opacity = String(1 - smooth(0, FADE, ms - owned));
+      if (ms - owned >= FADE) {
         stop();
         return null;
       }
