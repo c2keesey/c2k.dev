@@ -16,7 +16,7 @@ export function SmallShowcase() {
   return (
     <ShowcaseShell tint="163, 171, 196">
       <ShowcaseHeader name="Small Projects" badge={`${SMALL.length} projects`} />
-      <ShowcaseTagline className="mb-4">I made each of these for one job</ShowcaseTagline>
+      <ShowcaseTagline className="mb-4">Little guys</ShowcaseTagline>
       <div className="grid items-start gap-x-8 gap-y-5 sm:grid-cols-2">
         {GROUPS.map((group) => (
           <section key={group}>
