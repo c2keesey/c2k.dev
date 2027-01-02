@@ -1,51 +1,76 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useCanvas } from '@/hooks/use-canvas';
 import { scramble } from '@/lib/scramble';
+import { cn } from '@/lib/utils';
+import { PauseToggle, stillness } from './demo-kit';
 import {
-  ShowcaseFooter,
+  GlassTabs,
+  ShowcaseCaption,
+  ShowcaseFacts,
   ShowcaseHeader,
-  ShowcaseLink,
   ShowcaseShell,
-  ShowcaseTagline,
-  ShowcaseText,
-  TechStack,
+  ShowcaseTitle,
 } from './kit';
 import { QUESTIONS, startAtlas, type SceneId } from './maia-atlas';
 
+const TABS = QUESTIONS.map(({ id, tab, text }) => ({ id, name: tab, title: text }));
+
+/** What is said about one question. */
+function Lines({ question, answer, detail }: Record<'question' | 'answer' | 'detail', ReactNode>) {
+  return (
+    <span className="block">
+      <span className="block">{question}</span>
+      {answer}
+      {detail}
+    </span>
+  );
+}
+
+const ANSWER = 'mt-1 block font-mono font-bold text-fg-secondary';
+const DETAIL = 'mt-0.5 block text-data';
+
 export function MaiaShowcase() {
   const [scene, setScene] = useState<SceneId>(QUESTIONS[0].id);
+  const [paused, setPaused] = useState(stillness);
+  /** The last answer given, which stays in place while it fades out */
+  const [told, setTold] = useState(QUESTIONS[0]);
   const [answered, setAnswered] = useState(false);
   const typed = useRef<HTMLSpanElement>(null);
-  const answer = useRef<HTMLParagraphElement>(null);
+  const answer = useRef<HTMLSpanElement>(null);
   const stopDecode = useRef<() => void>(undefined);
-  const select = useRef<(id: SceneId) => void>(undefined);
+  const atlas = useRef<ReturnType<typeof startAtlas>>(undefined);
 
   const show = (id: SceneId) => {
-    stopDecode.current?.();
     setScene(id);
     setAnswered(false);
   };
 
+  const hold = (on: boolean) => {
+    setPaused(on);
+    atlas.current?.setPaused(on);
+  };
+
   const canvas = useCanvas((view, el) => {
-    const atlas = startAtlas(view, el, {
+    const { draw, cleanup } = (atlas.current = startAtlas(view, el, {
       onScene: show,
       onType: (text) => {
         typed.current!.textContent = text;
       },
       onAnswer: (id) => {
+        const question = QUESTIONS.find((q) => q.id === id)!;
+        setTold(question);
         setAnswered(true);
-        const { answer: text } = QUESTIONS.find((q) => q.id === id)!;
-        stopDecode.current = scramble(answer.current!, text, { duration: 700 });
+        stopDecode.current?.();
+        if (stillness()) answer.current!.textContent = question.answer;
+        else stopDecode.current = scramble(answer.current!, question.answer, { duration: 700 });
       },
-    });
-    select.current = atlas.select;
+    }));
     return {
-      draw: atlas.draw,
+      draw,
       cleanup: () => {
         stopDecode.current?.();
-        atlas.cleanup();
+        cleanup();
       },
     };
   });
@@ -55,7 +80,7 @@ export function MaiaShowcase() {
   return (
     <ShowcaseShell
       tint="6, 182, 212"
-      cardClassName="border-[rgba(6,182,212,0.2)] bg-[rgba(3,42,47,0.65)] text-white warm:border-[rgba(14,116,144,0.5)] warm:bg-[#edf9f9] warm:text-foreground"
+      cardClassName="border-[rgba(6,182,212,0.2)] bg-[rgba(3,42,47,0.65)] warm:border-[rgba(14,116,144,0.5)] warm:bg-[#edf9f9]"
     >
       <ShowcaseHeader
         name={
@@ -66,90 +91,87 @@ export function MaiaShowcase() {
           />
         }
         badge="Founder"
-        badgeClassName="bg-[rgba(6,182,212,0.2)] text-[rgba(6,182,212,0.85)] warm:bg-[rgba(8,145,178,0.12)] warm:text-cyan"
       />
-      <ShowcaseTagline className="warm:text-foreground">Ask MAIA about a place</ShowcaseTagline>
-      <ShowcaseText>
-        Here are four questions about San Francisco. Pick one to see how MAIA maps the answer.
-      </ShowcaseText>
+      <ShowcaseTitle controls={<PauseToggle paused={paused} onClick={() => hold(!paused)} />}>
+        Ask MAIA about a place
+      </ShowcaseTitle>
 
-      <Tabs
-        value={scene}
-        onValueChange={(id) => {
-          show(id as SceneId);
-          select.current?.(id as SceneId);
-        }}
-        className="mb-3 overflow-hidden rounded-lg border border-[rgba(6,182,212,0.15)] bg-overlay warm:border-[rgba(14,116,144,0.35)] warm:bg-white"
-      >
-        <TabsList
-          aria-label="Questions for MAIA"
-          className="flex border-b border-[rgba(6,182,212,0.12)]"
-        >
-          {QUESTIONS.map(({ id, tab }) => (
-            <TabsTrigger
-              key={id}
-              value={id}
-              className="flex-1 border-r border-[rgba(6,182,212,0.12)] py-[0.45rem] font-mono text-[0.65rem] text-fg-tertiary transition-colors last:border-r-0 hover:text-fg-secondary data-[state=active]:bg-[rgba(163,230,53,0.12)] data-[state=active]:text-[rgb(190,242,100)] warm:data-[state=active]:bg-[rgba(101,163,13,0.14)] warm:data-[state=active]:text-[rgb(63,98,18)]"
-            >
-              {tab}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-
-        {/* One canvas for every question, so the camera can fly between them */}
-        <TabsContent value={scene} tabIndex={-1}>
-          <div className="border-b border-[rgba(6,182,212,0.12)] px-3 py-[0.6rem] font-mono">
-            {/* Invisible copies hold the height of the longest question */}
-            <p className="grid text-[0.7rem] leading-[1.5] text-[rgba(6,182,212,0.85)] *:[grid-area:1/1] warm:text-cyan">
-              <span aria-hidden="true">
-                {'> '}
+      {/* Every question is laid out here unseen, which keeps room for the longest, so the map
+          under it stays put */}
+      <ShowcaseCaption aria-hidden="true" className="grid *:[grid-area:1/1]">
+        <Lines
+          question={
+            <span className="grid *:[grid-area:1/1]">
+              <span>
                 <span ref={typed} />
+                <span
+                  className={cn(
+                    'ml-px inline-block h-[1em] w-[2px] translate-y-[0.15em] bg-[rgb(var(--tint))] transition-opacity duration-300',
+                    answered && 'opacity-0',
+                  )}
+                />
               </span>
-              {QUESTIONS.map(({ id, text }) => (
-                <span key={id} aria-hidden="true" className="invisible">{`> ${text}`}</span>
-              ))}
-            </p>
-            <div
-              aria-hidden="true"
-              data-answered={answered}
-              className="mt-[0.35rem] opacity-0 transition-opacity duration-150 data-[answered=true]:opacity-100"
+              <span className="invisible">{question.text}</span>
+            </span>
+          }
+          answer={
+            <span
+              ref={answer}
+              className={cn(ANSWER, 'transition-opacity duration-150', !answered && 'opacity-0')}
+            />
+          }
+          detail={
+            <span
+              className={cn(DETAIL, 'transition-opacity duration-500', !answered && 'opacity-0 duration-150')}
             >
-              <p
-                ref={answer}
-                className="min-h-[1.35em] text-[0.8rem] font-bold text-fg-secondary"
-              />
-              <p className="mt-[0.15rem] grid text-[0.65rem] leading-[1.5] text-fg-tertiary *:[grid-area:1/1]">
-                <span>{question.detail}</span>
-                {QUESTIONS.map(({ id, detail }) => (
-                  <span key={id} className="invisible">
-                    {detail}
-                  </span>
-                ))}
-              </p>
-            </div>
-            <p className="sr-only">
-              {question.text} {question.answer} {question.detail}
-            </p>
-          </div>
+              {told.detail}
+            </span>
+          }
+        />
+        {QUESTIONS.map((q) => (
+          <span key={q.id} className="invisible">
+            <Lines
+              question={q.text}
+              answer={<span className={ANSWER}>{q.answer}</span>}
+              detail={<span className={DETAIL}>{q.detail}</span>}
+            />
+          </span>
+        ))}
+      </ShowcaseCaption>
+      <p className="sr-only">
+        {question.text} {question.answer} {question.detail}
+      </p>
 
-          <canvas ref={canvas} aria-hidden="true" className="block h-[230px] w-full touch-pan-y" />
-        </TabsContent>
-      </Tabs>
+      <div className="@container">
+        <GlassTabs
+          label="Questions for MAIA"
+          options={TABS}
+          value={scene}
+          onPick={(id) => {
+            show(id);
+            // Where motion is unwelcome the answer is just there, and it stays paused
+            if (!stillness()) hold(false);
+            atlas.current?.select(id);
+          }}
+          className="@max-[260px]:[&>button]:px-1.5"
+        />
+      </div>
 
-      <TechStack
-        items={['React', 'FastAPI', 'Python', 'Postgres', 'DuckDB', 'Pydantic AI', 'GCP']}
-        className="warm:*:bg-[rgba(8,145,178,0.06)]"
+      {/* One canvas for every question, so the camera can fly between them. It runs to the edges
+          of the card, which has less padding in the stack on a phone. */}
+      <div className="-mx-7 -mb-2 in-data-[slot=card-showcase]:-mx-[0.85rem]">
+        <canvas
+          ref={canvas}
+          aria-hidden="true"
+          className="block h-[330px] w-full touch-pan-y max-md:h-[280px]"
+        />
+      </div>
+
+      <ShowcaseFacts
+        tech={['React', 'FastAPI', 'Python', 'Postgres', 'DuckDB', 'Pydantic AI', 'GCP']}
+        links={[{ href: 'https://maia-analytics.com', name: 'Visit MAIA' }]}
+        note="These are saved examples."
       />
-
-      <ShowcaseFooter>
-        <span className="font-mono text-[0.6rem] text-fg-quaternary">Saved examples</span>
-        <ShowcaseLink
-          href="https://maia-analytics.com"
-          className="text-cyan hover:text-cyan-hover"
-        >
-          Visit MAIA ↗
-        </ShowcaseLink>
-      </ShowcaseFooter>
     </ShowcaseShell>
   );
 }
