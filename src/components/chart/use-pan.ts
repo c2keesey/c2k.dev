@@ -1,7 +1,7 @@
 import { useEffect, type RefObject } from 'react';
 
 /** Pixels the pointer has to move before a press counts as a drag */
-const SLACK = 4;
+export const SLACK = 4;
 /** Seconds the map takes to lose about two thirds of its speed after it is let go */
 const GLIDE = 0.28;
 
