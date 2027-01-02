@@ -31,8 +31,6 @@ const CONTOURS = [false, true].map((index) => ({
  * the time, and on a shared one every hill would be drawn again with them.
  */
 const SHEET = 'absolute inset-0 size-full will-change-transform';
-/** What waits for a script comes up slowly */
-const INKED = 'animate-in fade-in duration-700 ease-out motion-reduce:animate-none';
 
 /** Typical for this coast, when no buoy answers */
 const USUAL = { from: 290, period: 13 };
@@ -144,7 +142,7 @@ const ease = (from: number, to: number, seconds: number, over: number) =>
  */
 export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | null> }) {
   const {
-    swells, report, known, offset, focus, front, arrive, land, layout, setLayout, zoom, pass, subscribe,
+    swells, report, loadFailed, known, settled, offset, focus, front, arrive, land, layout, setLayout, zoom, pass, subscribe,
   } = useChart();
   const { active } = useContext(PanelContext);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -154,6 +152,9 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
   const [ground, setGround] = useState<Ground | null>(null);
   /** What has been seen to come in, so that it does so once */
   const opened = useRef({ sea: false, swells: false });
+  /** The commits are still on their way, and it has not been so long that the sea is shown without */
+  const awaited = useRef(true);
+  awaited.current = !report?.swells && !loadFailed && !settled;
   /** The bottom comes up behind the first front, and stays */
   const floor = useRef(-1);
   /** Where the pointer is in the window, and when it last moved */
@@ -229,6 +230,11 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       observer.disconnect();
     };
   }, [root, from, period, known, setLayout]);
+
+  // The land is there to be seen as soon as what is printed on it is
+  useEffect(() => {
+    if (ground) window.cover?.land();
+  }, [ground]);
 
   // Hand everything to the water, then draw while the map is on screen
   useEffect(() => {
@@ -368,12 +374,17 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
     // it is drawn with nothing on it, and the swells set off once that is over.
     let waking = !opened.current.sea || (!opened.current.swells && swells.length > 0);
     const wake = () => {
-      if (zoom.lent || zoom.away) land(); // looking at the web, or on the way out of it
-      else {
+      if (zoom.lent || zoom.away) {
+        land(); // looking at the web, or on the way out of it
+        window.cover?.end();
+      } else {
         if (water && !water.caughtUp()) return;
+        // The sea stays covered until the commits are in, or are not going to be
+        if (awaited.current) return;
         const top = port.scrollTop;
         const across = Array.from({ length: 9 }, (_, i) => port.scrollLeft + (port.clientWidth * i) / 8);
         arrive(Math.max(0, Math.min(...across.map((x) => readTime(field, x, top)))));
+        window.cover?.sea((x, y) => readTime(field, x, y), () => front.current);
       }
       waking = false;
       opened.current = { sea: true, swells: swells.length > 0 };
@@ -387,7 +398,10 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
         return;
       }
       // Anyone who goes to the web before they are all in finds them there on the way back
-      if (zoom.lent && front.current < Infinity) land();
+      if (zoom.lent && front.current < Infinity) {
+        land();
+        window.cover?.end();
+      }
       const gone = Math.min(100, time - last);
       const lively = !zoom.lent && (front.current < Infinity || ripples.lively || turning);
       const due = lively || zoom.lent !== lent || gone > 30;
@@ -408,6 +422,7 @@ export function SwellChart({ root }: { root: React.RefObject<HTMLDivElement | nu
       if (still) {
         land();
         draw(1);
+        if (!awaited.current) window.cover?.sea(() => 0, () => Infinity);
       } else loop();
     };
     start();
@@ -536,7 +551,7 @@ function Seabed({ layout: { frame, blocks, print } }: { layout: Ground }) {
   }, [frame, blocks, print]);
 
   return (
-    <svg aria-hidden="true" className={cn(SHEET, INKED)}>
+    <svg aria-hidden="true" className={SHEET}>
       <g transform={`matrix(${toMatrix(frame).join(' ')})`} fill="none" stroke="var(--chart-line)">
         {FATHOMS.map(({ fm, d }) => (
           <path
@@ -613,7 +628,7 @@ function Land() {
 function Ashore({ layout: { frame, names, openLakes } }: { layout: Ground }) {
   const matrix = `matrix(${toMatrix(frame).join(' ')})`;
   return (
-    <svg aria-hidden="true" className={cn(SHEET, INKED)}>
+    <svg aria-hidden="true" className={SHEET}>
       <g data-slot="contours" transform={matrix} fill="none" strokeLinejoin="round">
         {CONTOURS.map(({ index, d }) => (
           <path

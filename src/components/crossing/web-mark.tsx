@@ -4,9 +4,10 @@ import { useChart } from '@/components/chart/chart-state';
 import { at } from '@/components/chart/frame';
 import { HOME } from '@/components/chart/places';
 import { BUILDS, EDGES, PROJECTS } from '@/data/projects';
+import { useType } from '@/hooks/use-type';
 import { useView } from '@/hooks/use-view';
 import { blendColors, inkOf } from '@/lib/network';
-import { scramble } from '@/lib/scramble';
+import { idleMarkup, scramble } from '@/lib/scramble';
 
 /** The web as it looks from out here, px. The zoom starts from exactly this. */
 const W = 40;
@@ -41,7 +42,9 @@ const REST = `${BUILDS.length} projects`;
  * connections when it is pressed.
  */
 export function WebMark() {
-  const { zoom } = useChart();
+  const { zoom, projectsIn } = useChart();
+  // It decodes once there is a web behind it
+  const ready = useType('JetBrains Mono') && projectsIn;
   const { view, go } = useView();
   const label = useRef<HTMLSpanElement>(null);
   const lit = useRef(false);
@@ -50,13 +53,18 @@ export function WebMark() {
   const near = useCallback(
     (on: boolean) => {
       zoom.near = on;
-      if (on === lit.current) return;
+      if (on === lit.current || !ready) return;
       lit.current = on;
       stop.current?.();
       if (label.current) stop.current = scramble(label.current, on ? 'Zoom in' : REST, { duration: 420 });
     },
-    [zoom],
+    [zoom, ready],
   );
+
+  useEffect(() => {
+    if (ready) stop.current = scramble(label.current!, REST);
+    return () => stop.current?.();
+  }, [ready]);
 
   // Zooming in takes the page away from under the pointer, which never gets to leave
   useEffect(() => {
@@ -95,6 +103,7 @@ export function WebMark() {
           aria-hidden="true"
           className="block overflow-visible"
         >
+          <g data-ready={ready} className="resolves">
           <g className="opacity-50 transition-opacity duration-300 group-hover/mark:opacity-80 warm:opacity-80">
             {EDGES.map(({ from, to }) => (
               <line
@@ -112,7 +121,8 @@ export function WebMark() {
               />
             ))}
           </g>
-          {TRAFFIC.map(({ from, to, trip }) => (
+          </g>
+          {ready && TRAFFIC.map(({ from, to, trip }) => (
             <circle
               key={`${from}-${to}`}
               r="0.55"
@@ -127,14 +137,15 @@ export function WebMark() {
               className="animate-[mark-traffic_3s_linear_infinite] fill-(--paint) warm:fill-(--ink) motion-reduce:hidden"
             />
           ))}
-          {PROJECTS.map((p) => (
+          {PROJECTS.map((p, i) => (
             <circle
+              data-ready={ready}
               key={p.id}
               cx={SPOT[p.id].x}
               cy={SPOT[p.id].y}
               r={DOT}
-              style={dye(SPOT[p.id])}
-              className="fill-(--paint) warm:fill-(--ink)"
+              style={{ ...dye(SPOT[p.id]), '--at': `${i * 40}ms` } as CSSProperties}
+              className="resolves fill-(--paint) warm:fill-(--ink)"
             />
           ))}
         </svg>
@@ -154,7 +165,7 @@ export function WebMark() {
           />
         </svg>
         <span className="absolute -top-[3px] left-4 whitespace-nowrap">
-          <span ref={label}>{REST}</span>
+          <span ref={label} dangerouslySetInnerHTML={{ __html: idleMarkup(REST) }} />
         </span>
       </span>
     </button>

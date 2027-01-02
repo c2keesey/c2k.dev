@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
+import { Scramble } from '@/components/site/scramble';
+import { useType } from '@/hooks/use-type';
 import { useChart } from './chart-state';
 import fog from './fog.svg?url';
 
@@ -79,7 +81,7 @@ export function Legend() {
         htmlFor="legend"
         className="pointer-events-auto absolute top-3 left-2 cursor-pointer p-2 halo peer-checked:text-fg-secondary peer-focus-visible:outline-1 peer-focus-visible:outline-purple xl:hidden"
       >
-        Legend
+        <Scramble text="Legend" />
       </label>
       <ul className="relative grid gap-[0.55rem] py-6 pr-16 pl-7 transition-opacity duration-300 max-xl:invisible max-xl:pt-14 max-xl:pl-4 max-xl:opacity-0 max-xl:peer-checked:visible max-xl:peer-checked:opacity-100 max-xl:text-fg-tertiary">
         <Entry name="My git commits, a week to shore">
@@ -137,12 +139,13 @@ function Fog() {
 
 /** A symbol, drawn around the middle of its own small sheet, and what it stands for */
 function Entry({ name, children }: { name: string; children: ReactNode }) {
+  const typed = useType('JetBrains Mono');
   return (
     <li className="flex items-center gap-2.5 whitespace-nowrap">
       <svg width="24" height="12" viewBox="-12 -6 24 12" fill="none" aria-hidden="true" className="shrink-0 overflow-visible opacity-70">
-        {children}
+        <g data-ready={typed} className="resolves">{children}</g>
       </svg>
-      {name}
+      <Scramble text={name} />
     </li>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { Scramble } from './scramble';
 import { getTheme, turnTheme, type Theme } from '@/lib/theme';
 
 export function ThemeToggle() {
@@ -20,7 +21,7 @@ export function ThemeToggle() {
         setLocal(next);
       }}
     >
-      {next === 'warm' ? 'light' : 'dark'}
+      <Scramble text={next === 'warm' ? 'light' : 'dark'} delay={350} />
     </Button>
   );
 }

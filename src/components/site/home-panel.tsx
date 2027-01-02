@@ -12,6 +12,7 @@ import { usePan } from '@/components/chart/use-pan';
 import { Stage, type WebState } from '@/components/crossing/stage';
 import { WebMark } from '@/components/crossing/web-mark';
 import { Button } from '@/components/ui/button';
+import { useType } from '@/hooks/use-type';
 import { useView } from '@/hooks/use-view';
 import { whenIdle } from '@/lib/utils';
 import { idleMarkup, scramble } from '@/lib/scramble';
@@ -34,14 +35,16 @@ const TAGLINE = 'Outer Sunset, SF · Ridiculous output · Living in agreement wi
 function HeroTitle() {
   const ref = useRef<HTMLHeadingElement>(null);
   const { visits } = useContext(PanelContext);
+  const typed = useType('Satoshi');
   useEffect(() => {
+    if (!typed) return;
     const stops = NAME.map((word, i) =>
       scramble(ref.current!.children[i] as HTMLElement, word, {
         glyphs: '0123456789ABCDEF~!@#$%^&*()+=_', delay: i * 90, steady: true,
       }),
     );
     return () => stops.forEach((stop) => stop());
-  }, [visits]);
+  }, [typed, visits]);
 
   return (
     <h1
@@ -110,6 +113,8 @@ function Water() {
       className="relative overflow-hidden select-none"
     >
       <SwellChart root={map} />
+      {/* Everything above, in glyphs until it has loaded (cover.ts). The page draws it before React is here. */}
+      <canvas data-slot="cover" aria-hidden="true" suppressHydrationWarning className="pointer-events-none absolute hidden group-data-[phase=in]/stage:hidden!" />
       <div data-sheet="content" className="absolute inset-0 pointer-events-none *:pointer-events-auto">
         <section
           data-chart-block="ashore"
@@ -162,7 +167,7 @@ type Networks = typeof import('@/components/network');
  * they are asked for.
  */
 function Web(state: WebState) {
-  const { settled, zoom } = useChart();
+  const { settled, zoom, setProjectsIn } = useChart();
   const { view } = useView();
   const [networks, setNetworks] = useState<Networks | null>(null);
   const [wanted, setWanted] = useState(false);
@@ -170,9 +175,13 @@ function Web(state: WebState) {
   there.current ||= networks !== null && (wanted || view === 'web');
   useEffect(() => {
     let live = true;
-    import('@/components/network').then((loaded) => live && setNetworks(loaded));
+    import('@/components/network').then((loaded) => {
+      if (!live) return;
+      setNetworks(loaded);
+      setProjectsIn(true);
+    });
     return () => void (live = false);
-  }, []);
+  }, [setProjectsIn]);
   useEffect(() => {
     if (settled) return whenIdle(() => startTransition(() => setWanted(true)));
   }, [settled]);

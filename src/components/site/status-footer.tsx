@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useSiteData, type OnlineStatus } from '@/hooks/use-site-data';
 import { cn } from '@/lib/utils';
+import { Scramble } from './scramble';
 
 type Mood = 'connecting' | 'nominal' | 'warning' | 'advisory' | 'offline';
 
@@ -68,9 +69,11 @@ export function StatusFooter({ children }: { children?: ReactNode }) {
     >
       <div className="flex items-center gap-2">
         <span className={cn('size-1.5 shrink-0 rounded-full', DOT[mood])} />
-        <span className="min-w-0 truncate font-mono text-[0.7rem] tracking-[0.05em] text-muted-foreground uppercase">
-          {text}
-        </span>
+        <Scramble
+          text={text}
+          ready={link !== 'connecting'}
+          className="min-w-0 truncate font-mono text-[0.7rem] tracking-[0.05em] text-muted-foreground uppercase"
+        />
         {children}
       </div>
     </footer>

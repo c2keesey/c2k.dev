@@ -419,6 +419,20 @@
   opacity: 0.3;
 }
 
+/* A picture next to type that decodes: it flickers in with it, after `--at` */
+@utility resolves {
+  opacity: 0.12;
+  &[data-ready='true'] {
+    animation: resolve-in 0.6s step-end var(--at, 0ms) both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &[data-ready='true'] {
+      opacity: 1;
+      animation: none;
+    }
+  }
+}
+
 /* Fixed to a place on the map: `--e` and `--n`, kilometers east and north of Ocean Beach */
 @utility on-map {
   position: absolute;

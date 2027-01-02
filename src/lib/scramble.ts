@@ -69,14 +69,11 @@ export function setIdle(el: HTMLElement, text: string) {
   el.replaceChildren(...Array.from(text, (c) => (isSpace(c) ? c : glyph('scramble-idle', IDLE_CHAR))));
 }
 
-/** Decode `text` into `el`. Returns a function that stops it. */
-export function scramble(
-  el: HTMLElement,
-  text: string,
-  { duration = 900, delay = 0, glyphs = HEX_GLYPHS, pace = 0, steady = false }: ScrambleOptions = {},
-): () => void {
-  // Each character is born, then resolves, at its own moment, with a
-  // left-to-right bias so the line reads as directional but organic.
+/**
+ * When each character is born, and when it resolves: each at its own moment, with a
+ * left-to-right bias so the line reads as directional but organic.
+ */
+function plan(text: string, duration: number) {
   const birthWindow = duration * 0.3;
   const resolveWindow = duration * 0.7;
   const birth: number[] = [];
@@ -86,6 +83,31 @@ export function scramble(
     birth[i] = bias + Math.random() * birthWindow * 0.5;
     resolve[i] = birthWindow + bias + Math.random() * resolveWindow * 0.4;
   }
+  return { birth, resolve };
+}
+
+/** The same for type in a drawing, which cannot have a color for each of its letters */
+export function scrambleDrawn(el: SVGTextElement, text: string, duration = 900) {
+  const { birth, resolve } = plan(text, duration);
+  let start: number | null = null;
+  const step = (now: number) => {
+    start ??= now;
+    const elapsed = now - start;
+    el.textContent = Array.from(text, (c, i) =>
+      elapsed >= resolve[i] || isSpace(c) ? c : elapsed >= birth[i] ? HEX_GLYPHS[Math.floor(Math.random() * HEX_GLYPHS.length)] : IDLE_CHAR,
+    ).join('');
+    if (elapsed < duration && el.isConnected) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/** Decode `text` into `el`. Returns a function that stops it. */
+export function scramble(
+  el: HTMLElement,
+  text: string,
+  { duration = 900, delay = 0, glyphs = HEX_GLYPHS, pace = 0, steady = false }: ScrambleOptions = {},
+): () => void {
+  const { birth, resolve } = plan(text, duration);
 
   const idle = (letter: string) =>
     steady ? stand('idle', IDLE_CHAR, letter) : glyph('scramble-idle', IDLE_CHAR);
