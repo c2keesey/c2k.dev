@@ -469,11 +469,6 @@
   paint-order: stroke fill;
   -webkit-text-stroke: 4px var(--background);
 }
-@utility halo-land {
-  paint-order: stroke fill;
-  -webkit-text-stroke: 4px var(--chart-land);
-}
-
 /* A link to the web shows no water while the page is still waking up, and the map is not seen
    before it is where it opens */
 [data-view='web'] [data-layer='water'],

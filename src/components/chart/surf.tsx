@@ -12,15 +12,16 @@ const HOUR = 3_600_000;
 const NORTH = 90;
 
 /**
- * Where each spot's name goes from its point: ashore, except at Bolinas, which has its lagoon.
- * Contours run on behind a name, so the only one ashore with a halo is the one on the coastline.
+ * Where each spot's name goes from its point: ashore, where contours run on behind it, or over the
+ * water with a halo. Bolinas has its lagoon on the land side, and San Francisco is full enough
+ * without its two.
  */
 const SIDE: Record<string, string> = {
   bolinas: 'right-3 -top-3.5 text-right halo',
   stinson: 'left-3 -top-2',
   rodeo: 'left-3 -top-2',
-  'fort-point': 'right-2.5 top-1 text-right halo-land',
-  'ocean-beach': 'left-3.5 top-[37px]',
+  'fort-point': 'left-2.5 top-0.5 halo',
+  'ocean-beach': '-left-[168px] -top-[205px] halo',
   'linda-mar': 'right-3 -top-1 text-right',
   montara: 'right-0 top-2 text-right',
 };
@@ -63,9 +64,14 @@ function SpotMark({ spot, ready, surf, children }: { spot: Spot; ready: boolean;
     <div data-spot={spot.id} style={placeAt(spot.lat, spot.lon)} className="on-map size-0">
       <span data-ready={ready} className="resolves absolute -top-[3px] -left-[3px] size-1.5 rounded-full border border-orange bg-background" />
       {main && (
-        <svg aria-hidden="true" data-ready={ready} className="resolves absolute size-px overflow-visible">
-          <path d="M0 4V44L10 54H130" fill="none" stroke="var(--chart-coast)" />
-        </svg>
+        <>
+          {/* Out past the breakers, where the swell lines are further apart */}
+          <svg aria-hidden="true" data-ready={ready} className="resolves absolute size-px overflow-visible">
+            <path d="M0 -4V-178L-10 -188H-168" fill="none" stroke="var(--chart-coast)" />
+          </svg>
+          {/* The names on the swells keep off that line */}
+          <span data-chart-print className="absolute -top-[178px] -left-2.5 h-[172px] w-5" />
+        </>
       )}
       <div data-chart-print className={cn('absolute', SIDE[spot.id])}>
         <Scramble text={spot.name} ready={ready} className="block text-fg-tertiary" />
