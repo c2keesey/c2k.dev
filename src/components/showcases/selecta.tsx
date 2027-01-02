@@ -2,7 +2,14 @@ import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties }
 
 import { cn } from '@/lib/utils';
 import { Decoded, PauseToggle, stillness, useDemoCanvas } from './demo-kit';
-import { ShowcaseHeader, ShowcaseShell, ShowcaseTagline, ShowcaseText } from './kit';
+import {
+  ShowcaseCaption,
+  ShowcaseFacts,
+  ShowcaseHeader,
+  ShowcaseScreen,
+  ShowcaseShell,
+  ShowcaseTitle,
+} from './kit';
 import {
   fit,
   keyHue,
@@ -81,21 +88,18 @@ export function SelectaShowcase() {
         badge="Mac app"
         badgeClassName="bg-[rgba(var(--amber),0.14)] text-[rgb(var(--amber))]"
       />
-      <div className="mb-1 flex items-center justify-between gap-4">
-        <ShowcaseTagline className="mb-0">Mixing by key and tempo</ShowcaseTagline>
-        <PauseToggle paused={view.paused} onClick={mix.togglePause} />
-      </div>
-      <ShowcaseText className="mb-3 min-h-[1.5em] max-md:min-h-[3em]">
-        {lineFor(view)}
-      </ShowcaseText>
+      <ShowcaseTitle controls={<PauseToggle paused={view.paused} onClick={mix.togglePause} />}>
+        Mixing by key and tempo
+      </ShowcaseTitle>
+      <ShowcaseCaption>{lineFor(view)}</ShowcaseCaption>
 
-      <div className="overflow-hidden rounded-xl border border-[rgba(var(--ink),0.12)] bg-[rgb(var(--well))]">
+      <ShowcaseScreen className="bg-[rgb(var(--well))]">
         <DeckRow deck={0} view={view} />
         <canvas ref={scopeRef} aria-hidden="true" className="block h-[132px] w-full max-md:h-[112px]" />
         <DeckRow deck={1} view={view} />
-      </div>
+      </ShowcaseScreen>
 
-      <div className="mt-4 mb-1 flex justify-between gap-3 font-mono text-[0.65rem] text-fg-tertiary">
+      <div className="mt-4 mb-1 flex justify-between gap-3 font-mono text-label text-fg-tertiary">
         <span className="truncate">After {SONGS[current].title}</span>
         <span className="max-md:hidden">Match</span>
       </div>
@@ -117,7 +121,7 @@ export function SelectaShowcase() {
         })}
       </ul>
 
-      <div className="mt-3 mb-1.5 flex justify-between gap-3 font-mono text-[0.65rem] text-fg-tertiary">
+      <div className="mt-3 mb-1.5 flex justify-between gap-3 font-mono text-label text-fg-tertiary">
         <span>Mix history</span>
         <span className={cn('transition-opacity', joins.length === 0 && 'opacity-0')}>
           Replay a transition
@@ -141,6 +145,8 @@ export function SelectaShowcase() {
           />
         ))}
       </div>
+
+      <ShowcaseFacts made="2026" tech={['Swift', 'SwiftUI', 'C++', 'Metal', 'MIDI', 'SQLite']} />
     </ShowcaseShell>
   );
 }
@@ -151,10 +157,10 @@ function DeckRow({ deck, view }: { deck: 0 | 1; view: MixView }) {
   const song = on === null ? null : SONGS[on];
   const audible = view.audible[deck];
   return (
-    <div className="flex h-[34px] items-center gap-3 px-3 font-mono text-[0.7rem] text-[rgba(var(--legend),0.6)]">
+    <div className="flex h-[34px] items-center gap-3 px-3 font-mono text-data text-[rgba(var(--legend),0.6)]">
       <span
         className={cn(
-          'grid size-5 shrink-0 place-items-center rounded-sm text-[0.65rem] font-bold transition-colors duration-300',
+          'grid size-5 shrink-0 place-items-center rounded-sm text-label font-bold transition-colors duration-300',
           audible
             ? 'bg-[rgb(var(--signal))] text-[rgb(var(--well))]'
             : 'bg-[rgba(var(--legend),0.12)] text-[rgb(var(--legend))]',
@@ -165,7 +171,7 @@ function DeckRow({ deck, view }: { deck: 0 | 1; view: MixView }) {
       {song ? (
         <>
           <span className="flex min-w-0 flex-1 items-baseline gap-2">
-            <Decoded text={song.title} className="truncate text-[0.8rem] font-semibold text-[rgb(var(--legend))]" />
+            <Decoded text={song.title} className="truncate text-body font-semibold text-[rgb(var(--legend))]" />
             <span className="truncate max-md:hidden">{song.artist}</span>
           </span>
           <span className="tabular-nums">{bpmText(view.bpm)} BPM</span>
@@ -182,7 +188,7 @@ function Key({ name, light }: { name: string; light?: number }) {
   return (
     <span
       style={{ '--hue': keyHue(name), ...(light && { '--key-l': light }) } as CSSProperties}
-      className="w-8 shrink-0 rounded-sm bg-[oklch(var(--key-l)_0.14_var(--hue)/0.14)] py-0.5 text-center text-[0.65rem] font-semibold text-[oklch(var(--key-l)_0.14_var(--hue))]"
+      className="w-8 shrink-0 rounded-sm bg-[oklch(var(--key-l)_0.14_var(--hue)/0.14)] py-0.5 text-center text-label font-semibold text-[oklch(var(--key-l)_0.14_var(--hue))]"
     >
       {name}
     </span>
@@ -229,15 +235,15 @@ function SongRow({
         disabled={rank < 0}
         aria-label={`Mix in ${song.title} by ${song.artist}. ${reasons.join(', ')}`}
         className={cn(
-          'grid size-full cursor-pointer grid-cols-[minmax(0,1fr)_96px_2.2rem_2rem_10.5rem] items-center gap-3 rounded-md border-l-2 border-transparent px-2 text-left font-mono text-[0.7rem] text-fg-tertiary transition-colors hover:bg-[rgba(var(--ink),0.06)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[rgb(var(--amber))] max-md:grid-cols-[minmax(0,1fr)_2rem_6.2rem] max-md:gap-2',
+          'grid size-full cursor-pointer grid-cols-[minmax(0,1fr)_96px_2.2rem_2rem_10.5rem] items-center gap-3 rounded-md border-l-2 border-transparent px-2 text-left font-mono text-data text-fg-tertiary transition-colors hover:bg-[rgba(var(--ink),0.06)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[rgb(var(--amber))] max-md:grid-cols-[minmax(0,1fr)_2rem_6.2rem] max-md:gap-2',
           next && 'border-[rgb(var(--cyan))] bg-[rgba(var(--cyan),0.1)] hover:bg-[rgba(var(--cyan),0.14)]',
         )}
       >
         <span className="min-w-0 leading-[1.35]">
-          <span className={cn('block truncate text-[0.75rem]', played ? 'text-fg-tertiary' : 'text-fg-secondary')}>
+          <span className={cn('block truncate text-data', played ? 'text-fg-tertiary' : 'text-fg-secondary')}>
             {song.title}
           </span>
-          <span className="block truncate text-[0.62rem]">{song.artist}</span>
+          <span className="block truncate text-label">{song.artist}</span>
         </span>
         <span className="max-md:hidden">{wave && <Overview wave={wave} />}</span>
         <span className="text-right tabular-nums max-md:hidden">{bpmText(song.bpm)}</span>
@@ -257,7 +263,7 @@ function SongRow({
               )}
             />
           </span>
-          <span className="mt-1 block truncate text-[0.6rem] leading-[1.2]">
+          <span className="mt-1 block truncate text-label leading-[1.2]">
             {reasons[0]}
             <span className="max-md:hidden">, {reasons[1]}</span>
           </span>

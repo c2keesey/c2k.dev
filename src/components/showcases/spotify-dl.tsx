@@ -2,14 +2,7 @@ import { useState } from 'react';
 
 import { cn } from '@/lib/utils';
 import { Decoded, PauseToggle, useDemoCanvas, useStepLoop } from './demo-kit';
-import {
-  ShowcaseFooter,
-  ShowcaseHeader,
-  ShowcaseLink,
-  ShowcaseShell,
-  ShowcaseTagline,
-  ShowcaseText,
-} from './kit';
+import { ShowcaseCaption, ShowcaseFacts, ShowcaseHeader, ShowcaseShell, ShowcaseTitle } from './kit';
 import { INK_NAMES, record } from './spotify-dl-record';
 import { clock, createSearchLoop, type Candidate, type Step } from './spotify-dl-search';
 
@@ -37,13 +30,10 @@ export function SpotifyDlShowcase() {
   return (
     <ShowcaseShell tint="74, 222, 128" className={INKS}>
       <ShowcaseHeader name="Spotify DL" badge="open source" />
-      <div className="mb-1 flex items-center justify-between gap-4">
-        <ShowcaseTagline className="mb-0">Finding the version I saved</ShowcaseTagline>
-        <PauseToggle paused={paused} onClick={loop.togglePause} />
-      </div>
-      <ShowcaseText aria-hidden="true" className="mb-3 min-h-[1.5em] max-md:min-h-[3em]">
-        {lineFor(step)}
-      </ShowcaseText>
+      <ShowcaseTitle controls={<PauseToggle paused={paused} onClick={loop.togglePause} />}>
+        Finding the version I saved
+      </ShowcaseTitle>
+      <ShowcaseCaption aria-hidden="true">{lineFor(step)}</ShowcaseCaption>
       <p className="sr-only">
         I compare the artist, version, length and title with the track on Spotify.
         For Solace, the search skips two remixes and a live recording. For Starlight, it skips the AOL session and two concerts.
@@ -54,9 +44,9 @@ export function SpotifyDlShowcase() {
         className="grid grid-cols-[264px_1fr] items-center gap-6 max-md:grid-cols-1 max-md:gap-3"
       >
         <canvas ref={canvas} className="block h-[264px] w-full max-md:h-[212px]" />
-        <div className="min-w-0 font-mono text-[0.7rem] leading-[1.5]">
-          <span className="block text-[0.65rem] text-fg-tertiary">On Spotify</span>
-          <Decoded text={wanted.title} className="block truncate text-[0.95rem] text-fg-secondary" />
+        <div className="min-w-0 font-mono text-data">
+          <span className="block text-label text-fg-tertiary">On Spotify</span>
+          <Decoded text={wanted.title} className="block truncate text-title text-fg-secondary" />
           <span className="flex justify-between gap-2 text-fg-tertiary">
             <span className="truncate">{wanted.artist}</span>
             <span>{clock(wanted.seconds)}</span>
@@ -74,7 +64,7 @@ export function SpotifyDlShowcase() {
           </ul>
           <p
             className={cn(
-              'mt-2 truncate text-[0.65rem] text-fg-secondary transition-opacity duration-500',
+              'mt-2 truncate text-label text-fg-secondary transition-opacity duration-500',
               done ? 'opacity-100' : 'opacity-0',
             )}
           >
@@ -84,20 +74,14 @@ export function SpotifyDlShowcase() {
         </div>
       </div>
 
-      <ShowcaseFooter className="mt-4">
-        <ShowcaseLink
-          href={`https://open.spotify.com/track/${wanted.spotifyId}`}
-          className="text-[0.7rem] text-[rgb(var(--pass))]"
-        >
-          {wanted.title} on Spotify ↗
-        </ShowcaseLink>
-        <ShowcaseLink
-          href="https://github.com/c2keesey/spotify-dl"
-          className="text-[0.7rem] text-[rgba(var(--pass),calc(0.85*var(--press)))] hover:text-[rgb(var(--pass))]"
-        >
-          Source on GitHub ↗
-        </ShowcaseLink>
-      </ShowcaseFooter>
+      <ShowcaseFacts
+        made="2025"
+        tech={['Python', 'yt-dlp', 'FastAPI', 'React', 'rekordbox']}
+        links={[
+          { href: `https://open.spotify.com/track/${wanted.spotifyId}`, name: `${wanted.title} on Spotify` },
+          { href: 'https://github.com/c2keesey/spotify-dl', name: 'GitHub' },
+        ]}
+      />
     </ShowcaseShell>
   );
 }
@@ -140,7 +124,7 @@ function Result({
           {state === 'judged' && verdict}
         </span>
       </span>
-      <span className="flex justify-between gap-2 text-[0.65rem] text-fg-tertiary">
+      <span className="flex justify-between gap-2 text-label text-fg-tertiary">
         <span className={cn('truncate', wrong('artist'))}>{artist}</span>
         <span className={wrong('length')}>{clock(seconds)}</span>
       </span>

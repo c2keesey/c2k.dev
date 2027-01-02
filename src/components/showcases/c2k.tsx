@@ -1,226 +1,261 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { GitCommitHorizontal } from 'lucide-react';
 
+import { useChart } from '@/components/chart/chart-state';
+import { BOUNDS, fathoms, GROUND, toPath, within } from '@/components/chart/frame';
+import { Button } from '@/components/ui/button';
 import { useSiteData } from '@/hooks/use-site-data';
 import { cn } from '@/lib/utils';
-import {
-  ShowcaseFooter,
-  ShowcaseHeader,
-  ShowcaseLink,
-  ShowcaseShell,
-  ShowcaseTagline,
-  ShowcaseText,
-  TechStack,
-} from './kit';
+import { DAY } from '@/lib/voyage';
+import { INK_NAMES, sea, shrink, SPAN, type Places, type Sea } from './c2k-sea';
+import { exampleSea, MOST, pickWaves, Voyage, type View } from './c2k-voyage';
+import { Decoded, PauseToggle, useDemoCanvas } from './demo-kit';
+import { GlassTabs, ShowcaseCaption, ShowcaseFacts, ShowcaseHeader, ShowcaseShell, ShowcaseTitle } from './kit';
 
-const DOT = { fill: 'currentColor', stroke: 'none' } as const;
+const FATHOMS = Object.values(fathoms).map((lines) => toPath(lines)).join('');
 
-const PAGES: { name: string; desc: string; icon: ReactNode }[] = [
-  {
-    name: 'Swells',
-    desc: 'Drag the timeline a week ahead to see when today’s work reaches Ocean Beach.',
-    icon: (
-      <>
-        <circle cx="8" cy="8" r="2" {...DOT} />
-        <path d="M4.5 4.5a5 5 0 0 1 7 0" strokeLinecap="round" />
-        <path d="M4.5 11.5a5 5 0 0 0 7 0" strokeLinecap="round" />
-      </>
-    ),
-  },
-  {
-    name: 'Projects',
-    desc: 'Zoom in to see how my projects are related. I connected the keyboard to the gauntlet because I soldered both by hand.',
-    icon: (
-      <>
-        <line x1="8" y1="4" x2="4" y2="10" />
-        <line x1="8" y1="4" x2="12" y2="10" />
-        <line x1="4" y1="10" x2="12" y2="10" />
-        <circle cx="8" cy="4" r="2" {...DOT} />
-        <circle cx="4" cy="10" r="2" {...DOT} />
-        <circle cx="12" cy="10" r="2" {...DOT} />
-      </>
-    ),
-  },
+/** In the order the map asks them */
+const BUOYS = [
+  { id: '46026', name: 'A buoy 18 miles out', e: -28.9, n: -0.7 },
+  { id: '46214', name: 'The buoy off Point Reyes' },
+  { id: '46237', name: 'The buoy near the Golden Gate', e: -10.9, n: 3.1 },
 ];
+const WINDS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
 
-const FEATURES = [
-  'I group up to ten commits on the same project into a wave. More commits make a thicker line.',
-  'I use readings from buoys off San Francisco for the swell direction and the time between waves.',
-  'The shallow parts slow a wave down first. That’s why the lines bend as they get closer to shore.',
-];
+/** I make them in San Francisco, wherever this is read */
+const say = (ms: number, how: Intl.DateTimeFormatOptions) =>
+  new Date(ms).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', ...how });
+const weekday = (ms: number) => say(ms, { weekday: 'long' });
 
-function SectionLabel({ children }: { children: string }) {
-  return (
-    <div className="mb-2 pl-[0.1rem] font-mono text-[0.55rem] tracking-[0.12em] text-fg-quaternary uppercase">
-      {children}
-    </div>
-  );
-}
+const count = (n: number) => `${n} commit${n === 1 ? '' : 's'}`;
 
-/** Alternate between the chart and project notes, or follow the mouse. */
-function MiniNav({ active, onSelect }: { active: number; onSelect: (i: number) => void }) {
-  const links = useRef<HTMLDivElement>(null);
-  const paused = useRef(false);
-  const [pill, setPill] = useState<{ left: number; width: number }>();
-
-  useEffect(() => {
-    const { offsetLeft: left, offsetWidth: width } = links.current!.children[active] as HTMLElement;
-    setPill({ left, width });
-  }, [active]);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (!paused.current) onSelect((active + 1) % PAGES.length);
-    }, 2500);
-    return () => clearInterval(timer);
-  }, [active, onSelect]);
-
-  return (
-    <div
-      className="mb-4 rounded-xl border bg-overlay px-3 py-2"
-      onMouseEnter={() => (paused.current = true)}
-      onMouseLeave={() => (paused.current = false)}
-    >
-      <div className="flex items-center gap-3">
-        <span className="shrink-0 font-heading text-[0.75rem] font-extrabold text-sunset">C2K</span>
-        <div ref={links} className="relative flex flex-1">
-          {PAGES.map(({ name }, i) => (
-            <span
-              key={name}
-              onMouseEnter={() => onSelect(i)}
-              className={cn(
-                'relative z-1 cursor-pointer px-2 py-1 font-mono text-[0.6rem] tracking-[0.04em] uppercase transition-colors hover:text-foreground',
-                i === active ? 'text-foreground' : 'text-muted-foreground',
-              )}
-            >
-              {name}
-            </span>
-          ))}
-          <div
-            className="pointer-events-none absolute -bottom-0.5 z-0 h-full rounded-sm bg-purple-bg-subtle transition-[left,width,opacity] duration-[250ms,250ms,150ms] ease-[cubic-bezier(.2,.8,.2,1),cubic-bezier(.2,.8,.2,1),ease-out]"
-            style={{ ...pill, opacity: pill ? 1 : 0 }}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Dots() {
-  const [count, setCount] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => setCount((c) => (c + 1) % 4), 500);
-    return () => clearInterval(timer);
-  }, []);
-  return <span className="text-fg-quaternary">{'.'.repeat(count || 1)}</span>;
-}
-
-const BOX_DOT = { green: 'bg-[#22c55e]', yellow: 'bg-[#eab308]', red: 'bg-[#ef4444]' };
-
-/** The machine serving this page, as /api/status last reported it. */
-function BoxRow() {
-  const { link, status } = useSiteData();
-  const parts = ['this server'];
-  if (link === 'offline') parts.push('stats unavailable');
-  else if (link === 'lost') parts.push('couldn’t load stats');
-  else if (status) {
-    const { running, total } = status.services;
-    parts.push(`${running === total ? total : `${running}/${total}`} services`);
-    if (status.cpu !== null) parts.push(`cpu ${status.cpu}%`);
-    if (status.memory !== null) parts.push(`mem ${status.memory}%`);
+/** What is happening, in a sentence. */
+function lineFor({ kind, wave }: View, buoy: string) {
+  const { commits, repo, at, yours, example } = wave;
+  if (kind === 'commit' && yours) {
+    if (commits === 1) return 'That’s one commit. Press again to make the wave thicker.';
+    return commits < MOST ? `That’s ${commits} commits, so the line is thicker.` : 'That’s ten, which is as thick as a wave gets.';
   }
+  if (kind === 'commit') {
+    if (example) return `Say I make ${count(commits)} to this site.`;
+    return `I made ${count(commits)} to ${repo} on ${weekday(at)} at ${say(at, { hour: 'numeric' })}.`;
+  }
+  if (kind === 'group') {
+    if (commits === 1) return 'A single commit makes the thinnest line.';
+    if (commits === MOST) return 'Ten is the most in one wave, so this is as thick as a line gets.';
+    return 'Commits to one project within 90 minutes of each other share a wave. More of them make it thicker.';
+  }
+  if (kind === 'sail') return buoy;
+  if (kind === 'bend') return 'The shallow parts slow it down first, so it bends as it gets closer to shore.';
+  if (yours) return `On ${weekday(at + 7 * DAY)} your wave will reach Ocean Beach.`;
+  return 'A week after the last commit, it breaks at Ocean Beach.';
+}
 
-  return (
-    <div>
-      <span
-        className={cn(
-          'size-[5px] shrink-0 rounded-full',
-          status ? BOX_DOT[status.overall] : 'bg-fg-ghost',
-        )}
-      />
-      <span className="min-w-0 truncate text-fg-quaternary">{parts.join(' · ')}</span>
-      {link === 'connecting' && <Dots />}
-    </div>
-  );
+/** The real sea and the real commits, from the map this card is in front of. */
+function useSea() {
+  const { swells, report, known, layout } = useChart();
+  const [opened] = useState(() => Date.now());
+  return useMemo(() => {
+    const real = pickWaves(swells, opened);
+    const { waves, sea } = real.length ? { waves: real, sea: swells } : exampleSea(opened);
+    const buoy = BUOYS.map((b) => ({ ...b, swell: report?.surf.buoys[b.id] })).find((b) => b.swell);
+    const from = buoy?.swell && WINDS[Math.round(buoy.swell.from / 45) % 8];
+    return {
+      known,
+      waves,
+      sea,
+      buoy,
+      wind: buoy?.swell
+        ? `It lines up with today’s real swell. ${buoy.name} has it coming from the ${from}, ${Math.round(buoy.swell.period)} seconds apart.`
+        : 'No buoy is answering, so it comes from the northwest, as it usually does here.',
+      period: buoy?.swell?.period ?? 13,
+      field: layout && shrink(layout.field, layout.frame),
+    };
+  }, [swells, report, known, layout, opened]);
 }
 
 export function C2kShowcase() {
-  const [page, setPage] = useState(0);
+  const { waves, sea: water, buoy, wind, period, field, known } = useSea();
+  // The commits are asked for again every few minutes. That is no reason to start over.
+  const [trip, setTrip] = useState(() => new Voyage(waves));
+  const example = waves[0].example;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) first.current = false;
+    else setTrip(new Voyage(waves));
+  }, [example]);
+
+  const view = useSyncExternalStore(trip.subscribe, trip.getSnapshot, trip.getSnapshot);
+  const { kind, wave, day, paused } = view;
+
+  const held = useRef({ trip, sea: {} as Sea });
+  held.current = { trip, sea: { field, swells: water, period } };
+  const stage = useRef<HTMLDivElement>(null);
+  const map = useRef<HTMLDivElement>(null);
+  const gather = useRef<HTMLDivElement>(null);
+  const clock = useMemo(() => ({ tick: (seconds: number) => held.current.trip.tick(seconds) }), []);
+  const canvas = useDemoCanvas(clock, INK_NAMES, (canvasView, still) => {
+    let size = '';
+    let places: Places;
+    const read = () => {
+      const key = `${canvasView.w} ${canvasView.h}`;
+      if (key !== size) {
+        size = key;
+        const box = (el: HTMLElement | null) => within(stage.current!, el!);
+        places = { gather: box(gather.current), map: box(map.current) };
+      }
+      return places;
+    };
+    return sea(canvasView, () => held.current.trip, () => held.current.sea, read, still);
+  });
+
+  const days = Array.from({ length: 8 }, (_, i) => {
+    const on = wave.at + i * DAY;
+    return { id: String(i), name: weekday(on)[0], title: say(on, { weekday: 'long', month: 'short', day: 'numeric' }) };
+  });
 
   return (
-    <ShowcaseShell tint="168, 85, 247" className="mb-0" cardClassName="border-glass-border">
-      <ShowcaseHeader
-        name="c2k.page"
-        nameClassName="font-heading font-extrabold text-foreground text-sunset"
-        badge="this site"
-        badgeClassName="bg-purple-bg text-purple"
-      />
-      <ShowcaseTagline>My git history on a surf map</ShowcaseTagline>
-      <ShowcaseText className="mb-4">
-        I live in the Outer Sunset. Each wave on the map
-        starts when I commit code and takes a week to reach the beach.
-      </ShowcaseText>
+    <ShowcaseShell tint="168, 85, 247" className="[--crest:255,255,255] [--foam:255,236,222] warm:[--crest:27,26,54] warm:[--foam:220,74,12]">
+      <ShowcaseHeader name="c2k.page" badge="this site" />
+      <ShowcaseTitle controls={<PauseToggle paused={paused} onClick={trip.togglePause} />}>
+        How a commit becomes a wave
+      </ShowcaseTitle>
+      <ShowcaseCaption aria-hidden="true" className="min-h-[3em]">
+        {known ? lineFor(view, wind) : 'Loading my commits…'}
+      </ShowcaseCaption>
+      <p className="sr-only">
+        Commits to one project gather into a wave, up to ten at a time. It takes a week to cross a
+        map of the water off San Francisco. It bends over the shallows and breaks at Ocean Beach.
+      </p>
 
-      <MiniNav active={page} onSelect={setPage} />
-
-      <div className="mb-5 flex flex-col gap-[0.35rem]">
-        {PAGES.map(({ name, desc, icon }, i) => (
-          <div
-            key={name}
-            data-active={i === page}
-            className="group/page flex flex-col gap-[0.2rem] rounded-md border border-transparent px-[0.6rem] py-[0.45rem] transition-[background,border-color] ease-out data-[active=true]:border-[rgba(168,85,247,0.08)] data-[active=true]:bg-purple-bg-subtle"
-          >
-            <div className="flex items-center gap-[0.4rem]">
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.2"
-                className="shrink-0 text-fg-quaternary transition-colors group-data-[active=true]/page:text-purple"
-              >
-                {icon}
-              </svg>
-              <span className="font-mono text-[0.7rem] font-semibold tracking-[0.04em] text-fg-tertiary uppercase transition-colors group-data-[active=true]/page:text-fg-secondary">
-                {name}
+      <div
+        ref={stage}
+        className="relative grid grid-cols-[336px_1fr] gap-x-6 max-md:grid-cols-1 max-md:gap-y-3"
+      >
+        <div ref={map} aria-hidden="true" className="aspect-square w-full max-md:order-2">
+          <Map lit={kind} buoy={buoy} />
+        </div>
+        <div className="flex min-w-0 flex-col max-md:contents">
+          <div className="max-md:order-1">
+            <div ref={gather} className="h-[150px] max-md:h-[64px]" />
+            <div className="mt-2 font-mono text-data">
+              <Decoded
+                text={wave.yours ? 'Your wave' : (wave.repo ?? '')}
+                className="block truncate text-title text-fg-secondary"
+              />
+              <span className="flex flex-wrap justify-between gap-x-3 text-fg-tertiary">
+                <span>{count(wave.commits)}</span>
+                <span>{say(wave.at + day * DAY, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
               </span>
             </div>
-            <p className="pl-[1.15rem] text-[0.7rem] leading-[1.45] text-fg-quaternary transition-colors group-data-[active=true]/page:text-fg-tertiary">
-              {desc}
-            </p>
           </div>
-        ))}
-      </div>
-
-      <SectionLabel>How I draw the waves</SectionLabel>
-      <div className="mb-5 flex flex-col gap-[0.4rem]">
-        {FEATURES.map((text) => (
-          <div key={text} className="flex items-start gap-2">
-            <span className="mt-[0.35rem] size-1 shrink-0 rounded-full bg-purple opacity-60" />
-            <span className="text-[0.7rem] leading-[1.4] text-fg-tertiary">{text}</span>
+          <div className="mt-4 flex flex-col items-start gap-3 max-md:order-3 max-md:mt-0">
+            <GlassTabs
+              label="Day of the trip"
+              options={days}
+              value={String(day)}
+              onPick={(id) => trip.pickDay(Number(id))}
+              className="w-full [&>button]:px-0"
+            />
+            <Button
+              variant="glass"
+              size="card"
+              type="button"
+              disabled={wave.yours && kind === 'commit' && wave.commits === MOST}
+              onClick={trip.commit}
+            >
+              <GitCommitHorizontal className="size-3.5" aria-hidden="true" />
+              Make a commit
+            </Button>
           </div>
-        ))}
+        </div>
+        <canvas ref={canvas} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />
       </div>
 
-      <SectionLabel>Where the site runs</SectionLabel>
-      <ShowcaseText>
-        I run Astro in a Linux container behind a Cloudflare Tunnel. Agent Console checks
-        the machine once a minute.
-      </ShowcaseText>
-      <div className="mb-4 flex flex-col gap-[0.3rem] rounded-lg border bg-overlay px-[0.8rem] py-[0.6rem] font-mono text-[0.7rem] *:flex *:items-center *:gap-2">
-        <BoxRow />
-      </div>
-
-      <TechStack items={['Astro', 'TypeScript', 'Bun', 'Cloudflare', 'Tailscale', 'Canvas']} />
-
-      <ShowcaseFooter className="flex-nowrap gap-0">
-        <ShowcaseLink
-          href="https://c2k.page"
-          className="text-purple-dim hover:text-purple"
-        >
-          Open the chart ↗
-        </ShowcaseLink>
-      </ShowcaseFooter>
+      <Server />
+      <ShowcaseFacts
+        made="2026"
+        tech={['Astro', 'TypeScript', 'React', 'Canvas', 'Cloudflare']}
+        links={[{ href: 'https://github.com/c2keesey/c2k.dev', name: 'GitHub' }]}
+        note={example && known ? 'My commits didn’t load, so these waves are made up.' : undefined}
+      />
     </ShowcaseShell>
+  );
+}
+
+const FADE =
+  '[mask-image:linear-gradient(90deg,transparent,#000_9%,#000_91%,transparent),linear-gradient(transparent,#000_7%,#000_93%,transparent)] [mask-composite:intersect]';
+
+/** A place on the small map, from kilometers east and north of Ocean Beach */
+const on = ({ e, n }: { e: number; n: number }) => {
+  const km = SPAN / 100;
+  return { left: `${((n - BOUNDS.south) / km) * 100}%`, top: `${((e - BOUNDS.west) / km) * 100}%` };
+};
+
+/** The bottom, the coast and the buoy, as on the home page. The water goes between them. */
+function Map({ lit, buoy }: { lit: View['kind']; buoy?: { e?: number; n?: number } }) {
+  const box = { viewBox: `0 0 ${SPAN} ${SPAN}`, className: 'absolute inset-0 size-full' };
+  return (
+    <div className="absolute aspect-square w-[336px] max-md:w-full">
+      <div className={cn('absolute inset-0', FADE)}>
+        <svg {...box}>
+          <path
+            d={FATHOMS}
+            transform={GROUND.matrix}
+            fill="none"
+            stroke="var(--chart-line)"
+            vectorEffect="non-scaling-stroke"
+            className={cn('transition-opacity duration-700', lit === 'bend' ? 'opacity-100' : 'opacity-45')}
+          />
+        </svg>
+      </div>
+      <div className={cn('absolute inset-0 z-1', FADE)}>
+        <svg {...box}>
+          <use href="#coast" transform={GROUND.matrix} fill="var(--chart-land)" stroke="var(--chart-coast)" />
+        </svg>
+      </div>
+      <div className="absolute inset-0 z-1 font-mono text-label leading-none whitespace-nowrap">
+        {buoy?.e !== undefined && buoy.n !== undefined && (
+          <Mark style={on({ e: buoy.e, n: buoy.n })} on={lit === 'sail'} name="Buoy" />
+        )}
+        <Mark style={on({ e: 0, n: 0 })} on={lit === 'break'} name="Ocean Beach" below />
+      </div>
+    </div>
+  );
+}
+
+function Mark({ style, on, name, below }: { style: React.CSSProperties; on: boolean; name: string; below?: boolean }) {
+  return (
+    <span style={style} className={cn('absolute size-0 transition-colors duration-500', on ? 'text-foreground' : 'text-fg-tertiary')}>
+      <span
+        className={cn(
+          'absolute -top-[3px] -left-[3px] size-1.5 rounded-full border border-orange transition-[background,box-shadow] duration-500',
+          on ? 'bg-orange shadow-[0_0_0_5px_rgba(249,115,22,0.22)]' : 'bg-background',
+        )}
+      />
+      <span className={cn('absolute [text-shadow:0_0_4px_var(--background),0_0_4px_var(--background)]', below ? 'top-3 left-2 -translate-x-full' : 'top-[-5px] left-3')}>
+        {name}
+      </span>
+    </span>
+  );
+}
+
+const DOT = { green: 'bg-[#22c55e]', yellow: 'bg-[#eab308]', red: 'bg-[#ef4444]' };
+
+/** The machine serving this page, as /api/status last reported it. */
+function Server() {
+  const { link, status } = useSiteData();
+  const parts: string[] = [];
+  if (status) {
+    const { running, total } = status.services;
+    parts.push(`${running === total ? total : `${running} of ${total}`} services`);
+    if (status.cpu !== null) parts.push(`CPU ${status.cpu}%`);
+    if (status.memory !== null) parts.push(`memory ${status.memory}%`);
+  } else parts.push(link === 'connecting' ? 'checking…' : 'no reading right now');
+  return (
+    <p className="mt-4 flex items-center gap-2 font-mono text-label text-fg-tertiary">
+      <span aria-hidden="true" className={cn('size-[5px] shrink-0 rounded-full', status ? DOT[status.overall] : 'bg-fg-ghost')} />
+      <span className="min-w-0 truncate">This server: {parts.join(', ')}</span>
+    </p>
   );
 }

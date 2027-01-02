@@ -1,13 +1,13 @@
 import { within, type Rect } from '@/components/chart/frame';
 import type { Line } from '@/components/chart/trace';
 import { laneOf } from '@/components/network/mobile-connections';
-import { EDGES, PROJECTS, type Project } from '@/data/projects';
+import { EDGES, PROJECTS, SMALL, type Project } from '@/data/projects';
 import { COMPANY } from '@/lib/company';
 import { CARDS, CARD_EDGES } from '@/lib/mobile-network';
 import { inkOf, parseRgb, type Rgb } from '@/lib/network';
 import { isWarmTheme } from '@/lib/theme';
 import type { Plan, WebEdge, WebNode } from './crossing';
-import { dotSize } from './web-mark';
+import { DOT } from './web-mark';
 
 /** The map's own breakpoint: below it the web is a stack of cards */
 const isMap = () => window.matchMedia('(min-width: 1024px)').matches;
@@ -22,8 +22,12 @@ const share = (p: Project): [number, number] => [p.x / 100, p.y / 100];
 function repos(p: Project): string[] {
   if (p.id === 'maia') return [COMPANY];
   if (p.id === 'c2k') return ['c2k.dev'];
-  return p.link?.startsWith('https://github.com/') ? [p.link.split('/').pop()!] : [];
+  if (p.id === 'dotfiles') return ['dotfiles', ...linked(p)];
+  return p.id === 'small' ? SMALL.flatMap(linked) : linked(p);
 }
+
+const linked = ({ link }: Pick<Project, 'link'>) =>
+  link?.startsWith('https://github.com/') ? [link.split('/').pop()!] : [];
 
 function token(name: string): Rgb {
   const ctx = document.createElement('canvas').getContext('2d')!;
@@ -50,7 +54,7 @@ export function drawPlan(
 ): Plan {
   const { clientWidth: w, clientHeight: h } = water;
   const node = (p: Project, to: [number, number]): WebNode => ({
-    id: p.id, at: share(p), to, color: colorOf(p), size: dotSize(p.kind === 'satellite'),
+    id: p.id, at: share(p), to, color: colorOf(p), size: DOT,
   });
   const edge = (from: Project, to: Project, a: [number, number], b: [number, number]): WebEdge => ({
     a: { at: share(from), to: a },

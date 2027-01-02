@@ -15,6 +15,8 @@ Use "brah", "howzit", "da kine", "no worry", "shoots" naturally but don't overdo
 
 **Read `docs/design-direction.md` first.** It is Chris's own record of inspiration and ideas, and it outranks the design system. Only Chris adds to it: record his words verbatim and dated, never add your own ideas there.
 
+**Before touching a project card, read `docs/design-system.md`.** It says what every card has, which parts to build it from and how to check it.
+
 ### Concept
 "System monitor for my life" — c2k.page is the public observability layer for a developer's digital life. Projects, tools, workflow, all surfaced like a well-designed dashboard.
 
@@ -168,10 +170,10 @@ Astro serves one page, and the page is one React app (`src/components/site/site-
 - **Home and the office are marked by neighborhood** (`chart/places.ts`). The site and this repo are both public, so their coordinates are rounded to two decimals and the rest is placed by eye on the drawing. No street or address goes in the page, its data, the code or a commit message.
 - **A private repo is named only if it is in `src/lib/named.ts`**, and then by name alone: never a commit message, branch or description. Other private work is counted without a name, and company work is "MAIA".
 - `src/components/crossing/`: the zoom between the water and the project web. There is no projects page: `/` and `/projects` are the two views of the home page (`src/hooks/use-view.tsx`), and a link to `/projects` opens on the web. `stage.tsx` holds both layers, `web-mark.tsx` is the little web at home that leads in, `hand.ts` turns a scroll or a pinch into a zoom, `use-zoom.ts` runs it, `crossing.ts` is the motion, `strokes.ts` draws it.
-- `src/data/projects.ts`: every project and connection, for both the desktop map and the mobile stack. Edit project text only here.
+- `src/data/projects.ts`: every project and connection, for both the desktop map and the mobile stack. Edit project text only here. A build too small for a card of its own goes in `SMALL`, and shares the Small Projects card.
 - `src/styles/app.css`: colors, fonts and radii. The theme is dark by default, and `data-theme="warm"` on `<html>` is the light one (`warm:` variant): a printed sea chart, white deep water, blue shoals, buff land and blue-black ink.
 - On the map, place names are Inter, italic on water. The quote, the legend and live readings are mono. A long quote is set smaller, to stay off the coast.
-- A color picked to glow on black does not read on white. `toInk` and `inkOf` (`src/lib/network.ts`) take it down to one that does, and `ShowcaseShell` does it for `--tint`. Faint tints and hairlines go through `calc(0.15*var(--press))`, which is heavier in the light theme. What makes its own light (a terminal, an LED panel) gets `data-lit` and stays dark on both.
+- A color picked to glow on black does not read on white. `toInk` and `inkOf` (`src/lib/network.ts`) take it down to one that does, and `ShowcaseShell` does it for `--tint`. Faint tints and hairlines go through `calc(0.15*var(--press))`, which is heavier in the light theme. What makes its own light (an LED panel, a video) gets `data-lit` and stays dark on both. The terminal in Dotfiles follows the theme, as Chris's own does.
 - `scripts/parity/`: compares a build with the pre-shadcn site, element by element. Useful until the swap, then it can go.
 
 Check types with `bun run typecheck`.

@@ -3,7 +3,7 @@ import { useContext, useEffect, useRef, useState, type CSSProperties, type Mouse
 import { RISE, type WebState } from '@/components/crossing/stage';
 import { SHOWCASES } from '@/components/showcases';
 import { PanelContext } from '@/components/site/scramble';
-import { EDGES, PROJECTS } from '@/data/projects';
+import { BUILDS, EDGES, PROJECTS, SMALL } from '@/data/projects';
 import { useSiteData } from '@/hooks/use-site-data';
 import { blendColors, edgesByProject, inkOf, nominalSummary, parseRgb } from '@/lib/network';
 import { cn } from '@/lib/utils';
@@ -206,7 +206,6 @@ export function DesktopNetwork({ phase, arrivals, settle }: WebState) {
   }, [focused, expanded, popupOpen]);
 
   const near = lit ? neighbourhood(lit) : null;
-  const satellites = PROJECTS.filter((p) => p.kind === 'satellite').length;
 
   return (
     <>
@@ -227,7 +226,7 @@ export function DesktopNetwork({ phase, arrivals, settle }: WebState) {
             MY PROJECTS
           </span>
           <span className="rounded-xs border border-green-border px-[0.45rem] py-[0.1rem] font-mono text-[0.625rem] tracking-[0.08em] text-status-online">
-            {nominalSummary(PROJECTS)}
+            {nominalSummary(BUILDS)}
           </span>
           <SyncAge />
           <span
@@ -246,11 +245,11 @@ export function DesktopNetwork({ phase, arrivals, settle }: WebState) {
         >
           <span>
             <i className="h-2 w-[11px] rounded-[2px] border border-fg-faint" />
-            PROJECTS <b>{PROJECTS.length - satellites}</b>
+            PROJECTS <b>{BUILDS.length - SMALL.length}</b>
           </span>
           <span>
             <i className="size-1.5 transform-[rotate(45deg)] border border-fg-faint" />
-            SMALL PROJECTS <b>{satellites}</b>
+            SMALL PROJECTS <b>{SMALL.length}</b>
           </span>
         </div>
 

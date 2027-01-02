@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 
 import { SHOWCASES } from '@/components/showcases';
+import { FEATURED } from '@/components/showcases/featured';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import type { Project } from '@/data/projects';
@@ -56,7 +57,8 @@ export function FocusDialog({
             e.preventDefault();
             onClosed();
           }}
-          className="z-1 mt-(--top) flex max-h-[min(85vh,calc(100vh/1.1-var(--top,0px)-2.95vh))] w-[92%] max-w-[640px] flex-col [zoom:1.1]"
+          data-featured={FEATURED.has(shown.id)}
+          className="z-1 mt-(--top) flex max-h-[min(85vh,calc(100vh/1.1-var(--top,0px)-2.95vh))] w-[92%] max-w-[640px] flex-col data-[featured=true]:max-w-[720px] [zoom:1.1]"
         >
           <DialogTitle className="sr-only">{shown.name}</DialogTitle>
           {/* Beside the card and outside its scroll area, so it is never clipped or scrolled away */}

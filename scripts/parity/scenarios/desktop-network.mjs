@@ -20,12 +20,9 @@ export default [
   { ...base, name: 'desktop-rest-1100', width: 1100, height: 760 },
   { ...base, name: 'desktop-offline', status: { status: 'offline' } },
   { ...base, name: 'desktop-hover-card', steps: (page, side) => node(page, side, 'dotfiles').hover() },
-  { ...base, name: 'desktop-hover-point', steps: (page, side) => node(page, side, 'panecmd').hover({ position: { x: 74, y: 28 } }) },
   { ...base, name: 'desktop-expanded', steps: open('c2k') },
   { ...base, name: 'desktop-expanded-warm', theme: 'warm', steps: open('spotify') },
   { ...base, name: 'desktop-expanded-maia', steps: open('maia') },
-  { ...base, name: 'desktop-expanded-edge', width: 1100, height: 760, steps: open('polymarket') },
-  { ...base, name: 'desktop-expanded-wip', steps: open('secretgate') },
   {
     ...base,
     name: 'desktop-optimizer',
@@ -43,7 +40,7 @@ export default [
         activated: true,
         tp: 500,
         nodes: Object.fromEntries(
-          [['corne', 1], ['dotfiles', 2], ['c2k', 3], ['maia', 1], ['vibe', 3]].map(([id, level]) => [id, { id, level, baseRate: 0.1 }]),
+          [['corne', 1], ['dotfiles', 2], ['c2k', 3], ['maia', 1]].map(([id, level]) => [id, { id, level, baseRate: 0.1 }]),
         ),
         edges: Array.from({ length: 39 }, (_, index) => ({ index, level: index < 3 ? 1 : index < 6 ? 2 : 0 })),
       },

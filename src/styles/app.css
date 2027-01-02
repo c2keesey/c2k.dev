@@ -203,6 +203,16 @@
   --font-heading: 'Satoshi', 'Outfit', -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
 
+  /* Type on a project card, largest first. Nothing on a card is smaller than `label`, except
+     inside a drawing of a real screen. See docs/design-system.md. */
+  --text-name: 1.1rem;
+  --text-title: 1rem;
+  --text-body: 0.8rem;
+  --text-body--line-height: 1.5;
+  --text-data: 0.7rem;
+  --text-data--line-height: 1.5;
+  --text-label: 0.65rem;
+
   /* The corner sizes the site uses. */
   --radius-xs: 3px;
   --radius-sm: 4px;
@@ -333,6 +343,36 @@
 }
 @utility shadow-rest {
   box-shadow: var(--node-shadow);
+}
+
+/* Clear tinted glass: every control on a project card. It is flat, with no shine, edge light or
+   shadow, and takes its color from `--tint`. It fills up when it is pointed at, pressed or picked. */
+@utility glass {
+  --fill: 0.1;
+  color: color-mix(in srgb, rgb(var(--tint)) 80%, var(--text));
+  border: 1px solid rgba(var(--tint), calc(0.2 * var(--press)));
+  background-color: rgba(var(--tint), var(--fill));
+  transition:
+    background-color 0.15s ease-out,
+    border-color 0.15s ease-out,
+    color 0.15s ease-out;
+
+  &:is(a, button:enabled):hover {
+    --fill: 0.18;
+    border-color: rgba(var(--tint), calc(0.34 * var(--press)));
+  }
+  &:is([aria-pressed='true'], [data-state='on']),
+  &:is(a, button:enabled):active {
+    --fill: 0.24;
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 2px solid rgb(var(--tint));
+    outline-offset: 2px;
+  }
 }
 
 /* ── Text scramble glyphs (written by src/lib/scramble.ts) ── */

@@ -29,23 +29,12 @@ AGENT = config.ELEVENLABS_VOICE  # George, Parley's default
 YOU = "SAz9YHcvj6GT2YYXdXww"  # River, a stock voice
 
 LINES = {
-    "checkout-name": (AGENT, "Session checkout."),
-    "checkout-report": (AGENT, "The flaky checkout test is fixed. It was racing the clock, so I froze time and ran it two hundred times."),
-    "checkout-ask": (YOU, "Run the whole suite, and if it's green, open a pull request."),
-    "checkout-answer": (AGENT, "All green. The pull request is open, with a note on why the old test was flaky."),
-    "search-name": (AGENT, "Session search."),
-    "search-report": (AGENT, "Search is about twice as fast now. Most of the time was going into one query with no index."),
-    "search-ask": (YOU, "Write up what changed, and keep it short."),
-    "search-answer": (AGENT, "Done. It's three sentences and a before and after."),
-    "docs-name": (AGENT, "Session docs."),
-    "docs-report": (AGENT, "The docs rewrite is ready to read. I cut about a third of it, mostly the parts that explained themselves."),
-    "docs-ask": (YOU, "Check every link before you call it done."),
-    "docs-answer": (AGENT, "Checked. Two links were dead, and one went to a page that only said hello."),
+    "ask": (YOU, "Run the whole suite, and if it's green, open a pull request."),
+    "answer": (AGENT, "All green. The pull request is open, with a note on why the old test was flaky."),
     "wake": (YOU, "Okay computer."),
     "send": (YOU, "Send it."),
-    "stop": (YOU, "Okay computer, stop talking."),
 }
-CUES = {name: f"cue-{name}" for name in ("wake", "send", "stop", "done")}
+CUES = {name: f"cue-{name}" for name in ("wake", "send", "done")}
 
 
 def decode(source):

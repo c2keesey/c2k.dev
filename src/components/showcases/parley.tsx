@@ -1,34 +1,17 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { Mic, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Volume2, VolumeX } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { useCanvas } from '@/hooks/use-canvas';
 import { scramble, setIdle } from '@/lib/scramble';
 import { cn } from '@/lib/utils';
-import {
-  ShowcaseFooter,
-  ShowcaseHeader,
-  ShowcaseLink,
-  ShowcaseShell,
-  ShowcaseTagline,
-  ShowcaseText,
-} from './kit';
-import {
-  ParleyLoop,
-  SESSION_IDS,
-  type Block,
-  type SessionId,
-  type SessionState,
-  type Snapshot,
-  type Sound,
-} from './parley-engine';
+import { PauseToggle, stillness } from './demo-kit';
+import { ShowcaseCaption, ShowcaseFacts, ShowcaseHeader, ShowcaseShell, ShowcaseTitle } from './kit';
+import { ParleyLoop, type Snapshot, type Sound } from './parley-engine';
 import { drawTrace, readInks } from './parley-trace';
 
-// One color per voice, "r, g, b", shared by the sessions, the words and the canvas
-const INKS =
-  '[--checkout:96,165,250] [--docs:232,121,249] [--search:251,146,60] [--you:228,228,231] warm:[--checkout:29,78,216] warm:[--docs:162,28,175] warm:[--search:180,70,10] warm:[--you:27,26,54]';
-
-const stillness = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// One color per voice, "r, g, b", shared by the words and the canvas
+const INKS = '[--claude:96,165,250] [--you:228,228,231] warm:[--claude:29,78,216] warm:[--you:27,26,54]';
 
 export function ParleyShowcase() {
   const [loop] = useState(() => new ParleyLoop(stillness()));
@@ -63,68 +46,49 @@ export function ParleyShowcase() {
   return (
     <ShowcaseShell tint="59, 130, 246" className={INKS}>
       <ShowcaseHeader name="Parley" badge="open source" />
-      <div className="mb-2 flex items-center justify-between gap-4">
-        <ShowcaseTagline className="mb-0">Talking to Claude Code</ShowcaseTagline>
-        <div className="flex shrink-0 gap-2">
-          <SoundToggle sound={state.sound} onClick={() => loop.toggleSound()} />
-          <PauseToggle paused={state.paused} onClick={() => loop.togglePause()} />
-        </div>
-      </div>
-      <ShowcaseText aria-hidden="true" className="mb-4 min-h-[1.5em]">
-        {NOW[state.mode]}
-      </ShowcaseText>
+      <ShowcaseTitle
+        controls={
+          <>
+            <SoundToggle sound={state.sound} onClick={() => loop.toggleSound()} />
+            <PauseToggle paused={state.paused} onClick={() => loop.togglePause()} />
+          </>
+        }
+      >
+        Hands-free Claude Code while I do my laundry
+      </ShowcaseTitle>
+      <ShowcaseCaption aria-hidden="true">{NOW[state.mode]}</ShowcaseCaption>
       <p className="sr-only">
-        In this recording, Parley reads replies from three Claude Code sessions in turn.
-        “Okay computer” starts dictation, “send it” submits the answer and “stop talking”
-        skips a reply.
+        In this recording I say “okay computer”, ask Claude Code to run the tests and say “send it”.
+        Parley reads the answer aloud.
       </p>
-
-      <div className="grid grid-cols-3 gap-2" aria-hidden="true">
-        {SESSION_IDS.map((id) => (
-          <SessionTile
-            key={id}
-            id={id}
-            state={state.sessions[id]}
-            onScreen={state.screen === id}
-          />
-        ))}
-      </div>
 
       <canvas
         ref={canvas}
         aria-hidden="true"
-        className="mt-3 block h-[118px] w-full max-md:h-[104px] [mask-image:linear-gradient(90deg,transparent,#000_7%,#000_93%,transparent)]"
+        className="mt-2 block h-[104px] w-full [mask-image:linear-gradient(90deg,transparent,#000_10%)]"
       />
 
       <Caption {...state} />
       <ClaudeCode {...state} />
 
-      <ShowcaseFooter className="mt-4">
-        <span className="text-[0.7rem] text-fg-tertiary">
-          Recorded conversation
-        </span>
-        <ShowcaseLink
-          href="https://github.com/c2keesey/parley"
-          className="text-[0.7rem] text-[rgba(var(--checkout),0.85)] hover:text-[rgb(var(--checkout))]"
-        >
-          Source on GitHub ↗
-        </ShowcaseLink>
-      </ShowcaseFooter>
+      <ShowcaseFacts
+        made="2026"
+        tech={['Python', 'Claude Code', 'Codex', 'OpenAI', 'whisper.cpp', 'tmux']}
+        links={[{ href: 'https://github.com/c2keesey/parley', name: 'GitHub' }]}
+        note="This is a recorded conversation."
+      />
     </ShowcaseShell>
   );
 }
 
-const FOCUS =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--checkout))]';
-
 /** What is happening, in a sentence. */
 const NOW: Record<Snapshot['mode'], string> = {
-  idle: 'I’ve got three sessions running.',
-  speaking: 'Parley reads each reply as the others wait.',
-  waking: 'I say “okay computer” to cut in.',
-  listening: 'Now I can dictate a reply.',
-  sending: '“Send it” sends my reply to this session.',
-  stopping: '“Stop talking” skips to the next reply.',
+  idle: 'I can talk to Claude Code without touching the keyboard.',
+  waking: 'I say “okay computer” to start.',
+  listening: 'I say what I want, then “send it.”',
+  sending: 'Parley types it into the prompt for me.',
+  working: 'Claude gets to work.',
+  speaking: 'Parley reads the answer aloud.',
 };
 
 const SOUND_LABEL: Record<Sound, string> = {
@@ -138,119 +102,43 @@ function SoundToggle({ sound, onClick }: { sound: Sound; onClick: () => void }) 
   const Icon = sound === 'on' ? Volume2 : VolumeX;
   return (
     <Button
-      variant="ghost"
-      size="none"
+      variant="glass"
+      size="card"
       type="button"
       onClick={onClick}
       aria-pressed={sound === 'on'}
-      className={cn(
-        'flex shrink-0 items-center gap-1.5 rounded-full border border-[rgba(var(--checkout),0.4)] px-3 py-1.5 text-[0.75rem] whitespace-nowrap text-[rgb(var(--checkout))] transition-[background] hover:bg-[rgba(var(--checkout),0.12)]',
-        sound === 'on' && 'bg-[rgba(var(--checkout),0.16)]',
-        FOCUS,
-      )}
+      // On a phone the title needs the room, so the icon stands alone
+      aria-label={SOUND_LABEL[sound]}
+      className="max-md:w-[30px] max-md:px-0"
     >
       <Icon className="size-3.5" aria-hidden="true" />
-      {SOUND_LABEL[sound]}
+      <span className="max-md:hidden">{SOUND_LABEL[sound]}</span>
     </Button>
-  );
-}
-
-function PauseToggle({ paused, onClick }: { paused: boolean; onClick: () => void }) {
-  const Icon = paused ? Play : Pause;
-  return (
-    <Button
-      variant="ghost"
-      size="none"
-      type="button"
-      onClick={onClick}
-      aria-label={paused ? 'Resume conversation' : 'Pause conversation'}
-      className={cn(
-        'grid size-[1.9rem] place-items-center rounded-full border border-[rgba(var(--you),0.2)] text-fg-tertiary transition-[background,color] hover:bg-[rgba(var(--you),0.08)] hover:text-fg-secondary',
-        FOCUS,
-      )}
-    >
-      <Icon className="size-3.5" aria-hidden="true" />
-    </Button>
-  );
-}
-
-function sessionLabel(state: SessionState) {
-  if (state === 1) return 'next up';
-  if (typeof state === 'number') return state === 2 ? '2nd in line' : '3rd in line';
-  return state;
-}
-
-function SessionTile({
-  id,
-  state,
-  onScreen,
-}: {
-  id: SessionId;
-  state: SessionState;
-  onScreen: boolean;
-}) {
-  return (
-    <div
-      style={{ '--ink': `var(--${id})` } as CSSProperties}
-      className={cn(
-        'flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2 font-mono transition-[background,border-color] max-md:px-2',
-        onScreen ? 'border-[rgba(var(--ink),0.55)]' : 'border-[rgba(var(--you),0.12)]',
-        state === 'speaking' && 'bg-[rgba(var(--ink),0.12)]',
-      )}
-    >
-      <span className="flex items-center justify-between text-[0.8rem] font-semibold text-[rgb(var(--ink))]">
-        {id}
-        {onScreen && <Mic className="size-3" />}
-      </span>
-      <span
-        className={cn(
-          'text-[0.65rem] whitespace-nowrap',
-          state === 'speaking' ? 'text-[rgb(var(--ink))]' : 'text-fg-secondary',
-          (state === 'working' || state === 'done') && 'text-fg-tertiary',
-        )}
-      >
-        {sessionLabel(state)}
-      </span>
-    </div>
   );
 }
 
 /** The words, decoding as they are said. */
 function Caption({ caption, spoken }: Snapshot) {
-  const text = caption?.words.map((w) => w.text).join(' ');
   return (
     <div
       aria-hidden="true"
-      className="mt-2 mb-4 min-h-[2.6rem] font-mono text-[0.8rem] leading-[1.6] max-md:min-h-[5.2rem]"
+      className="mt-2 mb-4 min-h-[1.6em] font-mono text-body leading-[1.6] max-md:min-h-[4.8em]"
     >
-      {caption ? (
+      {caption && (
         <p
-          key={text}
-          style={{ color: caption.speaker === 'you' ? 'rgb(var(--you))' : 'var(--text-secondary)' }}
-          className={cn(caption.speaker === 'you' && 'italic')}
+          key={caption.text}
+          className={caption.speaker === 'you' ? 'text-[rgb(var(--you))] italic' : 'text-fg-secondary'}
         >
-          {caption.words.map((word, i) => (
-            <Word key={i} word={word} speaker={caption.speaker} said={i < spoken} />
+          {caption.clip.words.map(([word], i) => (
+            <Word key={i} text={word} said={i < spoken} />
           ))}
-        </p>
-      ) : (
-        <p className="text-fg-tertiary">
-          Waiting for the first reply…
         </p>
       )}
     </div>
   );
 }
 
-function Word({
-  word,
-  speaker,
-  said,
-}: {
-  word: Block['words'][number];
-  speaker: Block['speaker'];
-  said: boolean;
-}) {
+function Word({ text, said }: { text: string; said: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const before = useRef<boolean | null>(null);
 
@@ -259,18 +147,14 @@ function Word({
     const el = ref.current!;
     const fresh = before.current === null;
     before.current = said;
-    if (!said) setIdle(el, word.text);
-    else if (fresh || stillness()) el.textContent = word.text;
-    else return scramble(el, word.text, { duration: 240 });
-  }, [said, word.text]);
+    if (!said) setIdle(el, text);
+    else if (fresh || stillness()) el.textContent = text;
+    else return scramble(el, text, { duration: 240 });
+  }, [said, text]);
 
   return (
     <>
-      <span
-        ref={ref}
-        className="whitespace-nowrap"
-        style={word.announce ? { color: `rgb(var(--${speaker}))` } : undefined}
-      />{' '}
+      <span ref={ref} className="whitespace-nowrap" />{' '}
     </>
   );
 }
@@ -293,14 +177,15 @@ const CELL = 'inline-block w-[2.4ch] text-[0.83em]';
 const SPARKLE = ['·', '✢', '✳', '✶', '✻', '✽'];
 
 /** The foot of a Claude Code session: Parley's band, the prompt, the mode line. */
-function ClaudeCode({ mode, elapsed, screen, typed, busy }: Snapshot) {
+function ClaudeCode({ mode, elapsed, typed }: Snapshot) {
+  const busy = mode === 'working';
   const tick = useTicks(busy);
   return (
     <div
       aria-hidden="true"
       className={cn(
         // Text sits on the bottom edge, so a long message grows into the spare line
-        'flex min-h-[8.1rem] flex-col justify-end rounded-lg border border-[rgba(var(--you),0.12)] bg-[var(--cc-bg)] px-3 py-2.5 font-mono text-[0.75rem] leading-[1.35rem] text-[var(--cc-text)] max-md:min-h-[8.2rem] max-md:px-2.5 max-md:text-[0.7rem]',
+        'flex min-h-[8.4rem] flex-col justify-end rounded-lg border border-[rgba(var(--you),0.12)] bg-[var(--cc-bg)] px-3 py-2.5 font-mono text-[0.75rem] leading-[1.35rem] text-[var(--cc-text)] max-md:min-h-[8.4rem] max-md:px-2.5 max-md:text-[0.7rem]',
         CLAUDE_CODE_THEME,
       )}
     >
@@ -310,9 +195,9 @@ function ClaudeCode({ mode, elapsed, screen, typed, busy }: Snapshot) {
         </div>
       )}
       <ParleyBand mode={mode} elapsed={elapsed} />
-      <div className="mt-1 flex items-center gap-2 text-[0.65rem] leading-none text-[var(--cc-dim)]">
+      <div className="mt-1 flex items-center gap-2 text-label leading-none text-[var(--cc-dim)]">
         <span className="h-px flex-1 bg-current opacity-60" />
-        {screen}
+        checkout
         <span className="h-px w-3 bg-current opacity-60" />
       </div>
       <div className="flex py-0.5">
