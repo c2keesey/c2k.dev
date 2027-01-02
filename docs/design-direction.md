@@ -194,6 +194,9 @@ On the first version of all the cards rebuilt that way (dictated):
 On what the keyboard types, after seeing that line follow two others (dictated):
 > "For the corn, remove the other parts of the typing. It should just do the one that I said, not house it or get whatever."
 
+On the Parley card's title:
+> "Instead of the title being Talking to Claude Code, it should say Hands-free Claude Code while I do my laundry."
+
 On the connections between projects:
 > "I think that we can have better ones. Some of them are kind of silly and arbitrary. I want a little bit more good ones maybe, but it is an artsy thing. So I'm not sure how much we actually want to change that would affect the look of the design."
 

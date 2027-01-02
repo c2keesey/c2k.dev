@@ -54,7 +54,7 @@ export function ParleyShowcase() {
           </>
         }
       >
-        Talking to Claude Code
+        Hands-free Claude Code while I do my laundry
       </ShowcaseTitle>
       <ShowcaseCaption aria-hidden="true">{NOW[state.mode]}</ShowcaseCaption>
       <p className="sr-only">
@@ -107,9 +107,12 @@ function SoundToggle({ sound, onClick }: { sound: Sound; onClick: () => void }) 
       type="button"
       onClick={onClick}
       aria-pressed={sound === 'on'}
+      // On a phone the title needs the room, so the icon stands alone
+      aria-label={SOUND_LABEL[sound]}
+      className="max-md:w-[30px] max-md:px-0"
     >
       <Icon className="size-3.5" aria-hidden="true" />
-      {SOUND_LABEL[sound]}
+      <span className="max-md:hidden">{SOUND_LABEL[sound]}</span>
     </Button>
   );
 }
