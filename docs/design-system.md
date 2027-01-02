@@ -6,7 +6,7 @@ It covers the project cards, which is where the site had drifted. The map, the l
 
 ## The idea
 
-There were two kinds of card. The newer ones were live demos: custom, animated, smooth. The older ones were spec sheets with tinted glass buttons. Chris picked what to keep from each (2027-01-01): the motion of the new ones, the glass of the old ones.
+There were two kinds of card. The newer ones were live demos: custom, animated, smooth. The older ones were spec sheets with clear tinted buttons. Chris picked what to keep from each (2027-01-01): the motion of the new ones, the flat, see-through controls of the old ones.
 
 So every card is a **live demo behind glass controls**:
 
@@ -32,6 +32,10 @@ There is no fixed paragraph. If a fact matters, the demo shows it or the caption
 
 **No boxes around a demo.** The one exception is something that makes its own light, such as LEDs, a video or a deck's display: that is a `ShowcaseScreen`, dark in both themes. A drawing of an app does what the app does. Chris's terminal follows the computer between light and dark, so the one in Dotfiles follows the page.
 
+**Keep it to one idea.** A demo shows one thing from start to end and goes round again. Parley used to juggle three sessions, and Chris asked for "like one loop".
+
+Flux Gauntlet keeps the card it had before this system, at Chris's request. Do not rebuild it.
+
 Two cards are not demos of one thing. Small Projects is a list, each line opening into its own text, tech and link. UC Berkeley ends with his classes instead of the facts.
 
 ## The demo
@@ -46,16 +50,18 @@ Two cards are not demos of one thing. Small Projects is a list, each line openin
 
 ## Glass
 
+**Glass is flat.** It is a clear tint and a hairline, like a pane seen straight on. No gradient, shine, edge light, shadow or sinking when pressed: Chris saw a version with those and found it too "3D or raised". The same goes for anything inside a demo that looks like a control, such as a keycap.
+
 Everything that can be pressed on a card is glass, and nothing else is.
 
 - `<Button variant="glass" size="card">` for words, `size="card-icon"` for an icon.
-- `GlassTabs` to pick one of a few. The glass slides to the one that is picked.
+- `GlassTabs` to pick one of a few: one flat strip, a line between each, and a tint on the one that is picked.
 - `ShowcaseFacts` draws links as glass.
 - For a control of your own, such as a key on a keyboard, use the `glass` class and set `--tint` on it.
 
 Words on glass start with a capital. Names that come from code, such as Flux's effects and Corne's layers, stay as the code has them.
 
-A light runs across glass when it is pointed at, and it fills up when it is pressed or picked. It takes its color from `--tint`, so never write a color on it.
+The tint gets heavier when glass is pointed at, pressed or picked. It takes its color from `--tint`, so never write a color on it.
 
 ## Type
 
@@ -80,7 +86,7 @@ Inside a drawing of a real device, such as a phone or a keycap, text may be as s
 
 ## Corners
 
-12 the card, 8 a control or a screen, 6 something inside one of those, 4 a tag or a key.
+12 the card, 8 a screen or a strip of tabs, 6 a button, 4 a tag or a key.
 
 ## Sizes
 

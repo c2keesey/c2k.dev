@@ -69,7 +69,7 @@ const baseKey = (char: string) => find('base', BASE_KEY[char] ?? char.toUpperCas
 
 function script(): Moment[] {
   const moments: Moment[] = [];
-  const lines = ['', ''];
+  const lines = ['', '', ''];
   const cursor = { line: 0, column: 0 };
   let layer: LayerId = 'base';
   let held: Spot[] = [];
@@ -83,42 +83,42 @@ function script(): Moment[] {
     cursor.column++;
   };
   /** Hands are never quite even */
-  const gap = () => 0.07 + ((moments.length * 7) % 5) * 0.018;
+  const gap = () => 0.035 + ((moments.length * 7) % 5) * 0.01;
 
   const type = (text: string) => {
     for (const char of text) {
       const key = layer === 'base' ? baseKey(char) : find(layer, char);
       insert(char);
-      pass(0.09, [key]);
+      pass(0.055, [key]);
       pass(gap());
     }
   };
   const shifted = (char: string) => {
     const key = baseKey(char);
     held = [shiftFor(key)];
-    pass(0.95);
+    pass(0.5);
     insert(char);
-    pass(0.16, [key]);
-    pass(0.3);
+    pass(0.12, [key]);
+    pass(0.2);
     held = [];
-    pass(0.12);
+    pass(0.08);
   };
   const hold = (next: LayerId, work: () => void) => {
     held = [reach(next)];
     layer = next;
-    pass(1.05);
+    pass(0.65);
     work();
-    pass(0.35);
+    pass(0.25);
     held = [];
     layer = 'base';
-    pass(0.3);
+    pass(0.15);
   };
   const together = (output: string, effect: () => void) => {
     const combo = comboFor(output);
-    pass(0.45);
+    pass(0.3);
     effect();
-    pass(0.75, comboSpots(combo), combo);
-    pass(0.5);
+    pass(0.5, comboSpots(combo), combo);
+    pass(0.3);
   };
   const nextLine = () => {
     cursor.line++;
@@ -163,11 +163,17 @@ function script(): Moment[] {
   });
   caption = 'So I can change the 5 to a 9.';
   hold('num', () => type('9'));
-  caption = 'D and F for Return, and I’m done.';
-  together('ret', () => {
-    cursor.column = lines[1].length;
-  });
-  pass(1.6);
+  caption = 'D and F for Return.';
+  together('ret', nextLine);
+
+  caption = 'F is Shift again, for the I.';
+  type('but ');
+  shifted('I');
+  type(' mostly dictate these days ');
+  caption = 'Q and W for the eyes, J and K for the frown.';
+  together(':', () => insert(':'));
+  together('(', () => insert('('));
+  pass(3);
   return moments;
 }
 

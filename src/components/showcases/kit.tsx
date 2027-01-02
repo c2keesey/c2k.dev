@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -204,7 +204,7 @@ export function ShowcaseLabel({ className, ...props }: React.ComponentProps<'h3'
   return <h3 className={cn('mb-2 text-body font-semibold text-fg-secondary', className)} {...props} />;
 }
 
-/** Pick one of a few. A piece of glass slides to the one that is picked. */
+/** Pick one of a few, from a flat strip with a line between each. */
 export function GlassTabs<T extends string>({
   label,
   options,
@@ -218,43 +218,26 @@ export function GlassTabs<T extends string>({
   onPick: (id: T) => void;
   className?: string;
 }) {
-  const tray = useRef<HTMLDivElement>(null);
-  const [pill, setPill] = useState<CSSProperties>();
+  const strip = useRef<HTMLDivElement>(null);
   const picked = options.findIndex(({ id }) => id === value);
 
-  useLayoutEffect(() => {
-    const el = tray.current!;
-    const place = () => {
-      const button = el.querySelectorAll('button')[picked];
-      if (!button) return;
-      setPill({ width: button.offsetWidth, translate: `${button.offsetLeft}px` });
-      // Only the tray scrolls, never the card around it
-      el.scrollTo({ left: button.offsetLeft - (el.clientWidth - button.offsetWidth) / 2, behavior: 'smooth' });
-    };
-    place();
-    const resized = new ResizeObserver(place);
-    resized.observe(el);
-    return () => resized.disconnect();
+  // On a phone the strip can be wider than the card. Only it scrolls, never the card around it.
+  useEffect(() => {
+    const el = strip.current!;
+    const cell = el.querySelectorAll('button')[picked];
+    if (cell) el.scrollTo({ left: cell.offsetLeft - (el.clientWidth - cell.offsetWidth) / 2, behavior: 'smooth' });
   }, [picked]);
 
   return (
     <div
-      ref={tray}
+      ref={strip}
       role="group"
       aria-label={label}
       className={cn(
-        'relative flex overflow-x-auto rounded-lg border border-[rgba(var(--tint),calc(0.12*var(--press)))] bg-[rgba(var(--tint),0.04)] p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+        'relative flex overflow-x-auto rounded-lg border border-[rgba(var(--tint),calc(0.14*var(--press)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
         className,
       )}
     >
-      {pill && (
-        <span
-          aria-hidden="true"
-          data-state="on"
-          style={pill}
-          className="glass absolute inset-y-[3px] left-0 rounded-md [transition:translate_0.35s_var(--ease-snap),width_0.35s_var(--ease-snap)]! motion-reduce:transition-none!"
-        />
-      )}
       {options.map(({ id, name, title }) => (
         <button
           key={id}
@@ -262,7 +245,7 @@ export function GlassTabs<T extends string>({
           title={title}
           aria-pressed={id === value}
           onClick={() => onPick(id)}
-          className="relative flex-[1_0_auto] cursor-pointer rounded-md px-2.5 py-[0.4rem] font-mono text-label leading-none whitespace-nowrap text-fg-tertiary transition-colors hover:text-fg-secondary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[rgb(var(--tint))] aria-pressed:text-fg-secondary"
+          className="flex-[1_0_auto] cursor-pointer border-r border-[rgba(var(--tint),calc(0.14*var(--press)))] px-2.5 py-2 font-mono text-label leading-none whitespace-nowrap text-fg-tertiary transition-colors duration-150 last:border-r-0 hover:bg-[rgba(var(--tint),0.06)] hover:text-fg-secondary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[rgb(var(--tint))] aria-pressed:bg-[rgba(var(--tint),0.14)] aria-pressed:text-[color-mix(in_srgb,rgb(var(--tint))_80%,var(--text))]"
         >
           {name}
         </button>

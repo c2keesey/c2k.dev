@@ -186,6 +186,11 @@ On which cards get more:
 On what he likes about the older cards and the newer ones, and on every card leading with a live demo and its one-sentence caption, then closing with the same small row of tech, year and links:
 > "I like how custom and nicely animated and smooth the new ones are, and from the old ones I kind of like just the clear-ish like coloring slash like future glass kind of buttons, but we should probably update all the old ones too. I like your lean."
 
+On the first version of all the cards rebuilt that way (dictated):
+> "I don't like the new Flux Gauntlet. Keep the old one. For the keyboard, just have it type out a little faster for Corn. I don't even use my keyboard anymore. Like, quote, I don't even use my keyboard anymore. Sad face. Quote. Colon. Open parenthesis. And then actually, let's make it say quote, but I mostly dictate these days :( end quote. And then for the kind of slider and like different parts, I don't like the new design, kind of buttons / like things inside of the project components, kind of like the old ones where it's like not as like 3D erased or something. 3D or raised."
+
+> "Let's also make Parley a little simpler, the showcase component. Keep the actual Claude Code status line, but we don't need as much like the 3 options or anything, just like a quick OK computer, speaking, send it, etc. like one loop."
+
 On the connections between projects:
 > "I think that we can have better ones. Some of them are kind of silly and arbitrary. I want a little bit more good ones maybe, but it is an artsy thing. So I'm not sure how much we actually want to change that would affect the look of the design."
 

@@ -76,6 +76,12 @@
   50% { opacity: 0.4; }
 }
 
+/* Flux Gauntlet card glow */
+@keyframes fg-glow-shift {
+  0% { transform: translate(0, 0); }
+  100% { transform: translate(5%, -5%); }
+}
+
 /* Light theme to dark and back */
 @keyframes sun-turn {
   from { --sun: 0%; }

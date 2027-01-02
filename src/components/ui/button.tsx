@@ -18,7 +18,7 @@ const buttonVariants = cva('', {
       destructive:
         'border border-[rgba(239,68,68,0.12)] bg-[rgba(239,68,68,0.08)] text-red hover:bg-[rgba(239,68,68,0.18)] hover:shadow-[0_0_16px_rgba(239,68,68,0.25)]',
       soft: 'border border-glass-border bg-purple-bg text-purple hover:bg-[rgba(168,85,247,0.22)] hover:shadow-[0_0_16px_var(--purple-glow)]',
-      /** Tinted glass, in the color of the project card it is on */
+      /** Clear, flat tinted glass, in the color of the project card it is on */
       glass: 'glass font-mono whitespace-nowrap',
       /** No surface of its own */
       ghost: '',
@@ -31,8 +31,8 @@ const buttonVariants = cva('', {
       action:
         'rounded-lg px-4 py-[0.65rem] font-mono text-[0.75rem] tracking-[0.05em] transition-all duration-150 ease-out',
       /** On a card: a button with words, and a square one with only an icon */
-      card: 'inline-flex h-[30px] shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-data leading-none',
-      'card-icon': 'grid size-[30px] shrink-0 place-items-center rounded-lg',
+      card: 'inline-flex h-[30px] shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-data leading-none',
+      'card-icon': 'grid size-[30px] shrink-0 place-items-center rounded-md',
       none: '',
     },
   },

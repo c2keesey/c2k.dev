@@ -1,114 +1,131 @@
-import { useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
+import { Fragment, useRef, useState } from 'react';
 
-import { PauseToggle, stillness, useDemoCanvas } from './demo-kit';
-import { drawArm, fingerAt } from './flux-arm';
-import { Gauntlet, TOUR } from './flux-engine';
-import type { FluxEffect } from './flux-effects';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { useCanvas } from '@/hooks/use-canvas';
+import { cn } from '@/lib/utils';
+import { createGauntlet, type FluxEffect } from './flux-engine';
 import {
-  GlassTabs,
-  ShowcaseCaption,
-  ShowcaseFacts,
+  ShowcaseFooter,
   ShowcaseHeader,
-  ShowcaseScreen,
+  ShowcaseLink,
+  ShowcasePhoto,
   ShowcaseShell,
-  ShowcaseTitle,
+  ShowcaseTagline,
+  ShowcaseText,
+  TechStack,
 } from './kit';
 
-const CAPTIONS: Record<FluxEffect, string> = {
-  blast: 'I put a button on each finger. My middle one sends a pulse through all 16 rings.',
-  lightning: 'My index finger fires lightning. Each bolt picks its way from ring to ring, then flashes.',
-  fire: 'Fire spreads from ring to ring for as long as I hold the button down.',
-  firework: 'My ring finger sets off fireworks. Each one starts at a random light.',
-  casimir: 'Casimir draws its way around a ring, then goes around again and erases it.',
-  twinkle: 'My pinky turns on twinkles. They drift a little as they fade in and out.',
-  pew: 'Pew shoots a beam that runs all the way around each ring before the next.',
-};
+const EFFECTS: { id: FluxEffect; title: string }[] = [
+  { id: 'blast', title: 'Send a pulse down the rings' },
+  { id: 'lightning', title: 'Flash a lightning bolt' },
+  { id: 'fire', title: 'Simulate flames' },
+  { id: 'firework', title: 'Set off a firework' },
+  { id: 'casimir', title: 'Light up sections of each ring in turn' },
+  { id: 'twinkle', title: 'Fade individual lights in and out' },
+  { id: 'pew', title: 'Shoot a point of light' },
+];
 
-const OPTIONS = TOUR.map(({ id }) => ({ id, name: id }));
+const SPECS = [
+  ['300', 'LEDs'],
+  ['5', 'buttons'],
+  ['16', 'rings'],
+  ['ESP32', 'controller'],
+];
 
 export function FluxGauntletShowcase() {
-  const [gauntlet] = useState(() => new Gauntlet(stillness()));
-  const { effect, paused } = useSyncExternalStore(
-    gauntlet.subscribe,
-    gauntlet.getSnapshot,
-    gauntlet.getSnapshot,
-  );
-  const canvas = useDemoCanvas(gauntlet, [], (view) => drawArm(view, gauntlet));
+  const [effect, setEffect] = useState<FluxEffect>('firework');
+  const gauntlet = useRef<ReturnType<typeof createGauntlet>>(undefined);
+  const canvas = useCanvas((view) => {
+    gauntlet.current = createGauntlet(view);
+    return gauntlet.current.draw;
+  });
 
+  // Ember on dark, a deeper burnt orange on warm; text runs a little lighter
   return (
-    <ShowcaseShell tint="249, 115, 22">
-      <ShowcaseHeader name="Flux Gauntlet" badge="hardware" />
-      <ShowcaseTitle controls={<PauseToggle paused={paused} onClick={gauntlet.togglePause} />}>
-        300 LEDs on my arm
-      </ShowcaseTitle>
-      <ShowcaseCaption>{CAPTIONS[effect]}</ShowcaseCaption>
+    <ShowcaseShell
+      tint="var(--ember)"
+      className="[--ember-text:255,130,70] [--ember:255,100,50] warm:[--ember-text:176,46,4] warm:[--ember:190,56,10]"
+      cardClassName="warm:border-[rgba(var(--tint),0.35)]"
+      backdrop={
+        <div className="pointer-events-none absolute top-[-50%] left-[-50%] size-[200%] animate-[fg-glow-shift_8s_ease-in-out_infinite_alternate] bg-[radial-gradient(ellipse_at_30%_20%,rgba(255,80,30,0.06)_0%,transparent_50%),radial-gradient(ellipse_at_70%_80%,rgba(140,50,255,0.04)_0%,transparent_50%)]" />
+      }
+    >
+      <ShowcaseHeader
+        name="Flux Gauntlet"
+        nameClassName="bg-[linear-gradient(135deg,#ff6b35,#c850c0,#6a5aff)] bg-clip-text text-[1.2rem] text-foreground [-webkit-text-fill-color:transparent]"
+        badge="wearable"
+        badgeClassName="text-[rgba(var(--ember-text),0.9)] warm:bg-[rgba(var(--tint),0.1)] warm:text-[rgba(var(--ember-text),0.85)]"
+      />
+      <ShowcaseTagline>300 LEDs in 16 rings</ShowcaseTagline>
+      <ShowcaseText>
+        I address each LED by ring number and position around the ring.
+        Try Blast to send a pulse down my arm or Lightning to wrap a bolt around it.
+      </ShowcaseText>
 
-      <ShowcaseScreen className="bg-[#08070b]">
-        <Arm canvas={canvas} gauntlet={gauntlet} />
-      </ShowcaseScreen>
-
-      <GlassTabs
-        label="Effects"
-        options={OPTIONS}
-        value={effect}
-        onPick={gauntlet.pick}
-        className="mt-3"
+      <ShowcasePhoto
+        src="/flux-gauntlet.gif"
+        alt="LED rings lit up around my forearm"
+        className="border-[rgba(var(--tint),0.15)]"
       />
 
-      <ShowcaseFacts
-        made="2024"
-        tech={['C++', 'PlatformIO', 'FastLED', 'ESP32', 'U8g2', 'WS2812']}
-        links={[{ href: 'https://github.com/c2keesey/Flux-Gauntlet', name: 'GitHub' }]}
-        note="Simulated here. Hold a fingertip to press its button."
-      />
+      {/* LEDs only show against the dark */}
+      <div data-lit className="mb-3 overflow-hidden rounded-lg border border-[rgba(var(--tint),0.15)] bg-overlay warm:bg-[#150f1c]">
+        <canvas ref={canvas} className="block h-[120px] w-full" />
+        <div className="flex overflow-x-auto border-t border-[rgba(var(--tint),0.1)] [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {EFFECTS.map(({ id, title }) => (
+            <Button
+              key={id}
+              variant="ghost"
+              size="none"
+              title={title}
+              aria-pressed={id === effect}
+              onClick={() => {
+                setEffect(id);
+                gauntlet.current?.setEffect(id);
+              }}
+              className={cn(
+                'flex-[1_0_auto] border-r border-[rgba(var(--tint),0.1)] px-2 py-[0.4rem] font-mono text-[0.55rem] tracking-[0.05em] whitespace-nowrap uppercase transition-[background,color] duration-150 last:border-r-0',
+                id === effect
+                  ? 'bg-[rgba(var(--tint),0.12)] text-[rgba(var(--ember-text),0.9)] warm:hover:bg-[rgba(var(--tint),0.08)]'
+                  : 'text-fg-quaternary hover:bg-[rgba(var(--tint),0.08)] hover:text-fg-tertiary',
+              )}
+            >
+              {id}
+            </Button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mb-3 flex items-center justify-center gap-3 rounded-md border border-[rgba(var(--tint),0.1)] bg-[rgba(var(--tint),0.03)] py-[0.6rem]">
+        {SPECS.map(([value, label], i) => (
+          <Fragment key={label}>
+            {i > 0 && <div className="h-6 w-px bg-[rgba(var(--tint),0.15)]" />}
+            <div className="flex flex-col items-center gap-[0.1rem]">
+              <span className="font-mono text-[0.9rem] font-bold text-[rgba(var(--ember-text),0.9)]">
+                {value}
+              </span>
+              <span className="font-mono text-[0.55rem] tracking-[0.05em] text-fg-quaternary uppercase">
+                {label}
+              </span>
+            </div>
+          </Fragment>
+        ))}
+      </div>
+
+      <TechStack items={['C++', 'PlatformIO', 'FastLED', 'ESP32', 'U8g2', 'WS2812']} />
+
+      <ShowcaseFooter>
+        <Badge variant="note" className="text-[rgba(var(--ember-text),calc(0.5*var(--press)))]">
+          Built in 2024
+        </Badge>
+        <ShowcaseLink
+          href="https://github.com/c2keesey/Flux-Gauntlet"
+          className="text-[rgba(var(--ember-text),calc(0.5*var(--press)))] hover:text-[rgba(var(--ember-text),0.9)] warm:hover:text-[rgba(var(--ember-text),1)]"
+        >
+          Firmware on GitHub ↗
+        </ShowcaseLink>
+      </ShowcaseFooter>
     </ShowcaseShell>
-  );
-}
-
-/** The drawing. Its fingertips can be held down, and the tabs do the same for a keyboard. */
-function Arm({
-  canvas,
-  gauntlet,
-}: {
-  canvas: React.RefObject<HTMLCanvasElement | null>;
-  gauntlet: Gauntlet;
-}) {
-  const holding = useRef(false);
-
-  const at = (e: PointerEvent<HTMLCanvasElement>) => {
-    const el = e.currentTarget;
-    // The dialog is zoomed, so the box on screen is not the canvas's own size
-    const box = el.getBoundingClientRect();
-    const zoom = el.offsetWidth / box.width;
-    return fingerAt(
-      { w: el.offsetWidth, h: el.offsetHeight },
-      (e.clientX - box.left) * zoom,
-      (e.clientY - box.top) * zoom,
-    );
-  };
-  const letGo = () => {
-    holding.current = false;
-    gauntlet.release();
-  };
-
-  return (
-    <canvas
-      ref={canvas}
-      aria-hidden="true"
-      onPointerDown={(e) => {
-        const finger = at(e);
-        if (!finger) return;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        holding.current = true;
-        gauntlet.press(finger);
-      }}
-      onPointerMove={(e) => {
-        if (!holding.current) e.currentTarget.style.cursor = at(e) ? 'pointer' : '';
-      }}
-      onPointerUp={letGo}
-      onPointerCancel={letGo}
-      onContextMenu={(e) => holding.current && e.preventDefault()}
-      className="block h-[280px] w-full touch-pan-y select-none max-md:h-[172px] [-webkit-touch-callout:none]"
-    />
   );
 }

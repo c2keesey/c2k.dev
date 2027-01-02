@@ -106,7 +106,7 @@ export function CorneShowcase() {
       </ShowcaseTitle>
       <ShowcaseCaption aria-hidden="true">{caption}</ShowcaseCaption>
       <p className="sr-only">
-        A drawing of my split keyboard types two lines by itself. I hold F for Shift and press D and
+        A drawing of my split keyboard types three lines by itself, and the last one says I mostly dictate these days. I hold F for Shift and press D and
         F together for Return. While I hold Backspace, the left half is a number pad.
       </p>
 
@@ -146,28 +146,36 @@ export function CorneShowcase() {
 
 const NONE: Spot[] = [];
 
-/** What has been typed. A letter arrives in the keyboard's color and settles. */
+/** What has been typed, two lines at a time. A letter arrives in the keyboard's color and settles. */
 function Output({ lines, cursor }: Moment) {
   return (
-    <div aria-hidden="true" className="mt-1 mb-5 font-mono text-title leading-[1.7] text-fg-secondary">
-      {lines.map((line, l) => (
-        <div key={l} className="relative h-[1.7em] whitespace-pre">
-          {Array.from(line, (char, i) => (
-            <span
-              key={`${i}${char}`}
-              className="transition-colors duration-900 ease-out starting:text-[rgb(var(--tint))]"
-            >
-              {char}
-            </span>
+    <div aria-hidden="true" className="@container mt-1 mb-5">
+      {/* The longest line is 34 letters, and a phone has to fit it */}
+      <div className="h-[3.4em] overflow-hidden font-mono text-[length:min(1rem,4.7cqw)] leading-[1.7] text-fg-secondary">
+        <div
+          style={{ translate: `0 ${Math.min(0, 1 - cursor.line) * 1.7}em` }}
+          className={cn(cursor.line > 1 && 'transition-[translate] duration-300 ease-snap motion-reduce:transition-none')}
+        >
+          {lines.map((line, l) => (
+            <div key={l} className="relative h-[1.7em] whitespace-pre">
+              {Array.from(line, (char, i) => (
+                <span
+                  key={`${i}${char}`}
+                  className="transition-colors duration-900 ease-out starting:text-[rgb(var(--tint))]"
+                >
+                  {char}
+                </span>
+              ))}
+              {cursor.line === l && (
+                <span
+                  style={{ left: `${cursor.column}ch` }}
+                  className="absolute inset-y-[0.22em] w-[2px] bg-[rgb(var(--tint))]"
+                />
+              )}
+            </div>
           ))}
-          {cursor.line === l && (
-            <span
-              style={{ left: `${cursor.column}ch` }}
-              className="absolute inset-y-[0.22em] w-[2px] rounded-full bg-[rgb(var(--tint))] shadow-[0_0_10px_rgba(var(--tint),0.7)]"
-            />
-          )}
         </div>
-      ))}
+      </div>
     </div>
   );
 }
@@ -311,14 +319,12 @@ const Keycap = memo(function Keycap({
       data-key={at}
       {...pointing(point, detail ? { detail: `${label}: ${detail}`, spots: [at] } : null)}
       className={cn(
-        'glass relative grid h-[calc(var(--k)*0.84)] w-(--k) cursor-default place-items-center overflow-hidden rounded-[calc(var(--k)*0.15)] backdrop-filter-none [transition:translate_0.12s_ease-out,opacity_0.3s_ease-out,box-shadow_0.3s_ease-out] motion-reduce:transition-none',
+        'glass relative grid h-[calc(var(--k)*0.84)] w-(--k) cursor-default place-items-center overflow-hidden rounded-[calc(var(--k)*0.12)] [transition:opacity_0.3s_ease-out] motion-reduce:transition-none',
         thumb && 'h-[calc(var(--k)*0.9)]',
-        (down || lit) && 'translate-y-[calc(var(--k)*0.04)]',
-        lit && 'shadow-[0_0_calc(var(--k)*0.4)_rgba(var(--tint),0.35)]',
         !legend && 'opacity-25',
         quiet && 'opacity-30',
       )}
-      style={{ '--fill': 0.09 } as CSSProperties}
+      style={{ '--fill': 0.06 } as CSSProperties}
     >
       {/* Fills at once and drains slowly, so fast typing leaves a trail */}
       <span
@@ -387,11 +393,12 @@ function Bridge({
         {
           left: `calc(var(--k) * ${x})`,
           top: `calc(var(--k) * ${y})`,
-          '--fill': lit ? 0.9 : 0.3,
+          // Solid, since it sits on top of two keys
+          backgroundColor: `color-mix(in srgb, rgb(var(--tint)) ${lit ? 75 : 26}%, var(--background))`,
         } as CSSProperties
       }
       className={cn(
-        'glass absolute z-1 -translate-1/2 cursor-default rounded-[calc(var(--k)*0.1)] bg-background px-[calc(var(--k)*0.09)] py-[calc(var(--k)*0.05)] text-[length:calc(var(--k)*0.21)] leading-none font-semibold text-foreground [transition:opacity_0.2s_ease-out,scale_0.25s_var(--ease-snap)] motion-reduce:transition-none',
+        'glass absolute z-1 -translate-1/2 cursor-default rounded-[calc(var(--k)*0.1)] px-[calc(var(--k)*0.09)] py-[calc(var(--k)*0.05)] text-[length:calc(var(--k)*0.21)] leading-none font-semibold text-foreground [transition:opacity_0.2s_ease-out,scale_0.25s_var(--ease-snap)] motion-reduce:transition-none',
         shown ? 'opacity-100' : 'pointer-events-none scale-60 opacity-0',
       )}
     >
