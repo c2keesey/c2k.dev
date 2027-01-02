@@ -1,6 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
 import { SHOWCASES } from '@/components/showcases';
+import { FeaturedRest } from '@/components/showcases/featured-rest';
 import { PanelContext, Scramble } from '@/components/site/scramble';
 import { Badge } from '@/components/ui/badge';
 import type { Project, ProjectStatus } from '@/data/projects';
@@ -240,6 +241,7 @@ export function ProjectNode({
         behind && (dimmed ? 'opacity-12' : 'opacity-28'),
       )}
     >
+      <FeaturedRest id={p.id} over />
       <StatusLabel status={p.status} delay={arrival + 450} />
 
       <div className="flex flex-col gap-[0.15rem] px-[0.85rem] py-[0.6rem]">

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 
 import { SHOWCASES } from '@/components/showcases';
+import { FeaturedRest } from '@/components/showcases/featured-rest';
 import { Scramble } from '@/components/site/scramble';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -93,6 +94,11 @@ export function ProjectCard({
         } as CSSProperties
       }
     >
+      {/* The showcase lights this edge itself once it is open */}
+      <FeaturedRest
+        id={p.id}
+        className="transition-opacity duration-300 group-data-[focused=true]/card:opacity-0"
+      />
       <div className="flex flex-col gap-[0.1rem] px-[0.85rem] py-[0.65rem]">
         <div className="flex items-center gap-[0.35rem]">
           <span

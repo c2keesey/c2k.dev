@@ -58,11 +58,11 @@ function Added({ by, children, className }: { by: Flight; children: ReactNode; c
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     // Not again when a tab is reopened later
-    if (still() || performance.now() - by.since > 500) return;
+    if (still() || performance.now() - by.down > 500) return;
     ref.current!.animate(
       [
-        { boxShadow: `0 0 0 0 ${by.request.color}`, transform: 'scale(0.4)', opacity: 0 },
-        { boxShadow: `0 0 0 3px ${by.request.color}`, transform: 'scale(1)', opacity: 1, offset: 0.3 },
+        { boxShadow: `0 0 0 0 rgb(${by.request.color})`, transform: 'scale(0.4)', opacity: 0 },
+        { boxShadow: `0 0 0 3px rgb(${by.request.color})`, transform: 'scale(1)', opacity: 1, offset: 0.3 },
         { boxShadow: `0 0 0 12px transparent`, transform: 'scale(1)', opacity: 1 },
       ],
       { duration: 1400, easing: 'cubic-bezier(.2, .8, .2, 1)' },
@@ -111,7 +111,7 @@ function FlightCard({ flight, track }: { flight: Flight; track: boolean }) {
       <span className="flex items-baseline gap-1.5">
         <span
           className="size-[5px] shrink-0 -translate-y-px rounded-full"
-          style={{ background: request.color }}
+          style={{ background: `rgb(${request.color})` }}
         />
         <span className="text-[0.62rem] leading-[1.3] font-semibold">{request.ask}</span>
       </span>
@@ -351,6 +351,7 @@ export function Phone({
   return (
     <div
       role="group"
+      data-device
       aria-label="Agent Console demo"
       className={cn(
         'flex flex-col overflow-hidden rounded-[26px] border border-(--p-line) bg-(--p-bg) text-(--p-ink) shadow-[0_0_0_4px_#1b1b20,0_0_0_5px_rgba(255,255,255,0.14),0_18px_40px_-18px_rgba(0,0,0,0.8)] transition-colors duration-700',
