@@ -121,7 +121,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'small', name: 'Small Projects', tagline: 'Bots and tools',
-    description: 'I made these for one job each, like watching for concert tickets or keeping a calendar up to date.',
+    description: 'Little guys that each do one job, like keeping a calendar up to date or letting me approve sudo from my phone.',
     action: 'See them all',
     badge: 'small', status: 'ONLINE', pulseRate: 5,
     color: '163, 171, 196', x: 88, y: 30,
@@ -139,13 +139,6 @@ export interface SmallProject
 
 /** In the order the card lists them, each group together */
 export const SMALL: SmallProject[] = [
-  {
-    id: 'propeller', name: 'Propeller Scrape', tagline: 'Concert alerts',
-    description: 'Whenever Propeller lists concert tickets in SF, LA or Boulder, a bot lets me know on Telegram.',
-    group: 'Automations', status: 'ONLINE', pulseRate: 5,
-    link: 'https://github.com/c2keesey/propeller-scrape', linkText: 'Source on GitHub',
-    color: '249, 115, 22',
-  },
   {
     id: 'calsync', name: 'Cal Sync', tagline: 'A calendar from a note',
     description: 'We make plans in a shared Apple Note. This puts them on Google Calendar and keeps both up to date, wherever we edit them.',
