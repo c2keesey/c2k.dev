@@ -8,6 +8,7 @@
 
 import type { CanvasView } from '@/hooks/use-canvas';
 import { isWarmTheme } from '@/lib/theme';
+import { stillness } from './demo-kit';
 import type raw from './maia-atlas.json';
 
 export type SceneId = 'rents' | 'walk' | 'parking' | 'playground';
@@ -27,6 +28,10 @@ const ANSWER_MS: Record<SceneId, number> = {
 const STREETS_MS = 1450;
 /** How long an answer stays up before the tour moves on */
 const HOLD_MS = 9500;
+/** The same, for an answer the visitor asked for */
+const CHOSEN_MS = 20000;
+/** The last answer fades out while the next question is typed */
+const LEAVE_MS = 420;
 
 export interface Question {
   id: SceneId;
@@ -39,28 +44,28 @@ export interface Question {
 export const QUESTIONS: Question[] = [
   {
     id: 'rents',
-    tab: 'rents',
+    tab: 'Rents',
     text: 'What does a two-bedroom go for in SF?',
     answer: '$4,500 in the Outer Sunset, $6,350 in the Marina.',
     detail: 'Median asking rents from 383 listings, Jun 2024 to Aug 2026.',
   },
   {
     id: 'walk',
-    tab: 'walk',
+    tab: 'Walk',
     text: 'What’s the flattest walk from the Ferry Building to Coit Tower?',
     answer: 'It takes about 35 minutes.',
     detail: 'Via Washington, Columbus and Grant. 1.51 miles with 296 ft of climbing.',
   },
   {
     id: 'parking',
-    tab: 'parking',
+    tab: 'Parking',
     text: 'Where can I park for free near 24th and Valencia on Friday night?',
     answer: 'Two spots allow overnight parking.',
     detail: 'Free Friday 10 pm to Saturday 8 am. Check the posted signs.',
   },
   {
     id: 'playground',
-    tab: 'playground',
+    tab: 'Playground',
     text: 'Find a quiet playground near a café and a restroom.',
     answer: 'Try Rochambeau Playground.',
     detail: 'It’s by Lake Slow Street, 74 ft from a restroom and 950 ft from a café.',
@@ -242,6 +247,12 @@ function rampColor(ramp: Rgb[], t: number, alpha: number): string {
   return `rgba(${c.join(', ')}, ${alpha})`;
 }
 
+// ── Type ──  the card's own sizes, `label`, `data` and `body`
+
+const LABEL = 10.4;
+const DATA = 11.2;
+const BODY = 12.8;
+
 // ── Motion ──
 
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
@@ -262,29 +273,35 @@ interface Camera {
   py: number;
 }
 
-const WALK_STRIP = 62;
-const WEEK = { cell: 2.6, row: 9, gap: 2, pad: 10 };
-const WEEK_WIDTH = WEEK.cell * 48 + WEEK.pad * 2 + 12;
+/** The hills under the walk: how tall, and the whole strip they stand in */
+const hillsFor = (h: number) => Math.round(h * 0.15);
+const stripFor = (h: number) => hillsFor(h) + 32;
 
-function cameraFor(id: SceneId, atlas: Atlas, w: number, h: number): Camera {
+/** The week of curb rules, half an hour to a cell. `width` takes in the letters for the days. */
+function weekFor(w: number) {
+  const [cell, row, gap] = w < 480 ? [2.6, 10, 2] : [3.8, 14, 3];
+  return { cell, row, gap, width: cell * 48 + 14, height: 7 * (row + gap) + 42 };
+}
+
+function cameraFor(id: SceneId, atlas: Atlas, w: number, h: number, inset: number): Camera {
   if (id === 'rents') {
     // The mainland; Treasure Island is allowed off the top
     return { x: 350, y: 0, scale: Math.min(h / 12200, w / 12800), px: w / 2, py: h / 2 };
   }
   if (id === 'walk') {
     const [x, y] = atlas.walk.center;
-    const open = h - WALK_STRIP;
+    const open = h - stripFor(h);
     return {
       x,
       y,
-      scale: Math.min((open - 44) / 830, (w - 80) / 1260),
+      scale: Math.min((open - 44) / 830, (w - 2 * inset - 50) / 1260),
       px: w / 2,
       py: open / 2 + 4,
     };
   }
   if (id === 'parking') {
     const [x, y] = atlas.parking.center;
-    const open = w - WEEK_WIDTH;
+    const open = w - weekFor(w).width - inset;
     return { x, y: y + 80, scale: Math.min(h / 290, open / 230), px: open / 2, py: h / 2 };
   }
   const [x, y] = atlas.playground.center;
@@ -316,7 +333,10 @@ export interface AtlasEvents {
 
 export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: AtlasEvents) {
   const { ctx } = view;
-  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = stillness();
+  // The map runs to the edges of the card, past its padding. What is written on the map lines up
+  // with the card's text.
+  const inset = -parseFloat(getComputedStyle(canvas.parentElement!).marginLeft);
 
   let atlas: Atlas | null = null;
   void import('./maia-atlas.json').then((m) => {
@@ -324,14 +344,20 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
   });
 
   let scene = 0;
-  /** Ms into the scene. Stops while the card is off screen. */
+  /** Where motion is unwelcome it starts paused, on a finished answer */
+  let paused = still;
+  /** Ms into the scene. Stops while it is paused or off screen. */
   let clock = still ? 1e5 : 0;
+  /** Ms it has played for in all */
+  let beat = 0;
   let last = 0;
   let from: Camera | null = null;
   let camera: Camera | null = null;
   let typed = -1;
   let answered = false;
-  let touring = !still;
+  let chosen = false;
+  /** The last frame of the answer before this one */
+  const past = document.createElement('canvas');
 
   let visible = true;
   const watcher = new IntersectionObserver(([entry]) => {
@@ -355,18 +381,30 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
   canvas.addEventListener('pointerdown', onMove);
   canvas.addEventListener('pointerleave', onLeave);
 
-  function open(index: number) {
+  function open(index: number, byHand: boolean) {
+    if (canvas.width && canvas.height) {
+      past.width = canvas.width;
+      past.height = canvas.height;
+      past.getContext('2d')!.drawImage(canvas, 0, 0);
+    }
     scene = index;
-    clock = still ? 1e5 : 0;
+    chosen = byHand;
+    clock = still && paused ? 1e5 : 0;
     from = camera;
     typed = -1;
     answered = false;
   }
 
-  /** A visitor's choice. It stays until they choose again. */
+  /** A visitor's choice. It stays up longer, then the tour goes on from there. */
   function select(id: SceneId) {
-    touring = false;
-    open(QUESTIONS.findIndex((q) => q.id === id));
+    open(
+      QUESTIONS.findIndex((q) => q.id === id),
+      true,
+    );
+  }
+
+  function setPaused(on: boolean) {
+    paused = on;
   }
 
   let ink: Palette = DARK;
@@ -396,10 +434,29 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
     ctx.fillText(text, x, y);
   }
 
+  /** The streets sink into the card above and below, so the map has no edge there. */
+  function sink(top: number, bottom: number) {
+    const { w, h } = view;
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    for (const [y, size, outer, inner] of [
+      [0, top, 0, 1],
+      [h - bottom, bottom, 1, 0],
+    ]) {
+      const shade = ctx.createLinearGradient(0, y, 0, y + size);
+      shade.addColorStop(outer, '#000');
+      shade.addColorStop(inner, 'transparent');
+      ctx.fillStyle = shade;
+      ctx.fillRect(0, y, w, size);
+    }
+    ctx.restore();
+  }
+
   /** Name a marker: beside it, or under it where the map is too narrow. */
   function name(text: string, x: number, y: number) {
-    if (x + 10 + ctx.measureText(text).width < view.w - 4) label(text, x + 10, y + 4, ink.ink);
-    else label(text, view.w - 6, y + 18, ink.ink, 'right');
+    const edge = view.w - inset;
+    if (x + 10 + ctx.measureText(text).width < edge) label(text, x + 10, y + 4, ink.ink);
+    else label(text, edge, y + 18, ink.ink, 'right');
   }
 
   /** Stroke a path up to `reach` metres along it. */
@@ -458,7 +515,7 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
     ctx.lineWidth = 1.5;
     ctx.stroke();
     if (grow < 0.8) return;
-    font(10, 700);
+    font(LABEL, 700);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#002529';
     ctx.fillText(text, x, y + 3.5);
@@ -556,7 +613,7 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
     const e = easeOut(p);
     const x = sx(hood.at[0]);
     const y = sy(hood.at[1]);
-    const edge = side === 'left' ? 12 : w - 12;
+    const edge = side === 'left' ? inset : w - inset;
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(mix(x, edge, e), y);
@@ -569,9 +626,9 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
     ctx.fill();
 
     ctx.globalAlpha = step(p, 0.5, 0.5);
-    font(10);
+    font(LABEL);
     label(hood.name, edge, y - 6, ink.muted, side);
-    font(12, 700);
+    font(BODY, 700);
     label(
       hood.rent ? `$${Math.round(hood.rent).toLocaleString('en-US')}` : 'fewer than 5 listings',
       edge,
@@ -586,10 +643,10 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
   function drawWalk(t: number) {
     const { legs, length, profile, bands, miles, top, start, end } = atlas!.walk;
     const { w, h } = view;
-    const left = 12;
-    const right = w - 12;
+    const left = inset;
+    const right = w - left;
     const base = h - 18;
-    const rise = WALK_STRIP - 30;
+    const rise = hillsFor(h);
     const at = (mi: number) => left + (mi / miles) * (right - left);
     const hill = (ft: number) => base - (ft / top) * rise;
     const feet = (mi: number) => {
@@ -603,11 +660,6 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
     const scrub = pointer && p === 1 ? clamp((pointer[0] - left) / (right - left)) : null;
     const pace = p < 1 ? p : (scrub ?? 1);
     const reach = length * p;
-
-    ctx.globalAlpha = step(t, -300, 500);
-    ctx.fillStyle = ink.panel;
-    ctx.fillRect(0, h - WALK_STRIP + 4, w, WALK_STRIP);
-    ctx.globalAlpha = 1;
 
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -653,7 +705,7 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
     ctx.lineTo(at(mile), hill(feet(mile)) - 5);
     ctx.strokeStyle = ink.ink;
     ctx.stroke();
-    font(10);
+    font(LABEL);
     if (scrub === null) {
       ctx.fillStyle = ink.muted;
       ctx.textAlign = 'left';
@@ -669,7 +721,7 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
 
     const [ax, ay] = [sx(start[0]), sy(start[1])];
     const [bx, by] = [sx(end[0]), sy(end[1])];
-    font(10, 700);
+    font(LABEL, 700);
     name('Ferry Building', ax, ay);
     ctx.globalAlpha = step(t, 2300, 400);
     name('Coit Tower', bx + 2, by);
@@ -704,7 +756,7 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
     const e = easeOut(step(t, 0, 700));
     const showing = Math.floor(Math.max(0, t - 900) / 4200) % 2;
 
-    font(10);
+    font(LABEL);
     ctx.globalAlpha = e;
     label('24th St', sx(center[0]) + 12, sy(center[1]) - 7, ink.muted);
     ctx.save();
@@ -736,26 +788,25 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
 
     const p = step(t, 350, 500);
     if (p <= 0) return;
-    const { cell, row, gap, pad } = WEEK;
-    const height = 7 * (row + gap) + 52;
-    const x0 = w - WEEK_WIDTH + 12;
+    const { cell, row, gap, width, height } = weekFor(w);
+    const x0 = w - inset - cell * 48;
     const y0 = (h - height) / 2 + 24;
     const days = 'MTWTFSS';
     ctx.globalAlpha = easeOut(p);
     ctx.fillStyle = ink.panel;
     ctx.beginPath();
-    ctx.roundRect(x0 - 24, y0 - 24, WEEK_WIDTH + 2, height, 6);
+    ctx.roundRect(x0 - 24, y0 - 26, width + 20, height + 6, 6);
     ctx.fill();
     ctx.textAlign = 'left';
-    font(10, 700);
+    font(LABEL, 700);
     ctx.fillStyle = ink.ink;
     ctx.fillText(showing ? '2  Valencia, west side' : '1  24th, south side', x0 - 14, y0 - 9);
 
     curbs[showing].week.forEach((day, d) => {
       const y = y0 + d * (row + gap);
-      font(10);
+      font(LABEL);
       ctx.fillStyle = ink.muted;
-      ctx.fillText(days[d], x0 - 14, y + row - 0.5);
+      ctx.fillText(days[d], x0 - 14, y + row / 2 + 3.7);
       // One pass over the day, a rectangle per run of the same rule
       const shown = Math.floor(48 * easeOut(step(t, 500 + d * 60, 600)));
       for (let a = 0; a < shown;) {
@@ -773,8 +824,8 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
     ctx.strokeRect(x0 + 44 * cell, y0 + 4 * (row + gap) - 1, 4 * cell, row + 2);
     ctx.strokeRect(x0, y0 + 5 * (row + gap) - 1, 16 * cell, row + 2);
 
-    const foot = y0 + 7 * (row + gap) + 13;
-    font(10);
+    const foot = y0 + 7 * (row + gap) + 12;
+    font(LABEL);
     ctx.textAlign = 'left';
     ctx.fillStyle = ink.muted;
     let x = x0 - 14;
@@ -787,13 +838,13 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
       ctx.fillRect(x, foot - 7, 7, 7);
       ctx.fillStyle = ink.muted;
       ctx.fillText(name, x + 10, foot);
-      x += name.length * 6 + 20;
+      x += ctx.measureText(name).width + 18;
     }
     ctx.globalAlpha = 1;
   }
 
   /** A quarter mile around the pick, and what is inside it. */
-  function drawPlayground(t: number, now: number) {
+  function drawPlayground(t: number) {
     const { center, ring, places } = atlas!.playground;
     const x = sx(center[0]);
     const y = sy(center[1]);
@@ -835,16 +886,16 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
     ctx.strokeStyle = ink.ink;
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    font(10);
+    font(LABEL);
     name('Bazaar Cafe, 950 ft', cx, cy);
     const slow = sy(center[1] - 90);
     if (x - r > 120) label('Lake Slow Street', x - r - 8, slow, ink.accent, 'right');
-    else label('Lake Slow Street', view.w - 6, slow - 16, ink.accent, 'right');
+    else label('Lake Slow Street', view.w - inset, slow - 16, ink.accent, 'right');
     ctx.globalAlpha = 1;
 
-    const pulse = (now % 2400) / 2400;
+    const pulse = (beat % 2400) / 2400;
     const grown = easeOut(step(t, 500, 400));
-    if (grown === 1 && !still) {
+    if (grown === 1 && beat > 0) {
       ctx.beginPath();
       ctx.arc(x, y, 8 + pulse * 16, 0, Math.PI * 2);
       ctx.strokeStyle = ink.accent;
@@ -854,7 +905,7 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
     }
     pin(x, y, '1', grown);
     ctx.globalAlpha = step(t, 700, 400);
-    font(11, 700);
+    font(DATA, 700);
     if (x > 175) label('Rochambeau Playground', x - 15, y + 4, ink.ink, 'right');
     else label('Rochambeau Playground', x - 20, y + 24, ink.ink, 'center');
     ctx.globalAlpha = 1;
@@ -868,7 +919,10 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
     ink = isWarmTheme() ? WARM : DARK;
     ctx.clearRect(0, 0, w, h);
     if (!atlas) return;
-    clock += dt;
+    if (!paused) {
+      clock += dt;
+      beat += dt;
+    }
 
     const question = QUESTIONS[scene];
     const chars = Math.min(question.text.length, Math.floor(clock / TYPE_MS));
@@ -880,7 +934,7 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
     // The camera sets off while the last words are typed
     const typing = question.text.length * TYPE_MS;
     const takeoff = typing - 350;
-    const goal = cameraFor(question.id, atlas, w, h);
+    const goal = cameraFor(question.id, atlas, w, h, inset);
     const flight = from ? step(clock, takeoff, FLY_MS) : 1;
     camera = flight < 1 ? fly(from!, goal, flight) : goal;
 
@@ -893,7 +947,10 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
 
     if (question.id === 'rents') {
       const arrive = step(t, 0, 300);
-      if (arrive < 1) drawLand(1 - arrive);
+      if (arrive < 1) {
+        drawLand(1 - arrive);
+        sink(24, 24);
+      }
       if (t > 0) drawRents(t);
     } else {
       const key = `${question.id} ${canvas.width}x${canvas.height} ${ink === WARM}`;
@@ -902,6 +959,10 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
       } else {
         drawLand(1);
         drawStreets(atlas[question.id].streets, t);
+        sink(24, 24);
+        // The walk's hills stand at the bottom, so its streets end sooner
+        const clear = question.id === 'walk' ? easeInOut(step(t, 0, 600)) : 0;
+        if (clear) for (let i = 0; i < 2; i++) sink(1, mix(1, stripFor(h) + 16, clear));
         if (t > STREETS_MS && camera === goal) {
           ground.width = canvas.width;
           ground.height = canvas.height;
@@ -913,13 +974,19 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
       if (after > 0) {
         if (question.id === 'walk') drawWalk(after);
         else if (question.id === 'parking') drawParking(after);
-        else drawPlayground(after, now);
+        else drawPlayground(after);
       }
     }
 
+    if (clock < LEAVE_MS && past.width) {
+      ctx.globalAlpha = 1 - easeInOut(clock / LEAVE_MS);
+      ctx.drawImage(past, 0, 0, w, h);
+      ctx.globalAlpha = 1;
+    }
+
     // Wait for a visitor who is pointing at the answer
-    if (touring && !pointer && t > HOLD_MS) {
-      open((scene + 1) % QUESTIONS.length);
+    if (!paused && !pointer && t > (chosen ? CHOSEN_MS : HOLD_MS)) {
+      open((scene + 1) % QUESTIONS.length, false);
       events.onScene(QUESTIONS[scene].id);
     }
   }
@@ -927,6 +994,7 @@ export function startAtlas(view: CanvasView, canvas: HTMLCanvasElement, events: 
   return {
     draw,
     select,
+    setPaused,
     cleanup() {
       watcher.disconnect();
       canvas.removeEventListener('pointermove', onMove);
